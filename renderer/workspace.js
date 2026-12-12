@@ -2,9 +2,32 @@
 // Workspace: Chat + Prompt-Helfer (im Hauptbereich statt des Terminals) und die Konten-Seite im Modellfenster.
 // Laeuft nach app.js und nutzt dessen Hilfsfunktionen ($, elem, cfg, liste, ...).
 
+// Symbole fuer die runden Knoepfe (24er-Raster, Strich)
+const IKON = {
+  kopie: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  haken: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  merken: '<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/>',
+  nochmal: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>',
+  funkeln: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
+  zu: '<path d="M7 7l10 10M17 7L7 17"/>',
+  pfeil: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  stopp: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+  rechts: '<path d="M9 6l6 6-6 6"/>',
+};
+const svgIkon = (n) => `<svg viewBox="0 0 24 24">${IKON[n]}</svg>`;
+// runder Knopf: nur Symbol (Titel als Tooltip) oder Symbol + Text
+function kreisKnopf(ikon, text, titel, tun) {
+  const b = elem('button', 'kreis' + (text ? ' text' : ''));
+  b.innerHTML = ikon ? svgIkon(ikon) : '';
+  if (text) b.appendChild(elem('span', null, text));
+  if (titel) { b.title = titel; if (!text) b.setAttribute('aria-label', titel); }
+  if (tun) b.addEventListener('click', tun);
+  return b;
+}
+
 // ---------------- Modi ----------------
 const MODI = {
-  auto: { name: 'Auto', platz: 'Ask anything – or say “create an image of …” · type / for commands', system: '' },
+  auto: { name: 'Auto', platz: 'Ask anything', system: '' },
   chat: { name: 'Chat', platz: 'Message the model…', system: '' },
   video: {
     name: 'Video prompt', platz: 'Describe your video idea, e.g. “a fox running through snow at sunset”…',
@@ -72,7 +95,7 @@ Answer with the task inside one code block and nothing else.`,
 let gehirnAktiv = null;
 function gehirnPruefen() { window.api.gehirnVaults().then((r) => { gehirnAktiv = r.aktiv; }).catch(() => {}); }
 gehirnPruefen();
-const chat = { modus: 'auto', verlaeufe: {}, laeuft: null, nr: 0, autoModell: '', fest: '', ziel: '', immerDenken: false }; // fest = Modell, das man ueber die Leiste gewaehlt hat
+const chat = { modus: 'auto', verlaeufe: {}, laeuft: null, nr: 0, autoModell: '', fest: '', ziel: '', immerDenken: false, ordner: '' }; // fest = Modell, das man ueber die Leiste gewaehlt hat
 const verlauf = () => (chat.verlaeufe[chat.modus] = chat.verlaeufe[chat.modus] || []);
 const chatModell = () => cfg.chatModel || cfg.defaultModel || '';
 // Auto und Chat koennen Bilder, Videos, Stimme erzeugen und Bilder angehaengt bekommen
@@ -91,7 +114,7 @@ function speichereChats() {
   try {
     const kopie = {};
     for (const [k, v] of Object.entries(chat.verlaeufe)) kopie[k] = v.filter((n) => !n.laeuft).slice(-200);
-    localStorage.setItem(SPEICHER, JSON.stringify({ verlaeufe: kopie, modus: chat.modus, fest: chat.fest, ziel: chat.ziel, immerDenken: chat.immerDenken }));
+    localStorage.setItem(SPEICHER, JSON.stringify({ verlaeufe: kopie, modus: chat.modus, fest: chat.fest, ziel: chat.ziel, immerDenken: chat.immerDenken, ordner: chat.ordner }));
   } catch {}
 }
 try {
@@ -105,10 +128,82 @@ try {
   if (g && typeof g.fest === 'string') chat.fest = g.fest;
   if (g && typeof g.ziel === 'string') chat.ziel = g.ziel;
   if (g) chat.immerDenken = !!g.immerDenken;
+  if (g && typeof g.ordner === 'string') chat.ordner = g.ordner;
 } catch {}
 
 const modiBox = $('#chat-modi');
 $('#chat-modelle').addEventListener('click', () => oeffneBib('cowork'));
+$('#chat-ablage-modelle').addEventListener('click', () => oeffneBib('cowork'));
+$('#chat-ablage-befehle').addEventListener('click', () => { const t = $('#chat-text'); t.value = '/'; t.focus(); befehlWahl = 0; zeigeBefehle(); });
+$('#chat-modell').addEventListener('click', (e) => { e.stopPropagation(); $('#modell-chip').click(); });
+
+// Umschalter Cowork | Studio oben in der Mitte: wandert in den Kopf der sichtbaren Ansicht, der Zeiger gleitet mit
+function umschalterZeigen(wo) {
+  const u = $('#cw-umschalter');
+  const kopf = $(wo === 'studio' ? '#studio .chat-kopf' : '#chat .chat-kopf');
+  if (u.parentElement !== kopf) kopf.prepend(u);
+  for (const b of u.children) b.classList.toggle('an', b.dataset.ziel === wo);
+}
+for (const b of $('#cw-umschalter').children) b.addEventListener('click', () => (b.dataset.ziel === 'studio' ? zeigeStudio() : zeigeWorkspace()));
+
+// Ordner fuer Dateien, die Cowork anlegt (sonst der Desktop)
+function zeichneOrdner() {
+  const o = chat.ordner;
+  $('#chat-ordner span').textContent = o ? o.split(/[\\/]/).filter(Boolean).pop() : 'Choose folder';
+  $('#chat-ordner').title = o ? 'Cowork saves new files in ' + o + ' – click to change' : 'Where Cowork saves the files it creates (now: Desktop)';
+  $('#chat-ordner').classList.toggle('an', !!o);
+  $('#chat-ordner-weg').classList.toggle('versteckt', !o);
+}
+$('#chat-ordner').addEventListener('click', async () => {
+  const p = await window.api.pickDir(chat.ordner || undefined);
+  if (!p) return;
+  chat.ordner = p;
+  speichereChats();
+  zeichneOrdner();
+  hinweis('Cowork saves new files in ' + p);
+});
+$('#chat-ordner-weg').addEventListener('click', () => { chat.ordner = ''; speichereChats(); zeichneOrdner(); hinweis('Cowork saves new files on the Desktop again'); });
+
+// Plus-Menue: Bild anhaengen, Medien erstellen, Subagents, immer nachdenken – oeffnet direkt ueber dem Knopf
+const PLUS = [
+  { t: 'Attach image', i: '<path d="M8 12.5l5.5-5.5a2.5 2.5 0 0 1 3.5 3.5l-7 7a4 4 0 0 1-5.7-5.7l6.2-6.2"/>', tun: () => anhangWaehlen() },
+  { t: 'Create image', i: '<rect x="4" y="5" width="16" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M20 16l-5-5-9 8"/>', befehl: 'image' },
+  { t: 'Create video', i: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/>', befehl: 'video' },
+  { t: 'Voice', i: '<path d="M5 10v4M9 7v10M13 4v16M17 8v8M21 11v2"/>', befehl: 'voice' },
+  null,
+  { t: 'Subagents', i: '<circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2a5 5 0 0 1 5 4.8"/>', befehl: 'agents' },
+  { t: 'Always think', i: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>', schalter: () => chat.immerDenken, tun: () => befehl('/thinking') },
+];
+function zeichnePlus() {
+  const m = $('#chat-plus-menue');
+  m.innerHTML = '';
+  for (const p of PLUS) {
+    if (!p) { m.appendChild(elem('div', 'm-trenner')); continue; }
+    const b = elem('button');
+    b.innerHTML = `<svg viewBox="0 0 24 24">${p.i}</svg>`;
+    b.append(elem('span', null, p.t));
+    if (p.schalter) b.appendChild(elem('i', 'm-haken' + (p.schalter() ? ' an' : ''), p.schalter() ? 'On' : ''));
+    b.addEventListener('click', () => {
+      m.classList.add('versteckt');
+      if (p.befehl) { const t = $('#chat-text'); t.value = '/' + p.befehl + ' '; t.focus(); passeHoeheAn(); zeigeBefehle(); return; }
+      p.tun();
+    });
+    m.appendChild(b);
+  }
+}
+$('#chat-plus').addEventListener('mousedown', (e) => e.stopPropagation()); // sonst schliesst das Dokument das Menue und der Klick oeffnet es wieder
+$('#chat-plus').addEventListener('click', () => {
+  const m = $('#chat-plus-menue');
+  const zu = !m.classList.contains('versteckt');
+  for (const x of document.querySelectorAll('.menue')) x.classList.add('versteckt');
+  if (zu) return;
+  zeichnePlus();
+  m.classList.remove('versteckt');
+  // direkt ueber den Plus-Knopf, linke Kanten buendig
+  const u = $('.chat-unten').getBoundingClientRect(), k = $('#chat-plus').getBoundingClientRect();
+  m.style.left = Math.round(k.left - u.left) + 'px';
+  m.style.bottom = Math.round(u.bottom - k.top + 8) + 'px';
+});
 
 function zeigeWorkspace(modus) {
   ansicht = 'chat';
@@ -121,6 +216,7 @@ function zeigeWorkspace(modus) {
   $('#chat').classList.remove('versteckt');
   $('#titel-text').innerHTML = '';
   $('#titel-text').append(elem('b', null, 'Cowork'));
+  umschalterZeigen('chat');
   zeichneChat();
   zeichneLeiste();
   $('#chat-text').focus();
@@ -155,23 +251,34 @@ function setzeChatModell(id) {
   zeichneLeiste();
 }
 
-// Ueber dem Chat nur, wenn ein Modell fest gewaehlt ist (sonst waehlt Auto selbst)
+// Chips in der Eingabe: Auto oder was gerade fest eingestellt ist (Modell, immer nachdenken, Ziel) – mit ✕ zurueck
 function zeichneFest() {
-  const box = $('#chat-rollen');
+  $('#chat-rollen').classList.add('versteckt');
+  const box = $('#chat-chips');
   box.innerHTML = '';
-  const zeile = (teile, knopf, weg) => {
-    const z = elem('div', 'status-zeile');
-    const t = elem('span', 'fest-text');
-    t.append(...teile);
-    const b = elem('button', null, knopf);
-    b.addEventListener('click', () => { weg(); speichereChats(); zeichneChat(); zeichneLeiste(); });
-    z.append(t, b);
-    box.appendChild(z);
+  const chip = (ikon, text, titel, tun, weg) => {
+    const b = kreisKnopf(ikon, text, titel, tun);
+    if (weg) {
+      b.classList.add('an');
+      b.insertAdjacentHTML('beforeend', svgIkon('zu'));
+      b.addEventListener('click', () => { weg(); speichereChats(); zeichneChat(); zeichneLeiste(); });
+    }
+    box.appendChild(b);
   };
-  if (chat.fest) zeile(['Every message goes to ', elem('b', null, modellAnzeige(chat.fest))], 'Back to Auto', () => { chat.fest = ''; hinweis('Cowork picks the model again'); });
-  else if (chat.immerDenken) zeile(['Every message goes to the ', elem('b', null, 'Reasoning'), ' model'], 'Turn off', () => { chat.immerDenken = false; });
-  if (chat.ziel) zeile(['Goal: ', elem('b', null, chat.ziel)], 'Clear goal', () => { chat.ziel = ''; });
-  box.classList.toggle('versteckt', !box.children.length);
+  if (chat.fest) chip(null, modellAnzeige(chat.fest), 'Every message goes to this model – click to let Cowork pick again', null, () => { chat.fest = ''; hinweis('Cowork picks the model again'); });
+  else if (chat.immerDenken) chip(null, 'Always think', 'Every message goes to the reasoning model – click to turn off', null, () => { chat.immerDenken = false; });
+  else chip('funkeln', 'Auto', 'Cowork picks the right model for every message – click for the model settings', () => oeffneBib('cowork'));
+  if (chat.ziel) chip(null, 'Goal: ' + chat.ziel, 'Every answer stays focused on this goal – click to clear it', null, () => { chat.ziel = ''; });
+  // rechts: welches Modell antwortet (fest gewaehlt oder zuletzt von Auto genommen)
+  const letzte = [...verlauf()].reverse().find((n) => n.role === 'assistant' && n.modell);
+  const id = chat.fest || (letzte && letzte.modell) || chat.autoModell || '';
+  const m = $('#chat-modell');
+  m.innerHTML = '';
+  if (id) {
+    m.append(elem('b', null, modellAnzeige(id)));
+    const rolle = !chat.fest && letzte && letzte.rolle && ROLLE_NAME[letzte.rolle];
+    if (rolle) m.append(elem('span', null, rolle));
+  } else m.append(elem('span', null, 'Pick a model'));
 }
 
 // Modellfenster → Cowork: welches Modell wofuer, jede Rolle umstellbar
@@ -358,9 +465,15 @@ function studioStandardZeilen(box, st) {
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // kleines, sicheres Markdown: Codebloecke, `code`, **fett**, Ueberschriften
 function markdown(text) {
-  const teile = String(text).split(/```[^\n`]*\n?/);
+  // ``` trennt abwechselnd Text und Code; die erste Codezeile ist die Sprache (kommt in den Kopf des Blocks)
+  const teile = String(text).split('```');
   return teile.map((t, i) => {
-    if (i % 2) return `<div class="code"><button class="code-kopie">Copy</button><pre>${esc(t.replace(/\n$/, ''))}</pre></div>`;
+    if (i % 2) {
+      const m = /^([^\n`]*)\n?([\s\S]*)$/.exec(t);
+      return `<div class="code"><div class="code-kopf"><span>${esc(m[1].trim() || 'code')}</span><button class="kreis text code-kopie">${svgIkon('kopie')}<span>Copy</span></button></div><pre>${esc(m[2].replace(/\n$/, ''))}</pre></div>`;
+    }
+    if (i > 0) t = t.replace(/^\n+/, '');
+    if (i < teile.length - 1) t = t.replace(/\n+$/, '');
     // LaTeX-Mathe der Modelle lesbar machen ($x = 12$, $$ … $$, \cdot)
     t = t.replace(/^[ \t]*\$\$[ \t]*$\n?/gm, '').replace(/\$\$([^$]+)\$\$/g, '$1').replace(/\$(\S(?:[^$\n]*\S)?)\$/g, '$1')
       .replace(/\\(cdot|times)\b/g, (_, x) => (x === 'cdot' ? '·' : '×')).replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)')
@@ -380,7 +493,9 @@ const ersterCode = (text) => {
 
 function zeichneChat() {
   for (const b of modiBox.children) b.classList.toggle('an', b.dataset.modus === chat.modus);
-  $('#chat-text').placeholder = chat.fest ? 'Message ' + modellAnzeige(chat.fest) + ' – or ask for an image, video or voice' : MODI[chat.modus].platz;
+  const leer = !verlauf().length;
+  $('#chat').classList.toggle('leer', leer);
+  $('#chat-text').placeholder = chat.fest ? 'Message ' + modellAnzeige(chat.fest) : leer && chat.modus === 'auto' ? 'Ask anything, or create an image, video or voice' : MODI[chat.modus].platz;
   if (ansicht === 'chat') {
     $('#titel-text').innerHTML = '';
     $('#titel-text').append(elem('b', null, 'Cowork'));
@@ -390,33 +505,34 @@ function zeichneChat() {
   const v = verlauf();
   if (!v.length) {
     const l = elem('div', 'chat-leer');
-    l.append(elem('b', null, 'Cowork'), elem('span', null, chat.modus === 'auto'
-      ? 'One chat for everything. Glowline picks the right model for each message – a fast one for quick questions, the coder for code, a thinking model for maths and plans, a vision model for questions about images. Ask for images, videos, voice or upscales and the Studio makes them right here. Want a specific model? Name it (“ask gemma: …”) or pick one bottom right.'
-      : chat.modus === 'chat'
-        ? 'Chat with any of your models – local or cloud. You can also ask for images, videos, voice or upscales, e.g. “create an image of a tree” – the Studio makes them right here.'
-        : 'Type your idea in plain words. The model turns it into a ready-to-use ' + MODI[chat.modus].name.toLowerCase() + '.'));
+    l.append(elem('h1', null, chat.modus === 'auto' || chat.modus === 'chat' ? 'What are we working on?' : MODI[chat.modus].name));
+    l.title = 'Cowork picks the right model for every message. Name one (“ask gemma: …”) to use it just once.';
     box.appendChild(l);
   }
   for (const n of v) box.appendChild(nachrichtElem(n));
   zeichneKnopf();
   zeichneAnhang();
   zeichneFest();
+  zeichneOrdner();
   box.scrollTop = box.scrollHeight;
 }
 
 function nachrichtElem(n) {
   const z = elem('div', 'nachricht ' + n.role + (n.fehler ? ' fehler' : ''));
   if (n.role === 'user') {
-    z.textContent = n.content;
-    if (n.anhang) { const b = elem('img', 'n-anhang'); b.src = dateiUrl(n.anhang); z.prepend(b); }
+    const blase = elem('div', 'blase');
+    blase.textContent = n.content;
+    if (n.anhang) { const b = elem('img', 'n-anhang'); b.src = dateiUrl(n.anhang); blase.prepend(b); }
+    z.appendChild(blase);
     return z;
   }
-  if (n.rolle) z.appendChild(elem('div', 'n-rolle', ROLLE_NAME[n.rolle] + (n.modell ? ' · ' + modellAnzeige(n.modell) : '')));
   if (n.agenten || n.phase) z.appendChild(agentenElem(n));
   if (n.denken && !n.content) z.append(elem('div', 'denken', 'Thinking… ' + n.denken.slice(-160)));
   else if (n.denken) {
     const d = elem('details', 'denken');
-    d.append(elem('summary', null, 'Thought for a moment'), elem('div', null, n.denken));
+    const sum = elem('summary', null, 'Thought for a moment');
+    sum.insertAdjacentHTML('beforeend', svgIkon('rechts'));
+    d.append(sum, elem('div', null, n.denken));
     z.appendChild(d);
   }
   const inhalt = elem('div', 'inhalt');
@@ -438,12 +554,14 @@ function nachrichtElem(n) {
   if (n.datei) { z.appendChild(chatDateiElem(n)); return z; }
   if (!n.laeuft && n.content) {
     const fuss = elem('div', 'n-fuss');
-    const kopie = elem('button', null, 'Copy');
-    kopie.addEventListener('click', () => { window.api.clipWrite(ersterCode(n.content) || n.content); hinweis('Copied'); });
+    const kopie = kreisKnopf('kopie', '', 'Copy', () => {
+      window.api.clipWrite(ersterCode(n.content) || n.content); hinweis('Copied');
+      kopie.innerHTML = svgIkon('haken'); setTimeout(() => { kopie.innerHTML = svgIkon('kopie'); }, 1500);
+    });
     fuss.appendChild(kopie);
     if (gehirnAktiv) {
-      const o = elem('button', null, n.obsidian ? '✓ In Obsidian' : 'Save to Obsidian');
-      o.title = n.obsidian ? 'Open the note in Obsidian' : 'Save this answer as a note in your Obsidian vault (folder “Glowline”)';
+      const o = kreisKnopf('merken', '', n.obsidian ? 'In Obsidian – open the note' : 'Save to Obsidian (folder “Glowline”)');
+      o.classList.toggle('an', !!n.obsidian);
       o.addEventListener('click', async () => {
         if (n.obsidian) return window.api.gehirnOeffnen(n.obsidian);
         const titel = (/^#{1,3}\s+(.+)$/m.exec(n.content) || [])[1] || n.frage || 'Glowline note';
@@ -451,13 +569,14 @@ function nachrichtElem(n) {
         if (r.fehler) return hinweis(r.fehler);
         n.obsidian = r.rel;
         speichereChats();
-        o.textContent = '✓ In Obsidian';
+        o.classList.add('an');
+        o.title = 'In Obsidian – open the note';
         hinweis('Saved to Obsidian: ' + r.rel);
       });
       fuss.appendChild(o);
     }
     if (chat.modus === 'coding' && sitzung && !sitzung.beendet && sitzung.tool !== 'shell') {
-      const t = elem('button', null, '→ Send to ' + WERKZEUG_NAME[sitzung.tool]);
+      const t = kreisKnopf('rechts', 'Send to ' + WERKZEUG_NAME[sitzung.tool]);
       t.addEventListener('click', () => {
         zeigeTerminal();
         term.paste(ersterCode(n.content) || n.content);
@@ -468,7 +587,7 @@ function nachrichtElem(n) {
     // Prompt-Helfer -> direkt im Studio erzeugen
     const ziel = { bild: 'bild', video: 'video', stimme: 'stimme' }[chat.modus];
     if (ziel && ersterCode(n.content)) {
-      const t = elem('button', null, '→ Create in Studio');
+      const t = kreisKnopf('rechts', 'Create in Studio');
       t.addEventListener('click', () => {
         const bloecke = [...n.content.matchAll(/```[^\n`]*\n?([\s\S]*?)```/g)].map((m) => m[1].trim());
         sz.felder[ziel].prompt = ersterCode(n.content);
@@ -477,11 +596,14 @@ function nachrichtElem(n) {
       });
       fuss.appendChild(t);
     }
-    if (n.modell && !n.rolle) fuss.appendChild(elem('span', null, modellAnzeige(n.modell)));
+    const v = verlauf();
+    if (v[v.length - 1] === n && !n.lokal && !chat.laeuft) fuss.appendChild(kreisKnopf('nochmal', '', 'Ask again', () => befehl('/retry')));
+    const meta = [n.rolle && ROLLE_NAME[n.rolle], n.modell && modellAnzeige(n.modell)].filter(Boolean).join(' · ');
+    if (meta) fuss.appendChild(elem('span', 'n-meta', meta));
     z.appendChild(fuss);
   }
   for (const b of z.querySelectorAll('.code-kopie')) {
-    b.addEventListener('click', () => { window.api.clipWrite(b.nextElementSibling.textContent); hinweis('Copied'); });
+    b.addEventListener('click', () => { window.api.clipWrite(b.closest('.code').querySelector('pre').textContent); hinweis('Copied'); });
   }
   return z;
 }
@@ -556,7 +678,7 @@ function chatMedienElem(n) {
   }
   if (f && !n.laeuft) {
     const fuss = elem('div', 'n-fuss');
-    const knopf = (text, tun) => { const b = elem('button', null, text); b.addEventListener('click', tun); fuss.appendChild(b); };
+    const knopf = (text, tun) => fuss.appendChild(kreisKnopf(null, text, null, tun));
     if (m.art === 'image') {
       knopf('Upscale 4×', () => sendeChat({ text: 'Upscale this image', erzwinge: { art: 'upscale', quelle: f } }));
       knopf('Animate', () => sendeChat({ text: 'Animate this image', erzwinge: { art: 'video', quelle: f, bildPrompt: m.prompt || '' } }));
@@ -608,7 +730,6 @@ function letzteDatei() {
 function zeichneAnhang() {
   const box = $('#chat-anhang');
   box.innerHTML = '';
-  $('#chat-bild').classList.toggle('versteckt', !mitMedien());
   box.classList.toggle('versteckt', !chat.anhang || !mitMedien());
   if (!chat.anhang) return;
   const i = elem('img');
@@ -618,10 +739,10 @@ function zeichneAnhang() {
   x.addEventListener('click', () => { chat.anhang = null; zeichneAnhang(); });
   box.append(i, x);
 }
-$('#chat-bild').addEventListener('click', async () => {
+async function anhangWaehlen() {
   const p = await window.api.studioWaehle('bild');
   if (p) { chat.anhang = p; zeichneAnhang(); $('#chat-text').focus(); }
-});
+}
 $('#chat').addEventListener('dragover', (e) => { if (mitMedien()) e.preventDefault(); });
 $('#chat').addEventListener('drop', (e) => {
   if (!mitMedien()) return;
@@ -668,8 +789,11 @@ const fuerModell = (n) => ({
 });
 
 function zeichneKnopf() {
-  $('#chat-los').textContent = chat.laeuft ? 'Stop' : 'Send';
-  $('#chat-los').classList.toggle('stopp', !!chat.laeuft);
+  const b = $('#chat-los');
+  b.innerHTML = svgIkon(chat.laeuft ? 'stopp' : 'pfeil');
+  b.title = chat.laeuft ? 'Stop' : 'Send (Enter)';
+  b.setAttribute('aria-label', chat.laeuft ? 'Stop' : 'Send');
+  b.classList.toggle('stopp', !!chat.laeuft);
 }
 
 // ---------------- Befehle (/clear, /think, /image …) ----------------
@@ -713,7 +837,7 @@ function befehl(text) {
   if (!b) { hinweis('Unknown command – type /help'); return true; }
   const rest = m[2].trim();
   const anhang = chat.anhang;
-  eingabeLeeren();
+  if ($('#chat-text').value.trim().startsWith('/')) eingabeLeeren(); // Knoepfe (Ask again, Always think) lassen Getipptes stehen
   const senden = (vorgabe) => { chat.anhang = null; zeichneAnhang(); sendeChat({ anhang, ...vorgabe }); };
   const v = verlauf();
   switch (b.n) {
@@ -865,7 +989,7 @@ function sendeChat(vorgabe) {
     id, model, system: [(!fest && MODI[chat.modus].system) || cfg.chatSystem || '', chat.ziel ? `The user's goal for this conversation: ${chat.ziel}\nKeep your answers focused on this goal.` : ''].filter(Boolean).join('\n\n'),
     nachrichten: v.filter((n) => n !== antwort && !n.fehler && !n.lokal).map(fuerModell),
     medien: mitStudio, anhang, letztesMedium: vorher, erzwinge: vorgabe && vorgabe.erzwinge,
-    letzteDatei: letzteDatei(), datei: !!(vorgabe && vorgabe.datei), gehirn: true,
+    letzteDatei: letzteDatei(), datei: !!(vorgabe && vorgabe.datei), ordner: chat.ordner || undefined, gehirn: true,
     agenten: (vorgabe && vorgabe.agenten) || 0,
     auto: istAuto, vorigeRolle: voriges && voriges.rolle, rolle: (vorgabe && vorgabe.rolle) || (chat.immerDenken ? 'denker' : undefined), bildFrage: istAuto ? bildImGespraech(v.slice(0, -2)) : null,
   });

@@ -99,6 +99,7 @@ async function zeigeStudio(bereich) {
   $('#artex').classList.add('versteckt');
   $('#apps').classList.add('versteckt');
   $('#studio').classList.remove('versteckt');
+  umschalterZeigen('studio');
   zeichneStudio();
   zeichneLeiste();
   await ladeStudio();

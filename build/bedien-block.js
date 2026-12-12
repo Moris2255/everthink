@@ -13,14 +13,16 @@ const is = (liste) => `:is(${liste.join(', ')})`;
 // 1. Klick-Knopf (Text) und 2. Symbol-Knopf (quadratisch)
 const TEXT = [
   '.m-knopf', '.anp-knopf', '.ax-knopf', '.app-ab', '.s-los', '.am-los', '.s-verbessern', '.f-plus', '.s-nacht-dazu', '.rolle-empf',
-  '.app-pin', '.app-update', '.agent-tab', '.tools-fuss button', '[id="chat-rollen"] button', '[id="chat-modelle"]',
-  '.n-fuss button', '.n-notizen button', '.chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button)', '.datei-zeile button', '.ag-wahl button',
+  '.app-pin', '.app-update', '.agent-tab', '.tools-fuss button', '[id="chat-rollen"] button',
+  '.n-notizen button', '.chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis)', '.datei-zeile button', '.ag-wahl button',
 ];
 const SYMBOL = [
   '.anp-zeile button:not(.anp-knopf, .ae-punkt button)', '.einst-liste button', '.bib-leiste > button', '[id="bib-zu"]',
   '[id="ein-zu"]', '[id="link-zu"]', '.f-mini', '.mk-mehr', '.app-weg', '.am-anzahl button', '.k-pfeil', '.hp-zu', '.s-nacht-weg',
 ];
 const HAUPT = ['.s-los', '.am-los', '.ag-wahl button.ja'];
+// 2b. Leiser Rund-Knopf (ChatGPT-Art, Cowork): ohne Rand, nur Symbol = Kreis, mit Text = Pille; .haupt = creme (Senden)
+const KREIS = ['.kreis', '[id="chat-mic"]'];
 // 3. Umschalter: eine Wahl aus wenigen festen Optionen, ein Zeiger gleitet zur gewaehlten (renderer/bedien.js)
 const SEG = ['.chat-modi', '.kette-modi', '.s-formate', '.anzahl-knoepfe', '[id="p-tabs"]'];
 // 4. Auswahl-Chips: eine Wahl aus vielen Optionen, die umbrechen duerfen
@@ -39,7 +41,7 @@ const FENSTER = ['.bib-fenster', '.ein-fenster'];
 const BLENDEN = ['[id="bib"]', '[id="einrichtung"]', '[id="link"]'];
 // 9. Auswahlkarten und 10. Listenzeilen
 const KARTEN = ['.ein-karte', '.ein-stufe', '.hp-karte', '.sa-wahl', '.ziel', '.f-film', '.s-kachel'];
-const ZEILEN = ['[id="tools"] > button', '.am-modell', '.vl-zeile', '[id="chat-befehle"] button', '.p-modell', '.link-pc', '.bib-tabs button', '.cli-kopf'];
+const ZEILEN = ['[id="tools"] > button', '.am-modell', '.vl-zeile', '[id="chat-befehle"] button', '[id="chat-plus-menue"] > button', '.p-modell', '.link-pc', '.bib-tabs button', '.cli-kopf'];
 const LINKS = ['.k-link', '.kette-mehr'];
 // gleicher Abstand zwischen Knoepfen
 const REIHEN = [
@@ -84,6 +86,26 @@ ${ALLE}[data-zustand="frage"] { color: var(--gelb); border-color: color-mix(in s
 
 /* ----- 2 Symbol-Knopf: quadratisch 30 × 30 ----- */
 ${ALLE}${is(SYMBOL)} { width: var(--k-hoehe); min-width: var(--k-hoehe); padding: 0; flex: none; font-size: 14px; }
+
+/* ----- 2b Rund-Knopf: gleiche Hoehe wie alle Knoepfe, kein Rand, Flaeche erst beim Darueberfahren ----- */
+${is(KREIS)} {
+  box-sizing: border-box; height: var(--k-hoehe); min-width: var(--k-hoehe); padding: 0; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid transparent; border-radius: var(--k-rund); background: transparent;
+  color: var(--leise); font: 400 12px/1 var(--sans); white-space: nowrap; cursor: pointer;
+  transition: color .12s, background-color .12s, border-color .12s, transform .12s var(--k-feder);
+}
+${is(KREIS)} svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+${is(KREIS)}.text { padding: 0 12px; }
+${is(KREIS)}.text svg { width: 16px; height: 16px; }
+${is(KREIS)}:hover:not(:disabled) { color: var(--text); background: var(--bg3); }
+${is(KREIS)}:active:not(:disabled) { transform: scale(.94); transition-duration: .05s; }
+${is(KREIS)}.an { color: var(--text); background: var(--bg3); }
+${is(KREIS)}.rand { border-color: var(--linie); }
+${is(KREIS)}.haupt { background: var(--weiss); color: var(--bg); }
+${is(KREIS)}.haupt:hover:not(:disabled) { background: #d9d6d1; color: var(--bg); }
+${is(KREIS)}.haupt.stopp svg { fill: currentColor; }
+${is(KREIS)}:disabled { opacity: .4; cursor: default; }
 
 /* ----- 3 Umschalter: Kasten mit Optionen, ein heller Zeiger gleitet mit Federung zur gewaehlten ----- */
 ${is(SEG)} {

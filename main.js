@@ -3675,7 +3675,7 @@ async function testLauf(ordner) {
       await js(`zeigeTerminal()`);
       require('fs').writeFileSync(require('path').join(process.env.GLOWLINE_TEST, 'knopfcheck.json'), JSON.stringify(alle, null, 1));
       // erlaubt anders: Umschalter-Innenknoepfe, Karten, Listenzeilen, Ampel, schmale Titelleiste, Text-Links, Pfeile in Chips, Textfelder
-      const ERLAUBT = /in (#studio-tabs|\.anzahl-knoepfe|\.chat-modi|\.kette-modi|\.s-formate|#p-tabs|\.bib-tabs|\.sa-wahlen|#ampel|#titel|\.ae-punkt|\.s-galerie|\.apps-raster|\.cli-karte|#ziele)$|^button\.(k-link|kette-mehr)|^textarea/;
+      const ERLAUBT = /in (#studio-tabs|#cw-umschalter|\.anzahl-knoepfe|\.chat-modi|\.kette-modi|\.s-formate|#p-tabs|\.bib-tabs|\.sa-wahlen|#ampel|#titel|\.ae-punkt|\.s-galerie|\.apps-raster|\.cli-karte|#ziele)$|^button\.(k-link|kette-mehr)|^textarea/;
       const MODERN = await js(`document.documentElement.classList.contains('modern')`); // Modern: Pillen 36, Classic: 30 / 8 rund
       const falsch = new Map();
       for (const s of alle) for (const e of s.raus) if (!(MODERN ? e.h === 36 && (e.rund === '999px' || (e.tag === 'INPUT' && e.rund === '12px')) : e.h === 30 && e.rund === '8px') && !ERLAUBT.test(e.n)) falsch.set(e.n + ' h' + e.h + ' r' + e.rund, s.wo);
@@ -3687,7 +3687,7 @@ async function testLauf(ordner) {
       // (Schrift 11/13/15/20/28, Ecken 0/8/12/16/Pille/Kreis, Abstände 0/2/4/8/12/16/24/32)
       await js(`(() => { cfg.design = 'modern'; designAnwenden('modern'); })()`);
       const pruefe = (wo) => js(`(() => {
-        const SCHRIFT = [11, 13, 15, 20, 28], ECKE = [0, 8, 12, 16], AB = [0, 2, 4, 8, 12, 16, 24, 32];
+        const SCHRIFT = [11, 13, 15, 20, 28], ECKE = [0, 8, 12, 16, 24], AB = [0, 2, 4, 8, 12, 16, 24, 32];
         const raus = [];
         const sichtbar = (e) => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false; let x = e; while (x) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity === 0) return false; x = x.parentElement; } return true; };
         const name = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\\s+/).slice(0, 2).join('.') : '');
@@ -5714,6 +5714,40 @@ async function testLauf(ordner) {
     await warte(500);
     await bild('g3-fertig');
     await modellLaden(klein, false).catch(() => {});
+    app.quit();
+    return;
+  }
+  if (process.env.GLOWLINE_TEST_NUR === 'cowork') {
+    // Cowork-Ansicht ohne echten Modell-Lauf: leer, mit erfundenem Verlauf, Plus-Menue
+    await js(`(() => { chat.verlaeufe.auto = []; chat.fest = ''; zeigeWorkspace('auto'); })()`);
+    await warte(800); await bild('c1-leer');
+    await js(`(() => { chat.verlaeufe.auto = [
+      { role: 'user', content: 'Explain in two sentences what a context window is.' },
+      { role: 'assistant', rolle: 'schnell', modell: 'lmstudio,qwen4-35b-a3b', content: 'The **context window** is the amount of text a model can see at once – your messages, its answers and any files.\\n\\nWhen it is full, older parts get cut or summarised.' },
+      { role: 'user', content: 'Write a tiny python function that adds two numbers' },
+      { role: 'assistant', rolle: 'coder', modell: 'lmstudio,qwen4-35b-a3b', denken: 'User wants a simple add function.', content: 'Here you go:\\n\\n\`\`\`python\\ndef add(a, b):\\n    return a + b\\n\`\`\`\\n\\nCall it with \`add(2, 3)\`.' },
+    ]; zeichneChat(); })()`);
+    await warte(800); await bild('c2-verlauf');
+    await js(`document.querySelector('#chat-text').value = '/'; document.querySelector('#chat-text').dispatchEvent(new Event('input'))`);
+    await warte(600); await bild('c3-befehle');
+    await js(`document.querySelector('#chat-text').value = ''; document.querySelector('#chat-text').dispatchEvent(new Event('input'))`);
+    const pl = await js(`(() => { const p = document.querySelector('#chat-plus'); if (p) p.click(); return !!p; })()`);
+    if (pl) { await warte(600); await bild('c4-plus'); }
+    await js(`schliesseMenues(); 1`);
+    // Pruefungen: Text nach Codebloecken bleibt, eine Spalte, alle Knoepfe gleich hoch und rund, Menue ueber dem Plus
+    const p = JSON.parse(await js(`JSON.stringify((() => {
+      const knoepfe = [...document.querySelectorAll('#chat button')].filter((b) => b.offsetParent && !b.closest('#cw-umschalter, #chat-befehle, #chat-plus-menue'));
+      const hoehen = [...new Set(knoepfe.map((b) => Math.round(b.getBoundingClientRect().height)))];
+      const eckig = knoepfe.filter((b) => { const r = parseFloat(getComputedStyle(b).borderTopLeftRadius); return r < Math.min(b.offsetHeight, b.offsetWidth) / 2 - 1; }).map((b) => b.id || b.className);
+      const e = document.querySelector('.chat-eingabe').getBoundingClientRect(), n = document.querySelector('.nachricht.assistant').getBoundingClientRect();
+      return { nachCode: document.querySelector('#chat-verlauf').textContent.includes('Call it with'), sprache: document.querySelector('.code-kopf span').textContent, hoehen, eckig, spalte: Math.round(e.width) + '/' + Math.round(n.width), buendig: Math.round(e.left - n.left), rund: getComputedStyle(document.querySelector('.chat-eingabe')).borderTopLeftRadius };
+    })())`));
+    console.log('COWORK TEXT NACH CODE', p.nachCode && p.sprache === 'python' ? 'ok' : 'FEHLT', '| KNOEPFE', p.hoehen.length === 1 && !p.eckig.length ? 'ok ' + p.hoehen[0] + ' px rund' : 'FEHLT ' + JSON.stringify(p), '| SPALTE', p.spalte, p.buendig === 0 ? 'buendig' : 'VERSETZT', '| EINGABE', p.rund);
+    await js(`zeigeStudio()`); await warte(1200); await bild('c5-studio');
+    console.log('UMSCHALTER', await js(`(() => { const u = document.querySelector('#cw-umschalter'); return (u.closest('#studio') ? 'im Studio' : 'FEHLT') + ' | an: ' + u.querySelector('.an').textContent; })()`));
+    await js(`document.querySelector('#cw-umschalter [data-ziel=chat]').click()`); await warte(600);
+    console.log('ZURUECK', await js(`ansicht === 'chat' ? 'ok' : 'FEHLT'`));
+    console.log('COWORK', await js(`(() => { const r = (s) => { const e = document.querySelector(s); if (!e) return 'fehlt'; const b = e.getBoundingClientRect(); return Math.round(b.left) + ',' + Math.round(b.top) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height); }; return 'eingabe ' + r('.chat-eingabe') + ' | verlauf ' + r('#chat-verlauf') + ' | text ' + r('#chat-text'); })()`));
     app.quit();
     return;
   }

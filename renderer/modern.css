@@ -1,13 +1,13 @@
 /* ========== Design "Modern" ==========
    Erzeugt von build/modern-block.js – NICHT von Hand ändern.
-   Hand-Teile: build/modern/*.css · Raster: 541 Regeln aus style.css auf das Größen-System gerundet.
+   Hand-Teile: build/modern/*.css · Raster: 548 Regeln aus style.css auf das Größen-System gerundet.
    Schrift 11/13/15/20/28 · Ecken 8/12/16/Pille · Abstände 2/4/8/12/16/24/32 */
 
 /* ---------- 0-system.css ---------- */
 /* Größen-System "Modern" – NUR diese Werte benutzen (Test-Gruppe `modern` prüft das):
    Schrift  --s-1 11 · --s-2 13 · --s-3 15 · --s-4 20 · --s-5 28   (Inter 400/500/600)
    Höhen    --h-s 28 · --h-m 36 · --h-l 44
-   Ecken    --r-s 8 · --r-m 12 · --r-l 16 · --r-pille 999
+   Ecken    --r-s 8 · --r-m 12 · --r-l 16 · --r-xl 24 (große runde Karten: Cowork-Eingabe, Blasen) · --r-pille 999
    Abstände --a-1 4 · --a-2 8 · --a-3 12 · --a-4 16 · --a-5 24 · --a-6 32
    Icons    16 in Knöpfen · 20 in der Navigation */
 @font-face { font-family: 'Inter'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('fonts/inter-latin.woff2') format('woff2');
@@ -18,7 +18,7 @@
 html.modern {
   --s-1: 11px; --s-2: 13px; --s-3: 15px; --s-4: 20px; --s-5: 28px;
   --h-s: 28px; --h-m: 36px; --h-l: 44px;
-  --r-s: 8px; --r-m: 12px; --r-l: 16px; --r-pille: 999px;
+  --r-s: 8px; --r-m: 12px; --r-l: 16px; --r-xl: 24px; --r-pille: 999px;
   --a-1: 4px; --a-2: 8px; --a-3: 12px; --a-4: 16px; --a-5: 24px; --a-6: 32px;
   /* Flächen: Seite → Karte → Element → Rand */
   --bg: #0e0e0e; --bg2: #171717; --bg3: #212121; --f-4: #2a2a2a; --linie: #262626;
@@ -151,36 +151,45 @@ html.modern .p-felder label { gap: 4px; font-size: 11px; }
 html.modern .p-felder input { font: 13px var(--sans); border-radius: 8px; padding: 4px 8px; }
 html.modern .p-fuss { gap: 8px; padding: 4px 12px 8px; font: 11px var(--sans); }
 html.modern #p-reset { font-size: 11px; padding: 2px 8px; border-radius: 8px; }
-html.modern .chat-kopf { gap: 8px; padding: 4px 0 8px; }
+html.modern .chat-kopf { gap: 8px; padding: 8px 0; }
+html.modern #chat-verlauf { gap: 24px; padding: 8px 0 24px; }
+html.modern .chat-leer h1 { font-size: 28px; }
+html.modern #chat.leer #chat-verlauf { padding: 0 0 24px; }
+html.modern #chat.leer .chat-unten { padding-bottom: 32px; }
+html.modern .nachricht { font-size: 15px; }
+html.modern .nachricht.user .blase { border-radius: 16px; padding: 8px 16px; }
+html.modern .nachricht .n-anhang { border-radius: 12px; }
+html.modern .nachricht code { font: 13px var(--mono); border-radius: 8px; padding: 2px 4px; }
+html.modern .nachricht .code { border-radius: 12px; }
+html.modern .code-kopf { padding: 4px 4px 4px 16px; font-size: 11px; }
+html.modern .nachricht pre { padding: 12px 16px; font: 13px/1.5 var(--mono); }
+html.modern .denken { font-size: 13px; }
+html.modern details.denken summary { gap: 4px; }
+html.modern details.denken div { padding: 8px 0 0 12px; }
+html.modern .n-fuss { gap: 4px; }
+html.modern .n-meta { font-size: 11px; padding-left: 8px; }
+html.modern .chat-eingabe { gap: 8px; border-radius: 16px; padding: 12px; }
+html.modern #chat-text { font: 15px/1.5 var(--sans); padding: 4px 8px 0; }
+html.modern .ce-reihe { gap: 8px; }
+html.modern .ce-chips { gap: 8px; }
+html.modern #chat-anhang img { border-radius: 12px; }
+html.modern #chat-anhang button { border-radius: 50%; font-size: 11px; }
+html.modern .chat-ablage { gap: 8px; padding-top: 12px; }
+html.modern .chat-fussnote { padding-top: 8px; font-size: 11px; }
+html.modern #chat-befehle { border-radius: 16px; padding: 4px; }
+html.modern #chat-befehle button { gap: 8px; padding: 0 12px; border-radius: var(--k-rund); font-size: 13px; }
+html.modern #chat-befehle button i { font-size: 11px; }
+html.modern #chat-plus-menue { padding: 4px; border-radius: 16px; }
+html.modern #chat-plus-menue > button { gap: 12px; padding: 0 12px; border-radius: var(--k-rund); font-size: 13px; }
+html.modern #chat-plus-menue .m-haken { font-size: 11px; }
 html.modern #chat-rollen { gap: 4px; padding: 0 0 8px; font-size: 13px; }
 html.modern .rolle { gap: 4px; font-size: 11px; border-radius: 8px; padding: 2px 4px 2px 8px; }
 html.modern .rolle select { font: 13px var(--sans); padding: 2px 2px; border-radius: 8px; }
-html.modern .n-rolle { font-size: 11px; }
-html.modern #chat-neu { font-size: 13px; padding: 4px 12px; border-radius: 8px; }
-html.modern #chat-verlauf { gap: 12px; padding: 4px 4px 16px; }
-html.modern .chat-leer { gap: 4px; }
-html.modern .chat-leer b { font-size: 15px; }
-html.modern .nachricht { font-size: 13px; }
-html.modern .nachricht.user { border-radius: 12px 12px 8px 12px; padding: 8px 12px; }
-html.modern .nachricht code { font: 13px var(--mono); border-radius: 8px; padding: 0px 4px; }
-html.modern .nachricht pre { font: 13px/1.5 var(--mono); border-radius: 8px; padding: 12px 12px; }
-html.modern .code-kopie { font-size: 11px; padding: 2px 8px; border-radius: 8px; }
-html.modern .denken { font-size: 13px; }
-html.modern details.denken div { padding: 4px 0 0 12px; }
-html.modern .n-fuss { gap: 8px; }
-html.modern .n-fuss span { font: 11px var(--sans); }
 html.modern .n-notizen span { font: 11px var(--mono); }
-html.modern .chat-eingabe { gap: 8px; border-radius: 12px; padding: 8px 8px 8px 12px; }
-html.modern #chat-bild { border-radius: var(--k-rund); font-size: 15px; padding: 0; }
-html.modern #chat-anhang img { border-radius: 8px; }
-html.modern #chat-anhang button { border-radius: 50%; font-size: 11px; }
-html.modern .nachricht .n-anhang { border-radius: 8px; }
 html.modern .n-medien { gap: 8px; }
 html.modern .n-medien img, html.modern .n-medien video { border-radius: 8px; }
 html.modern .n-medien .n-status { gap: 8px; font-size: 13px; }
 html.modern .n-medien details { font-size: 13px; }
-html.modern #chat-text { font: 13px/1.5 var(--sans); padding: 4px 0; }
-html.modern #chat-los { padding: 0 16px; border-radius: var(--k-rund); font-size: 13px; }
 html.modern #konten-liste { padding: 4px 4px 16px; }
 html.modern .konto { gap: 12px; padding: 12px 12px; }
 html.modern .k-text { gap: 2px; }
@@ -308,9 +317,6 @@ html.modern #auto-rollen .rolle { gap: 16px; padding: 8px 12px 8px 16px; font-si
 html.modern #auto-rollen .rolle-kopf { gap: 2px; }
 html.modern #auto-rollen .rolle-kopf b { font-size: 15px; }
 html.modern #auto-rollen .rolle-kopf small { font-size: 13px; }
-html.modern #chat-befehle { border-radius: 8px; padding: 4px; }
-html.modern #chat-befehle button { gap: 8px; padding: 4px 8px; border-radius: 8px; font-size: 13px; }
-html.modern #chat-befehle button i { font-size: 11px; }
 html.modern .rollen-pc { font-size: 13px; }
 html.modern .rollen-titel { font-size: 11px; text-transform: none; letter-spacing: 0; }
 html.modern .rollen-titel small { font-size: 13px; }
@@ -385,7 +391,6 @@ html.modern .link-auto { gap: 8px; padding: 8px 12px; border-radius: 8px; }
 html.modern .link-auto span { gap: 2px; font-size: 13px; }
 html.modern .link-auto small { font-size: 11px; }
 html.modern .mic i { border-radius: 50%; }
-html.modern #chat-mic { border-radius: var(--k-rund); }
 html.modern #hoeren-pop { border-radius: 12px; padding: 12px 16px; gap: 8px; }
 html.modern #hoeren-pop p { font-size: 13px; }
 html.modern .hp-kopf b { font-size: 15px; }
@@ -560,8 +565,10 @@ html.modern .kp-stufen span { padding: 2px 2px; border-radius: 8px; }
 html.modern .kp-stand { font-size: 13px; }
 html.modern .kp-info { font-size: 11px; }
 html.modern .kp-ultra { gap: 4px; border-radius: 8px; font-size: 13px; }
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja) { padding: 0 12px; border-radius: var(--k-rund); font: 400 13px/1 var(--sans); }
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg) { padding: 0; font-size: 15px; }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja) { padding: 0 12px; border-radius: var(--k-rund); font: 400 13px/1 var(--sans); }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg) { padding: 0; font-size: 15px; }
+html.modern :is(.kreis, [id="chat-mic"]) { padding: 0; gap: 8px; border-radius: var(--k-rund); font: 400 13px/1 var(--sans); }
+html.modern :is(.kreis, [id="chat-mic"]).text { padding: 0 12px; }
 html.modern :is(.chat-modi, .kette-modi, .s-formate, .anzahl-knoepfe, [id="p-tabs"]) { gap: 2px; padding: 2px; border-radius: var(--k-rund); }
 html.modern :is(.chat-modi, .kette-modi, .s-formate, .anzahl-knoepfe, [id="p-tabs"])::before { border-radius: 8px; }
 html.modern :is(.chat-modi, .kette-modi, .s-formate, .anzahl-knoepfe, [id="p-tabs"]) > button { padding: 0 12px; border-radius: 8px; font: 400 13px/1 var(--sans); }
@@ -581,17 +588,17 @@ html.modern :is(.m-seite, .am-anzahl, [id="vl-filter"], .am-tools, .ag-wahl, .s-
 
 /* ---------- Bedienelemente (aus den Listen in bedien-block.js) ---------- */
 /* 1 Klick-Knopf: Pille 36, weich gefüllt · Hauptaktion creme · Gefahr rot getönt */
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja) { height: var(--h-m); min-height: var(--h-m); padding: 0 var(--a-4); border: 1px solid transparent; border-radius: var(--r-pille); background: var(--bg3); color: var(--text); font: 500 var(--s-2)/1 var(--sans); }
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):hover:not(:disabled) { background: var(--f-4); border-color: transparent; color: var(--weiss); }
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja).an { background: #333; border-color: transparent; color: var(--weiss); }
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.s-los, .am-los, .ag-wahl button.ja) { background: var(--creme); border-color: var(--creme); color: var(--auf-creme); font-weight: 600; }
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.s-los, .am-los, .ag-wahl button.ja):hover:not(:disabled) { background: #fff; border-color: #fff; color: var(--auf-creme); }
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja).sicher, html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja).app-weg:hover:not(:disabled) { color: var(--rot); background: color-mix(in srgb, var(--rot) 10%, transparent); border-color: transparent; }
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja).sicher:hover:not(:disabled) { background: color-mix(in srgb, var(--rot) 18%, transparent); }
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja)[data-zustand="frage"] { color: var(--gelb); background: color-mix(in srgb, var(--gelb) 12%, transparent); border-color: transparent; }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja) { height: var(--h-m); min-height: var(--h-m); padding: 0 var(--a-4); border: 1px solid transparent; border-radius: var(--r-pille); background: var(--bg3); color: var(--text); font: 500 var(--s-2)/1 var(--sans); }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):hover:not(:disabled) { background: var(--f-4); border-color: transparent; color: var(--weiss); }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja).an { background: #333; border-color: transparent; color: var(--weiss); }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.s-los, .am-los, .ag-wahl button.ja) { background: var(--creme); border-color: var(--creme); color: var(--auf-creme); font-weight: 600; }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.s-los, .am-los, .ag-wahl button.ja):hover:not(:disabled) { background: #fff; border-color: #fff; color: var(--auf-creme); }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja).sicher, html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja).app-weg:hover:not(:disabled) { color: var(--rot); background: color-mix(in srgb, var(--rot) 10%, transparent); border-color: transparent; }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja).sicher:hover:not(:disabled) { background: color-mix(in srgb, var(--rot) 18%, transparent); }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja)[data-zustand="frage"] { color: var(--gelb); background: color-mix(in srgb, var(--gelb) 12%, transparent); border-color: transparent; }
 /* 2 Symbol-Knopf: Kreis 36, ohne Fläche bis zum Drüberfahren */
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg) { width: var(--h-m); min-width: var(--h-m); padding: 0; background: transparent; color: var(--leise); font-size: var(--s-3); }
-html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, [id="chat-modelle"], .n-fuss button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg):hover:not(:disabled) { background: var(--bg3); color: var(--weiss); }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg) { width: var(--h-m); min-width: var(--h-m); padding: 0; background: transparent; color: var(--leise); font-size: var(--s-3); }
+html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg):hover:not(:disabled) { background: var(--bg3); color: var(--weiss); }
 /* 3 Umschalter: Pille, der Zeiger ist eine creme Pille */
 html.modern :is(.chat-modi, .kette-modi, .s-formate, .anzahl-knoepfe, [id="p-tabs"]) { gap: var(--a-1); padding: var(--a-1); min-height: var(--h-m); background: var(--bg3); border: 0; border-radius: var(--r-pille); }
 html.modern :is(.chat-modi, .kette-modi, .s-formate, .anzahl-knoepfe, [id="p-tabs"])::before { background: var(--creme); border: 0; border-radius: var(--r-pille); }
@@ -613,9 +620,9 @@ html.modern :is(.bib-leiste input, .k-aktion input, .s-feld input:not([type=rang
 html.modern :is(.menue, [id="update-pop"], [id="hoeren-pop"], .sa-pop, [id="chat-befehle"]) { border-radius: var(--r-l); background: #1b1b1b; border-color: var(--linie); }
 html.modern :is(.bib-fenster, .ein-fenster) { border-radius: var(--r-l); }
 html.modern :is(.ein-karte, .ein-stufe, .hp-karte, .sa-wahl, .ziel, .f-film, .s-kachel) { border-radius: var(--r-l); }
-html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf) { border-radius: var(--r-m); border-color: transparent; }
-html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf):hover { background: var(--bg3); border-color: transparent; }
-html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf).an { background: var(--bg3); border-color: transparent; }
+html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, [id="chat-plus-menue"] > button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf) { border-radius: var(--r-m); border-color: transparent; }
+html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, [id="chat-plus-menue"] > button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf):hover { background: var(--bg3); border-color: transparent; }
+html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, [id="chat-plus-menue"] > button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf).an { background: var(--bg3); border-color: transparent; }
 /* 8 Häkchen: rundes Kästchen 16, creme wenn an */
 html.modern input[type=checkbox]:not(.schalter > input) { border-radius: 4px; /* Ausnahme: 8 waere bei 16 px ein Kreis */  border-color: #4a4a4a; }
 html.modern input[type=checkbox]:not(.schalter > input):checked { background-color: var(--creme); border-color: var(--creme); }
@@ -773,7 +780,7 @@ html.modern .ein-fenster { border-radius: var(--r-l); }
 html.modern #update-pop { border-radius: var(--r-l); }
 
 /* Knöpfe, deren alte Regel eine eigene Ecke setzt: auch Pille */
-html.modern :is(#chat-neu, #studio-ordner, #chat-modelle) { border-radius: var(--r-pille); padding: 0 var(--a-4); }
+html.modern #studio-ordner { border-radius: var(--r-pille); padding: 0 var(--a-4); }
 
 /* ---------- 4-feinschliff.css ---------- */
 /* Feinschliff nach Nutzer-Screenshots (12.12.): Heatmap, Downloads, Bubble-/Agent-Auswahl */
@@ -824,6 +831,29 @@ html.modern #m-alle { margin: var(--a-2) var(--a-3) var(--a-3); }
 
 /* Kurze Meldungen: Karte unten rechts ueber der Leiste statt Pille mitten im Bild */
 html.modern #hinweis { right: var(--a-4); padding: var(--a-2) var(--a-3); border-radius: var(--r-m); background: #232325; border-color: #ffffff14; font: var(--s-2)/1.45 var(--sans); }
+
+/* ---------- 5-cowork.css ---------- */
+/* Cowork im ChatGPT-Look: eine Spalte, runde Eingabe-Karte (24), Blasen rechts, Antworten frei
+   Alle Knöpfe sind .kreis (36 hoch, Pille/Kreis) – Abstände nur aus dem Raster */
+html.modern .chat-kopf { padding: var(--a-2) 0; }
+html.modern .chat-leer h1 { font: 500 var(--s-5)/1.2 var(--sans); }
+html.modern .nachricht { font-size: var(--s-3); }
+html.modern .nachricht.user .blase { border-radius: var(--r-xl); padding: var(--a-2) var(--a-4); }
+html.modern .nachricht code { font-size: var(--s-2); border-radius: var(--r-s); }
+html.modern .nachricht .code { border-radius: var(--r-l); }
+html.modern .nachricht pre { font-size: var(--s-2); }
+html.modern .code-kopf { font-size: var(--s-1); }
+html.modern .denken { font-size: var(--s-2); }
+html.modern .n-meta, html.modern .chat-fussnote { font-size: var(--s-1); }
+html.modern .chat-eingabe { gap: var(--a-2); padding: var(--a-3); border-radius: var(--r-xl); background: var(--bg3); border-color: var(--linie); }
+html.modern .chat-eingabe:focus-within { border-color: #333; }
+html.modern #chat-text { font: var(--s-3)/1.5 var(--sans); padding: var(--a-1) var(--a-2) 0; }
+html.modern .kreis, html.modern #chat-mic { font-size: var(--s-2); }
+html.modern #chat-befehle, html.modern #chat-plus-menue { border-radius: var(--r-xl); padding: var(--a-1); background: var(--bg3); border-color: #2a2a2a; }
+html.modern :is(#chat-befehle button, #chat-plus-menue > button) { border-radius: var(--r-pille); font-size: var(--s-2); }
+html.modern #chat-befehle button.an, html.modern #chat-befehle button:hover, html.modern #chat-plus-menue > button:hover { background: var(--f-4); }
+html.modern #chat-anhang img { border-radius: var(--r-m); }
+html.modern .n-medien :is(img, video) { border-radius: var(--r-l); border-color: transparent; }
 
 /* ---------- Icons Settings ---------- */
 html.modern .bib-tabs button[data-tab="allgemein"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h10M18 7h2M14 5v4M4 17h2M10 17h10M6 15v4'/%3E%3C/svg%3E"); }
