@@ -1,6 +1,6 @@
 /* ========== Design "Modern" ==========
    Erzeugt von build/modern-block.js – NICHT von Hand ändern.
-   Hand-Teile: build/modern/*.css · Raster: 559 Regeln aus style.css auf das Größen-System gerundet.
+   Hand-Teile: build/modern/*.css · Raster: 561 Regeln aus style.css auf das Größen-System gerundet.
    Schrift 11/13/15/20/28 · Ecken 8/12/16/Pille · Abstände 2/4/8/12/16/24/32 */
 
 /* ---------- 0-system.css ---------- */
@@ -170,10 +170,10 @@ html.modern .n-meta { font-size: 11px; padding-left: 8px; }
 html.modern .chat-eingabe { gap: 8px; border-radius: 16px; padding: 8px; }
 html.modern #chat-text { font: 15px/1.5 var(--sans); padding: 8px 8px 0; }
 html.modern .ce-reihe { gap: 4px; }
-html.modern .ce-chips { gap: 8px; }
+html.modern .ce-chips { gap: 4px; }
 html.modern #chat-anhang img { border-radius: 12px; }
 html.modern #chat-anhang button { border-radius: 50%; font-size: 11px; }
-html.modern .chat-ablage { gap: 8px; padding-top: 12px; }
+html.modern .chat-ablage { gap: 4px; padding-top: 12px; }
 html.modern #cw-werkzeug span { font-size: 13px; }
 html.modern .chat-fussnote { padding-top: 8px; font-size: 11px; }
 html.modern #chat-befehle { border-radius: 16px; padding: 4px; }
@@ -570,6 +570,13 @@ html.modern .kp-stufen span { padding: 2px 2px; border-radius: 8px; }
 html.modern .kp-stand { font-size: 13px; }
 html.modern .kp-info { font-size: 11px; }
 html.modern .kp-ultra { gap: 4px; border-radius: 8px; font-size: 13px; }
+html.modern .datei-frage { gap: 8px; }
+html.modern .hinweis-aktion { padding: 0; font: 600 13px var(--sans); }
+html.modern .meine-zeile { gap: 8px; }
+html.modern .meine-zeile input[type="text"] { padding: 0 8px; border-radius: var(--k-rund); font: 13px var(--sans); }
+html.modern #chat-modus-menue .mm-schalter { gap: 12px; padding: 0 12px; border-radius: 12px; }
+html.modern #chat-modus-menue .mm-schalter > span { gap: 2px; font-size: 13px; }
+html.modern #chat-modus-menue .mm-schalter > span small { font-size: 11px; }
 html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja) { padding: 0 12px; border-radius: var(--k-rund); font: 400 13px/1 var(--sans); }
 html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg) { padding: 0; font-size: 15px; }
 html.modern :is(.kreis, [id="chat-mic"]) { padding: 0; gap: 8px; border-radius: var(--k-rund); font: 400 13px/1 var(--sans); }
@@ -591,11 +598,6 @@ html.modern input[type=range]::-webkit-slider-thumb { border-radius: 50%; }
 html.modern .stufen-regler i { border-radius: 50%; }
 html.modern :is(.ein-karte, .ein-stufe, .hp-karte, .sa-wahl, .ziel, .f-film, .s-kachel) { border-radius: 8px; }
 html.modern :is(.m-seite, .am-anzahl, [id="vl-filter"], .am-tools, .ag-wahl, .s-aktionen, .f-leiste, .k-aktion, .s-nacht-fuss, .bib-leiste, .sa-wahlen, .status-zeile, .lm-start, .datei-zeile, .n-notizen, .n-fuss, .tools-fuss, .chat-kopf, .app-karte-reihe, .ein-fuss, .am-fuss, .f-szene-kopf) { gap: var(--k-abstand); }
-html.modern .meine-zeile { gap: 8px; }
-html.modern .meine-zeile input[type="text"] { padding: 0 8px; border-radius: var(--k-rund); font: 13px var(--sans); }
-html.modern #chat-modus-menue .mm-schalter { gap: 12px; padding: 0 12px; border-radius: 12px; }
-html.modern #chat-modus-menue .mm-schalter > span { gap: 2px; font-size: 13px; }
-html.modern #chat-modus-menue .mm-schalter > span small { font-size: 11px; }
 
 /* ---------- Bedienelemente (aus den Listen in bedien-block.js) ---------- */
 /* 1 Klick-Knopf: Pille 36, weich gefüllt · Hauptaktion creme · Gefahr rot getönt */

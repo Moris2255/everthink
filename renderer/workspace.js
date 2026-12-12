@@ -32,6 +32,20 @@ const ZUGRIFF = [
 ];
 // festes Modell gewaehlt = Manual; sonst die Antwort-Art
 const modusVon = () => (chat.fest ? MODI_ANTWORT.find((x) => x.r === 'manuell') : MODI_ANTWORT.find((x) => x.r === chat.rolle && x.r !== 'manuell')) || MODI_ANTWORT[0];
+// Ueberschrift der leeren Cowork-Seite: jedes Mal eine andere
+const LEER_TITEL = ['What are we working on?', 'What’s on your mind?', 'Where should we start?', 'What are we building today?', 'Ready when you are.',
+  'What can I help with?', 'Got an idea? Let’s go.', 'What’s the plan today?', 'Let’s make something.', 'What should we figure out?', 'What are we fixing today?', 'Ask me anything.'];
+let leerTitel = null, letzterTitel = null;
+// offenes Menue = Pfeil am Knopf zeigt nach oben (zu = nach unten); Knopf wird oft neu gezeichnet, darum nach ID
+const MENUE_KNOPF = { 'chat-modus-menue': 'chat-modus', 'chat-modell-menue': 'chat-modell', 'chat-zugriff-menue': 'chat-zugriff', tools: 'cw-werkzeug' };
+function pfeileSetzen() {
+  for (const [menue, knopf] of Object.entries(MENUE_KNOPF)) {
+    const m = document.getElementById(menue), k = document.getElementById(knopf);
+    if (m && k) k.classList.toggle('offen', !m.classList.contains('versteckt'));
+  }
+}
+const pfeilWache = new MutationObserver(pfeileSetzen);
+for (const id of Object.keys(MENUE_KNOPF)) { const m = document.getElementById(id); if (m) pfeilWache.observe(m, { attributes: true, attributeFilter: ['class'] }); }
 const zugriffVon = () => ZUGRIFF.find((x) => x.z === chat.zugriff) || ZUGRIFF[0];
 
 function kreisKnopf(ikon, text, titel, tun) {
@@ -171,13 +185,15 @@ function zeichneModellMenue() {
     b.addEventListener('click', () => { m.classList.add('versteckt'); tun(); });
     return m.appendChild(b);
   };
-  zeile(IKON.funkeln, 'Automatic', 'best model for the task', !chat.fest, () => { chat.fest = ''; speichereChats(); zeichneChat(); hinweis('Cowork picks the model again'); });
+  // kein "Automatic" hier: zurueck zu Auto geht ueber das Antwort-Menue links (Auto/Fast/Code/Think/Manual)
   const meine = meineModelle();
   if (meine.length) {
-    m.appendChild(elem('div', 'm-gruppe', 'My models'));
-    for (const x of meine) zeile(null, x.name || modellAnzeige(x.id), x.name ? modellAnzeige(x.id) : '', chat.fest === x.id, () => waehleModell(x.id));
+    // eigene Modelle: nur der vergebene Name (der echte Modellname steht im Tooltip), keine Ueberschrift
+    m.classList.add('nur-namen');
+    for (const x of meine) zeile(null, x.name || modellAnzeige(x.id), '', chat.fest === x.id, () => waehleModell(x.id)).title = modellAnzeige(x.id);
     return;
   }
+  m.classList.remove('nur-namen');
   if (!liste) { m.appendChild(elem('div', 'm-gruppe', 'Loading models…')); return; }
   const lokal = sortiere(alleModelle().filter((x) => istLokal(x) && !/embed/i.test(x.id)));
   const wolke = sortiere(alleModelle().filter((x) => !istLokal(x) && fav().includes(x.id)));
@@ -305,7 +321,7 @@ function oeffneWahlMenue(m, knopf, zeichne) {
 }
 function zeichneZugriff() {
   const z = zugriffVon(), k = $('#chat-zugriff');
-  k.innerHTML = `<svg viewBox="0 0 24 24">${z.i}</svg><span>${z.t}</span><svg class="pfeil-ab" viewBox="0 0 24 24">${PFEIL_AB}</svg>`;
+  k.innerHTML = `<svg viewBox="0 0 24 24">${z.i}</svg><span>${z.t}</span>${PFEIL_AB}`;
   k.classList.toggle('an', z.z !== 'voll');
 }
 $('#chat-zugriff').addEventListener('mousedown', (e) => e.stopPropagation());
@@ -701,14 +717,17 @@ function zeichneChat() {
   const v = verlauf();
   if (!v.length) {
     const l = elem('div', 'chat-leer');
-    l.append(elem('h1', null, chat.modus === 'auto' || chat.modus === 'chat' ? 'What are we working on?' : MODI[chat.modus].name));
+    // jede leere Seite bekommt eine neue Ueberschrift (bleibt, bis die Seite wieder leer wird – kein Flackern beim Neuzeichnen)
+    if (!leerTitel) { const rest = LEER_TITEL.filter((t) => t !== letzterTitel); leerTitel = letzterTitel = rest[Math.floor(Math.random() * rest.length)]; }
+    l.append(elem('h1', null, chat.modus === 'auto' || chat.modus === 'chat' ? leerTitel : MODI[chat.modus].name));
     l.title = 'Cowork picks the right model for every message. Name one (“ask gemma: …”) to use it just once.';
     box.appendChild(l);
   }
+  if (v.length) leerTitel = null;
   for (const n of v) box.appendChild(nachrichtElem(n));
   zeichneKnopf();
   zeichneAnhang();
-  zeichneFest(); zeichneZugriff();
+  zeichneFest(); zeichneZugriff(); pfeileSetzen();
   zeichneOrdner();
   box.scrollTop = box.scrollHeight;
 }

@@ -110,7 +110,9 @@ ${is(KREIS)}.klein { height: var(--k-klein); min-width: var(--k-klein); }
 ${is(KREIS)}.klein svg { width: 16px; height: 16px; }
 ${is(KREIS)}.klein.text { padding: 0 8px; gap: 4px; }
 ${is(KREIS)}.klein.text svg { width: 14px; height: 14px; }
-${is(KREIS)} svg.pfeil-ab { width: 12px; height: 12px; margin-left: -2px; stroke-width: 2; opacity: .7; }
+${is(KREIS)} svg.pfeil-ab { width: 12px; height: 12px; margin-left: -2px; stroke-width: 2; opacity: .7; transition: transform .25s var(--k-feder); }
+/* Menue offen: Pfeil dreht nach oben – nochmal klicken klappt zu */
+${is(KREIS)}.offen svg.pfeil-ab { transform: rotate(180deg); }
 ${is(KREIS)}.haupt { background: var(--weiss); color: var(--bg); }
 ${is(KREIS)}.haupt:hover:not(:disabled) { background: #d9d6d1; color: var(--bg); }
 ${is(KREIS)}.haupt.stopp svg { fill: currentColor; }
@@ -200,7 +202,7 @@ ${is(BLENDEN)} { animation: bedien-blende .18s ease-out backwards; }
 /* ----- 7 Schalter: Knopf springt mit Federung, wird beim Druecken breiter ----- */
 .schalter { width: 36px; height: 20px; }
 .schalter span { border-radius: 999px; background: var(--bg3); border: 1px solid var(--linie); transition: background-color .2s, border-color .2s; }
-.schalter span::after { top: 2px; left: 2px; width: 14px; height: 14px; background: var(--leise); box-shadow: 0 1px 2px #0006; transition: transform .3s var(--k-feder), width .15s ease, background-color .2s; }
+.schalter span::after { top: 2px; left: 2px; width: 14px; height: 14px; background: var(--leise); box-shadow: 0 0 2px #0006; transition: transform .3s var(--k-feder), width .15s ease, background-color .2s; }
 .schalter:hover span { border-color: var(--k-rand-hover); }
 .schalter input:checked + span { background: var(--text); border-color: var(--text); }
 .schalter input:checked + span::after { transform: translateX(16px); background: var(--bg); }

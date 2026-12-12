@@ -325,7 +325,8 @@ button.ziel:hover { background: var(--bg3); }
    Runde Knoepfe (.kreis) kommen aus dem Block "Bedienelemente" (build/bedien-block.js). */
 #chat { position: absolute; inset: 2px 16px 8px 16px; display: flex; flex-direction: column; user-select: text; --spalte: 768px; }
 .chat-kopf { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 0; }
-#cw-umschalter { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
+/* feste Hoehe statt Kopf-Mitte: Cowork- und Studio-Kopf sind unterschiedlich hoch, der Umschalter springt sonst beim Wechseln */
+#cw-umschalter { position: absolute; left: 50%; top: calc(8px + var(--k-klein) / 2); transform: translate(-50%, -50%); z-index: 2; }
 #chat-verlauf { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; padding: 8px 0 24px; scrollbar-width: thin; scrollbar-color: var(--bg3) transparent; }
 #chat-verlauf > * { width: min(var(--spalte), 100%); align-self: center; box-sizing: border-box; flex: none; }
 .chat-leer { text-align: center; }
@@ -359,13 +360,13 @@ details.denken div { max-height: 220px; overflow-y: auto; padding: 8px 0 0 12px;
 #chat-text { box-sizing: border-box; width: 100%; resize: none; background: none; border: 0; outline: none; color: var(--text); font: 15px/1.5 var(--sans); max-height: 220px; padding: 8px 8px 0; }
 #chat-text::placeholder { color: var(--sehrleise); }
 .ce-reihe { display: flex; align-items: center; gap: 4px; }
-.ce-chips { display: flex; gap: 8px; min-width: 0; overflow: hidden; }
+.ce-chips { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
 #chat-modell b { color: var(--text); font-weight: 500; }
 #chat-modell span { color: var(--leise); }
 #chat-anhang { position: relative; align-self: flex-start; margin: 0 8px; }
 #chat-anhang img { display: block; height: 56px; max-width: 96px; object-fit: cover; border-radius: 12px; }
 #chat-anhang button { position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; border-radius: 50%; background: var(--bg2); border: 1px solid var(--linie); font-size: 11px; line-height: 1; color: var(--text); }
-.chat-ablage { display: flex; justify-content: center; gap: 8px; padding-top: 12px; }
+.chat-ablage { display: flex; justify-content: center; gap: 4px; padding-top: 12px; }
 #cw-werkzeug span { font-size: 13px; color: var(--text); }
 .chat-fussnote { padding-top: 8px; font-size: 11px; color: var(--sehrleise); }
 #chat:not(.leer) .chat-ablage, #chat.leer .chat-fussnote { display: none; }
@@ -1224,6 +1225,30 @@ body.durchsicht .raster.mehrere .ag-feld { background: transparent; }
 .kp-pixel { position: absolute; inset: 0; pointer-events: none; }
 .kp-pixel canvas { position: absolute; inset: 0; }
 
+/* Cowork: Allow-Karte (Permissions "Ask first"), Undo in Meldungen, My models, Thinking-Schalter.
+   Muss VOR dem Bedienelemente-Block stehen – alles danach ueberschreibt build/bedien-block.js */
+.datei-frage { gap: 8px; }
+.datei-frage button.haupt { background: var(--weiss); color: #111; }
+.hinweis-aktion { margin-left: 12px; padding: 0; border: 0; background: none; color: var(--weiss); font: 600 12px var(--sans); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.meine-zeile { display: flex; align-items: center; gap: 8px; }
+.meine-zeile input[type="text"] { flex: 0 0 160px; box-sizing: border-box; height: var(--k-hoehe); padding: 0 10px; border: 1px solid var(--linie); border-radius: var(--k-rund); background: var(--bg2); color: var(--text); font: 13px var(--sans); outline: none; }
+.meine-zeile input[type="text"]:focus { border-color: var(--k-rand-an); }
+.meine-zeile select { flex: 1; min-width: 0; }
+.meine-dazu { align-self: flex-start; margin-top: 4px; }
+#chat-modus-menue .mm-schalter { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 12px; cursor: pointer; }
+#chat-modus-menue .mm-schalter:hover { background: var(--bg3); }
+#chat-modus-menue .mm-schalter > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--leise); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#chat-modus-menue .mm-schalter > span { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 13px; color: var(--text); }
+#chat-modus-menue .mm-schalter > span b { font-weight: 500; }
+#chat-modus-menue .mm-schalter > span small { font-size: 11px; color: var(--sehrleise); }
+
+/* Modell-Menue mit eigenen Namen: schmaler, kein Symbol-Platz links, Name bekommt die ganze Breite */
+#chat-modell-menue.nur-namen { width: 240px; }
+#chat-modell-menue.nur-namen > button > i.mm-platz:first-child { display: none; }
+#chat-modell-menue.nur-namen > button > span { flex: 1; }
+/* leere Cowork-Seite: Ueberschrift + Eingabe sitzen oberhalb der Mitte (wie bei Claude) */
+#chat.leer::after { content: ''; flex: 0 0 14vh; } /* Platzhalter statt krummem Padding (Raster) */
+
 /* ========== Bedienelemente ==========
    Jede ART hat EIN Design (Erzeugt von build/bedien-block.js – Listen dort aendern, dann: node build/bedien-block.js renderer/style.css):
    1 Klick-Knopf  2 Symbol-Knopf  3 Umschalter  4 Auswahl-Chip  5 Ausklapp-Feld/-Menue  6 Aufklapp-Zeile
@@ -1279,7 +1304,9 @@ body.durchsicht .raster.mehrere .ag-feld { background: transparent; }
 :is(.kreis, [id="chat-mic"]).klein svg { width: 16px; height: 16px; }
 :is(.kreis, [id="chat-mic"]).klein.text { padding: 0 8px; gap: 4px; }
 :is(.kreis, [id="chat-mic"]).klein.text svg { width: 14px; height: 14px; }
-:is(.kreis, [id="chat-mic"]) svg.pfeil-ab { width: 12px; height: 12px; margin-left: -2px; stroke-width: 2; opacity: .7; }
+:is(.kreis, [id="chat-mic"]) svg.pfeil-ab { width: 12px; height: 12px; margin-left: -2px; stroke-width: 2; opacity: .7; transition: transform .25s var(--k-feder); }
+/* Menue offen: Pfeil dreht nach oben – nochmal klicken klappt zu */
+:is(.kreis, [id="chat-mic"]).offen svg.pfeil-ab { transform: rotate(180deg); }
 :is(.kreis, [id="chat-mic"]).haupt { background: var(--weiss); color: var(--bg); }
 :is(.kreis, [id="chat-mic"]).haupt:hover:not(:disabled) { background: #d9d6d1; color: var(--bg); }
 :is(.kreis, [id="chat-mic"]).haupt.stopp svg { fill: currentColor; }
@@ -1369,7 +1396,7 @@ body.durchsicht .raster.mehrere .ag-feld { background: transparent; }
 /* ----- 7 Schalter: Knopf springt mit Federung, wird beim Druecken breiter ----- */
 .schalter { width: 36px; height: 20px; }
 .schalter span { border-radius: 999px; background: var(--bg3); border: 1px solid var(--linie); transition: background-color .2s, border-color .2s; }
-.schalter span::after { top: 2px; left: 2px; width: 14px; height: 14px; background: var(--leise); box-shadow: 0 1px 2px #0006; transition: transform .3s var(--k-feder), width .15s ease, background-color .2s; }
+.schalter span::after { top: 2px; left: 2px; width: 14px; height: 14px; background: var(--leise); box-shadow: 0 0 2px #0006; transition: transform .3s var(--k-feder), width .15s ease, background-color .2s; }
 .schalter:hover span { border-color: var(--k-rand-hover); }
 .schalter input:checked + span { background: var(--text); border-color: var(--text); }
 .schalter input:checked + span::after { transform: translateX(16px); background: var(--bg); }
@@ -1445,15 +1472,3 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
   :is(.menue, [id="update-pop"], [id="hoeren-pop"], .sa-pop, [id="chat-befehle"], .bib-fenster, .ein-fenster, [id="bib"], [id="einrichtung"], [id="link"], .ein-karte, .ein-stufe, .hp-karte, .sa-wahl, .ziel, .f-film, .s-kachel, .cli-inhalt, .cli-pfeil, details[open] > *, [id="tools"] > button) { animation: none !important; transform: none !important; }
   :is(.chat-modi, .kette-modi, .s-formate, .anzahl-knoepfe, [id="p-tabs"])::before, .schalter span::after, input[type=range], input[type=range]::-webkit-slider-thumb { transition: none !important; }
 }
-.meine-zeile { display: flex; align-items: center; gap: 8px; }
-.meine-zeile input[type="text"] { flex: 0 0 160px; box-sizing: border-box; height: var(--k-hoehe); padding: 0 10px; border: 1px solid var(--linie); border-radius: var(--k-rund); background: var(--bg2); color: var(--text); font: 13px var(--sans); outline: none; }
-.meine-zeile input[type="text"]:focus { border-color: var(--k-rand-an); }
-.meine-zeile select { flex: 1; min-width: 0; }
-.meine-dazu { align-self: flex-start; margin-top: 4px; }
-/* Manual → Thinking-Schalter im Antwort-Menue */
-#chat-modus-menue .mm-schalter { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 12px; cursor: pointer; }
-#chat-modus-menue .mm-schalter:hover { background: var(--bg3); }
-#chat-modus-menue .mm-schalter > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--leise); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-#chat-modus-menue .mm-schalter > span { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 13px; color: var(--text); }
-#chat-modus-menue .mm-schalter > span b { font-weight: 500; }
-#chat-modus-menue .mm-schalter > span small { font-size: 11px; color: var(--sehrleise); }

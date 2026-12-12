@@ -5809,7 +5809,13 @@ async function testLauf(ordner) {
     })()`);
     await bild('c1h-meine');
     await js(`schliesseBib(); 1`);
-    console.log('MEINE MODELLE', mmTest === 'Automatic,Schnell|Schnell|2|true' ? 'ok' : 'FEHLT', mmTest);
+    // Bild: Modell-Menue nur mit eigenen Namen (kein Automatic, keine Gruppen-Zeile, kein Modellname daneben)
+    await js(`(async () => { window._mmAlt = cfg.coworkModelle; cfg.coworkModelle = [{ name: 'Qwen-4', id: 'ollama,gemma4:12b' }, { name: 'Qwen-4 Uncensored Long Name', id: 'lmstudio,qwen4-35b-a3b' }, { name: 'LFM-3', id: 'ollama,gemma4:12b' }];
+      chat.fest = 'ollama,gemma4:12b'; zeichneChat(); document.querySelector('#chat-modell').click(); await new Promise((r) => setTimeout(r, 500)); return 1; })()`);
+    await bild('c1j-meine-menue');
+    const mmMenue = await js(`(() => { const m = document.querySelector('#chat-modell-menue'); const r = [...m.children].map((x) => x.textContent.trim()).join(' / ') + '|' + m.querySelectorAll('.m-gruppe').length; schliesseMenues(); cfg.coworkModelle = window._mmAlt; chat.fest = ''; zeichneChat(); return r; })()`);
+    console.log('MEINE MENUE', /^Qwen-4 \/ Qwen-4 Uncensored Long Name \/ LFM-3\|0$/.test(mmMenue.replace(/✓/g, '')) ? 'ok' : 'FEHLT', mmMenue);
+    console.log('MEINE MODELLE', mmTest === 'Schnell|Schnell|2|true' ? 'ok' : 'FEHLT', mmTest);
     // Manual im Antwort-Menue: festes Modell + Thinking-Schalter; Settings "Add model" behaelt den eben getippten Namen
     const man = await js(`(async () => {
       const w = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -5836,6 +5842,45 @@ async function testLauf(ordner) {
     console.log('MANUAL', man.zeilen === 'Auto,Fast,Code,Think,Manual' && man.nachManual === 'ollama,gemma4:12b|Manual · Thinking' && man.schalter && man.aus === 'false|Manual' && man.nachDazu === 'Mein Fast/|Mein Fast' ? 'ok' : 'FEHLT', JSON.stringify(man));
     await js(`chat.fest = 'ollama,gemma4:12b'; zeichneChat(); document.querySelector('#chat-modus').click(); 1`); await warte(500); await bild('c1i-manual');
     await js(`schliesseMenues(); chat.fest = ''; speichereChats(); zeichneChat(); 1`);
+    // Pfeil dreht beim Aufklappen nach oben; Stile hinter dem Bedien-Block duerfen nicht verloren gehen; Ueberschrift wechselt
+    const pf = await js(`(async () => {
+      const w = (ms) => new Promise((r) => setTimeout(r, ms)), dreh = (id) => getComputedStyle(document.querySelector('#' + id + ' svg.pfeil-ab')).transform;
+      const zu = dreh('chat-modell');
+      document.querySelector('#chat-modell').click(); await w(400); const auf = dreh('chat-modell');
+      document.querySelector('#chat-modell').click(); await w(400); const wieder = dreh('chat-modell');
+      document.querySelector('#chat-zugriff').click(); await w(400); const zg = dreh('chat-zugriff'); schliesseMenues(); await w(400);
+      return [zu, auf, wieder, zg, dreh('chat-zugriff')].join(' / ');
+    })()`);
+    const sw = await js(`(async () => { chat.fest = 'ollama,gemma4:12b'; zeichneChat(); document.querySelector('#chat-modus').click(); await new Promise((r) => setTimeout(r, 400));
+      const z = document.querySelector('#chat-modus-menue .mm-schalter').getBoundingClientRect(), k = document.querySelector('#chat-modus-menue .mm-schalter .schalter').getBoundingClientRect();
+      const r = { oben: +(k.top - z.top).toFixed(1), unten: +(z.bottom - k.bottom).toFixed(1), h: k.height }; schliesseMenues(); chat.fest = ''; zeichneChat(); return JSON.stringify(r); })()`);
+    console.log('SCHALTER MITTIG', Math.abs(JSON.parse(sw).oben - JSON.parse(sw).unten) <= 0.5 ? 'ok' : 'FEHLT', sw);
+    // Abstands-Check: alle Abstaende in Cowork auf einen Blick
+    const ab = JSON.parse(await js(`JSON.stringify((() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect(), R = Math.round;
+      const reihe = [...document.querySelectorAll('.ce-reihe > *')].filter((e) => e.offsetWidth && !e.classList.contains('platz')).map((e) => e.getBoundingClientRect());
+      const zwischen = (l) => l.slice(1).map((x, i) => R(x.left - l[i].right));
+      const ablage = [...document.querySelectorAll('.chat-ablage > button')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect());
+      const e = r('.chat-eingabe'), t = r('#chat-text'), h = r('.chat-leer h1'), kopfL = r('#cw-werkzeug'), kopfR = r('#chat-neu'), sec = r('#chat');
+      return {
+        reihe: zwischen(reihe.flatMap((x) => [x])).join(','),
+        eingabeRand: [R(reihe[0].left - e.left), R(e.right - reihe[reihe.length - 1].right), R(e.bottom - reihe[0].bottom), R(t.left - e.left)].join(','),
+        ablage: zwischen(ablage).join(','), ablageUnter: R(ablage[0].top - e.bottom),
+        titelUeber: R(e.top - h.bottom),
+        kopf: [R(kopfL.left - sec.left), R(sec.right - kopfR.right)].join(','),
+        mitteY: R((h.top + e.bottom) / 2), fensterH: innerHeight,
+      };
+    })())`));
+    console.log('ABSTAENDE', ab.reihe.split(',').every((x) => x === '4' || +x > 40) && ab.ablage.split(',').every((x) => x === '4') && ab.eingabeRand === '9,9,9,9' && ab.kopf === '0,0' && ab.ablageUnter === 12 && ab.titelUeber === 24 && ab.mitteY < ab.fensterH / 2 - 30 ? 'ok' : 'FEHLT', JSON.stringify(ab));
+    console.log('PFEIL', /^none \/ matrix\(-1, .*\) \/ none \/ matrix\(-1, .*\) \/ none$/.test(pf) ? 'ok' : 'FEHLT', pf);
+    const stile = await js(`(() => { const t = document.createElement('div'); t.innerHTML = '<div class="meine-zeile"></div><button class="hinweis-aktion"></button>'; document.body.append(t); const r = getComputedStyle(t.firstChild).display + '|' + getComputedStyle(t.lastChild).textDecorationLine; t.remove(); return r; })()`);
+    console.log('STILE DA', stile === 'flex|underline' ? 'ok' : 'FEHLT ' + stile);
+    const titel = new Set();
+    for (let i = 0; i < 6; i++) titel.add(await js(`(() => { leerTitel = null; zeichneChat(); return document.querySelector('.chat-leer h1').textContent; })()`));
+    console.log('UEBERSCHRIFT', titel.size >= 3 ? 'ok ' + titel.size + ' verschiedene' : 'FEHLT ' + [...titel].join(' | '));
+    const umRect = () => js(`(() => { const r = document.querySelector('#cw-umschalter').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(','); })()`);
+    const umC = await umRect(); await js(`zeigeStudio(); 1`); await warte(800); const umS = await umRect(); await js(`zeigeWorkspace(); 1`); await warte(800);
+    console.log('UMSCHALTER FEST', umC === umS ? 'ok ' + umC : 'FEHLT cowork ' + umC + ' studio ' + umS);
     const abst = await js(`(() => { const p = document.querySelector('#chat-plus').getBoundingClientRect(), a = document.querySelector('#chat-modus').getBoundingClientRect(); return Math.round(a.left - p.right); })()`);
     console.log('ABSTAND PLUS-AUTO', abst === 4 ? 'ok 4' : 'FEHLT ' + abst);
     console.log('EINGABE KOMPAKT', ein.hoehe <= 88 && ein.unten <= 9 ? 'ok' : 'FEHLT', JSON.stringify(ein));
