@@ -3662,6 +3662,17 @@ async function testLauf(ordner) {
         schliesseMenues(); auf(); await new Promise((f) => setTimeout(f, 400)); const c = $(k).getBoundingClientRect(), p = $(m).getBoundingClientRect();
         const rand = p.left <= 17 || innerWidth - p.right <= 17; o.push(k + ':' + (rand || Math.abs((c.left + c.right) / 2 - (p.left + p.right) / 2) <= 1.5 ? 'mittig' : Math.round((c.left + c.right) / 2 - (p.left + p.right) / 2)) + ':' + Math.round(c.top - p.bottom)); }
         schliesseMenues(); return o.join(' '); })()`);
+      // Abstaende: in jedem Fenster beginnen alle Texte am linken Rand auf EINER Linie, oben = unten Innenabstand
+      const linien = await js(`(async () => { const o = {}; for (const [m, auf] of [['#effort-pop', effortFenster], ['#kontext-pop', kontextRegler], ['#modelle', () => $('#modell-chip').click()], ['#tools', () => $('#tool-chip').click()]]) {
+        schliesseMenues(); auf(); await new Promise((f) => setTimeout(f, 450)); const pop = $(m), p = pop.getBoundingClientRect(); const xs = new Set(); let oben = 1e9, unten = 0;
+        const w = document.createTreeWalker(pop, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (!n.textContent.trim()) continue; const el = n.parentElement; if (!el.offsetWidth || getComputedStyle(el).visibility === 'hidden' || +getComputedStyle(el).opacity === 0) continue;
+          if (el.closest('button, input, .kp-stufen > span:not([data-info]), .m-knopf, .m-stern')) { if (!el.closest('#effort-pop .kp-stufen span, #tools > button, .m-zeile')) continue; }
+          const r = document.createRange(); r.selectNodeContents(n); const b = r.getClientRects()[0]; if (!b) continue; oben = Math.min(oben, b.top); unten = Math.max(unten, b.bottom);
+          if (b.left - p.left < 70 && !el.closest('.m-zeile .m-info, #tools small, .m-zeile .m-name')) xs.add(Math.round((b.left - p.left) * 2) / 2); }
+        o[m] = { x: [...xs].sort((a, b) => a - b), oben: Math.round(oben - p.top), unten: Math.round(p.bottom - unten) }; }
+        schliesseMenues(); return JSON.stringify(o); })()`);
+      const lin = JSON.parse(linien), K = lin['#kontext-pop'], linOk = Object.values(lin).every((f) => f.x[0] === 21) && ['#effort-pop', '#tools'].every((k) => Math.abs(lin[k].oben - K.oben) <= 1) && Math.abs(lin['#effort-pop'].unten - K.unten) <= 1;
+      console.log('FENSTER LINIEN', linOk ? 'ok' : 'FEHLT', linien);
       console.log('FENSTER MITTIG', /^(\S+:mittig:8 ?){3}$/.test(mitte + ' ') ? 'ok' : 'FEHLT', mitte);
       await js(`schliesseMenues(); 1`);
       console.log('MENUE IKONEN', /^1+$/.test(ikonen) ? 'ok' : 'FEHLT', ikonen);
@@ -3837,7 +3848,7 @@ async function testLauf(ordner) {
       await js(`zeigeTerminal()`);
       require('fs').writeFileSync(require('path').join(process.env.GLOWLINE_TEST, 'knopfcheck.json'), JSON.stringify(alle, null, 1));
       // erlaubt anders: Umschalter-Innenknoepfe, Karten, Listenzeilen, Ampel, schmale Titelleiste, Text-Links, Pfeile in Chips, Textfelder
-      const ERLAUBT = /in (#studio-tabs|#cw-umschalter|\.anzahl-knoepfe|\.chat-modi|\.kette-modi|\.s-formate|#p-tabs|\.bib-tabs|\.sa-wahlen|#ampel|#titel|\.ae-punkt|#studio-raster|#studio-dock|\.apps-raster|\.cli-karte|#ziele)$|^button#ultra-chip|^button\.(k-link|kette-mehr)|^textarea/;
+      const ERLAUBT = /in (#studio-tabs|#cw-umschalter|\.anzahl-knoepfe|\.chat-modi|\.kette-modi|\.s-formate|#p-tabs|\.bib-tabs|\.sa-wahlen|#ampel|#titel|\.ae-punkt|#studio-raster|#studio-dock|\.apps-raster|\.cli-karte|#ziele)$|^button\.(k-link|kette-mehr)|^textarea/;
       const MODERN = await js(`document.documentElement.classList.contains('modern')`); // Modern: Pillen 36, Classic: 30 / 8 rund
       const falsch = new Map();
       for (const s of alle) for (const e of s.raus) if (!(MODERN ? e.h === (/klein\b/.test(e.n) ? 28 : 36) && (e.rund === '999px' || (e.tag === 'INPUT' && e.rund === '12px')) : e.h === (/klein\b/.test(e.n) ? 26 : 30) && e.rund === '8px') && !ERLAUBT.test(e.n)) falsch.set(e.n + ' h' + e.h + ' r' + e.rund, s.wo);

@@ -1171,8 +1171,8 @@ html.modern #leiste .zahl small { font-size: var(--s-2); margin-left: calc(-1 * 
 /* Context: Wort, kleiner Balken, Wert */
 html.modern #f-kontext { cursor: pointer; }
 html.modern #f-kontext.offen, html.modern #f-effort.offen, html.modern #f-effort:hover { background: #333; }
-/* Ultra Code: kleines Quadrat mit abgerundeten Ecken und Blitz – Klick schaltet um, an = bernstein */
-html.modern #leiste .werte > #ultra-chip { display: flex; position: relative; width: var(--h-m); padding: 0; justify-content: center; border-radius: var(--r-m); background: var(--f-4); color: var(--leise); overflow: hidden; transition: background .25s, color .25s; }
+/* Ultra Code: kleiner Kreis mit Blitz wie Update/Zahnrad – Klick schaltet um, an = bernstein */
+html.modern #leiste .werte > #ultra-chip { display: flex; position: relative; width: var(--h-m); padding: 0; justify-content: center; border-radius: var(--r-pille); background: var(--f-4); color: var(--leise); overflow: hidden; transition: background .25s, color .25s; }
 html.modern #leiste .werte > #ultra-chip:hover { background: #333; color: var(--weiss); }
 html.modern #leiste .werte > #ultra-chip.an { background: #f5b83d; color: #1a1305; }
 html.modern #ultra-chip > svg { position: relative; z-index: 1; width: 16px; height: 16px; fill: currentColor; }
@@ -1222,7 +1222,7 @@ html.modern #tools, html.modern #modelle, html.modern #kontext-pop, html.modern 
 
 /* ---------- Werkzeuge: Kachel mit Logo, Name ueber Beschreibung, Haken rechts ---------- */
 html.modern #tools { width: 340px; padding: var(--a-2); }
-html.modern #tools > .m-gruppe { padding: var(--a-1) var(--a-3) var(--a-2); font: 500 var(--s-1) var(--sans); color: var(--leise); }
+html.modern #tools > .m-gruppe { padding: var(--a-2) var(--a-3) var(--a-1); font: 500 var(--s-1) var(--sans); color: var(--leise); }
 html.modern #tools > button {
   display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: 'i n h' 'i s h';
   column-gap: var(--a-3); row-gap: 0; align-items: center; margin: 0; padding: var(--a-2); border: 0; border-radius: var(--r-l);
@@ -1320,7 +1320,7 @@ html.modern #kontext-pop .kp-stand:empty { display: none; }
 /* ---------- Effort: eigenes Fenster, Stufen als Liste mit Erklaerung, Haken rechts; darunter Ultra Code ---------- */
 html.modern #effort-pop { width: 300px; padding: var(--a-2); gap: var(--a-2); background: var(--bg2); border: 1px solid var(--linie); border-radius: var(--r-xl); }
 html.modern #effort-pop .kp-reihe { gap: 0; }
-html.modern #effort-pop .kp-kopf { padding: var(--a-1) var(--a-3) var(--a-2); font: 500 var(--s-1) var(--sans); color: var(--leise); }
+html.modern #effort-pop .kp-kopf { padding: var(--a-2) var(--a-3) var(--a-1); font: 500 var(--s-1) var(--sans); color: var(--leise); }
 html.modern #effort-pop .kp-kopf b { display: none; }
 html.modern #effort-pop .kp-stufen { position: static; display: flex; flex-direction: column; height: auto; margin: 0; padding: 0; gap: 0; background: none; }
 html.modern #effort-pop .kp-stufen::before { content: none; }
@@ -1336,7 +1336,7 @@ html.modern #effort-pop .kp-stufen span.an {
 html.modern #effort-pop.ultra .kp-stufen span.an {
   color: #f5b83d; background: color-mix(in srgb, #f5b83d 12%, var(--f-4)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2z' fill='%23f5b83d'/%3E%3C/svg%3E") right 14px center / 16px no-repeat;
 }
-html.modern #effort-pop .kp-info { padding: var(--a-1) var(--a-3) var(--a-1); }
+html.modern #effort-pop .kp-info { padding: var(--a-2) var(--a-3); } /* gleiche Luft oben/unten wie im Context-Fenster */
 html.modern #effort-pop #kp-ultra { display: none; } /* Ultra Code ist im Modern-Design ein eigenes Blitz-Quadrat in der Leiste */
 /* Ultra Code: Zeile mit Blitz-Kachel links und Schalter rechts */
 html.modern #effort-pop .kp-ultra {
