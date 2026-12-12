@@ -69,6 +69,7 @@ ${ALLE} {
   border: 1px solid var(--linie); border-radius: var(--k-rund); background: transparent;
   color: var(--leise); font: 400 12px/1 var(--sans); white-space: nowrap; cursor: pointer;
   transition: color .12s, background-color .12s, border-color .12s, transform .12s var(--k-feder);
+  text-box: trim-both cap alphabetic; /* Schrift genau mittig im Knopf (Inter sitzt sonst zu hoch) */
 }
 ${ALLE}:hover:not(:disabled) { color: var(--text); background: var(--bg3); border-color: var(--k-rand-hover); }
 ${ALLE}:active:not(:disabled) { transform: scale(.96); transition-duration: .05s; }
@@ -78,8 +79,9 @@ ${ALLE}:disabled { opacity: .4; cursor: default; }
 ${ALLE}${is(HAUPT)} { color: var(--bg); background: var(--weiss); border-color: var(--weiss); font-weight: 600; }
 ${ALLE}${is(HAUPT)}:hover:not(:disabled) { color: var(--bg); background: #d9d6d1; border-color: #d9d6d1; }
 /* Gefahr: Entfernen, Stoppen, Trennen */
-${ALLE}.sicher, ${ALLE}.app-weg:hover:not(:disabled) { color: var(--rot); border-color: color-mix(in srgb, var(--rot) 45%, var(--linie)); }
-${ALLE}.sicher:hover:not(:disabled) { background: color-mix(in srgb, var(--rot) 12%, transparent); }
+${ALLE}.app-weg:hover:not(:disabled) { color: var(--rot); border-color: color-mix(in srgb, var(--rot) 45%, var(--linie)); }
+/* zweiter Klick noetig ("Yes, cancel"): volle rote Flaeche statt rotem Ring */
+${ALLE}.sicher, ${ALLE}.sicher:hover:not(:disabled) { color: #fff; background: var(--rot); border-color: var(--rot); font-weight: 600; }
 /* Signale, die bleiben sollen */
 ${ALLE}.app-update { color: var(--gelb); }
 ${ALLE}[data-zustand="frage"] { color: var(--gelb); border-color: color-mix(in srgb, var(--gelb) 50%, var(--linie)); }
@@ -95,6 +97,7 @@ ${is(KREIS)} {
   color: var(--leise); font: 400 12px/1 var(--sans); white-space: nowrap; cursor: pointer;
   transition: color .12s, background-color .12s, border-color .12s, transform .12s var(--k-feder);
 }
+${is(KREIS)} > span { text-box: trim-both cap alphabetic; }
 ${is(KREIS)} svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 ${is(KREIS)}.text { padding: 0 12px; }
 ${is(KREIS)}.text svg { width: 16px; height: 16px; }

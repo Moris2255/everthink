@@ -199,8 +199,8 @@ function seiteLauf(box) {
     // zweimal klicken: der Zustand liegt in ein.sicherBis, damit er das Neuzeichnen uebersteht
     if (Date.now() < ein.sicherBis) { ein.sicherBis = 0; window.api.einrichtungAbbrechen(); ab.textContent = 'Cancelling…'; ab.disabled = true; return; }
     ein.sicherBis = Date.now() + 4000;
-    ab.textContent = 'Sure?';
-    setTimeout(() => { if (Date.now() >= ein.sicherBis && !ab.disabled) ab.textContent = 'Cancel'; }, 4100);
+    ab.textContent = 'Yes, cancel'; ab.classList.add('sicher');
+    setTimeout(() => { if (Date.now() >= ein.sicherBis && !ab.disabled) { ab.textContent = 'Cancel'; ab.classList.remove('sicher'); } }, 4100);
   });
   const nochmal = elem('button', 'm-knopf', 'Retry');
   nochmal.id = 'ein-nochmal';

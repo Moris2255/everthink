@@ -23,6 +23,13 @@ const MODI_ANTWORT = [
   { r: 'coder', t: 'Code', info: 'Code, files and apps', i: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>' },
   { r: 'denker', t: 'Think', info: 'Thinks longer – slower, more careful', i: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>' },
 ];
+// Was Cowork auf dem PC darf (wie "Wie sollen ChatGPT-Aktionen genehmigt werden?"): Knopf zwischen Ordner und Befehlen
+const ZUGRIFF = [
+  { z: 'voll', t: 'Full access', info: 'Saves and changes files freely', i: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>' },
+  { z: 'fragen', t: 'Ask first', info: 'Asks before it saves or changes a file', i: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M12 8v4M12 15.5v.5"/>' },
+  { z: 'chat', t: 'Chat only', info: 'Never touches your files – answers here', i: '<path d="M5 5h14v10H9l-4 4z"/>' },
+];
+const zugriffVon = () => ZUGRIFF.find((x) => x.z === chat.zugriff) || ZUGRIFF[0];
 
 function kreisKnopf(ikon, text, titel, tun) {
   const b = elem('button', 'kreis klein' + (text ? ' text' : ''));
@@ -124,7 +131,7 @@ function speichereChats() {
   try {
     const kopie = {};
     for (const [k, v] of Object.entries(chat.verlaeufe)) kopie[k] = v.filter((n) => !n.laeuft).slice(-200);
-    localStorage.setItem(SPEICHER, JSON.stringify({ verlaeufe: kopie, modus: chat.modus, fest: chat.fest, ziel: chat.ziel, rolle: chat.rolle, ordner: chat.ordner }));
+    localStorage.setItem(SPEICHER, JSON.stringify({ verlaeufe: kopie, modus: chat.modus, fest: chat.fest, ziel: chat.ziel, rolle: chat.rolle, ordner: chat.ordner, zugriff: chat.zugriff }));
   } catch {}
 }
 try {
@@ -138,6 +145,7 @@ try {
   if (g && typeof g.fest === 'string') chat.fest = g.fest;
   if (g && typeof g.ziel === 'string') chat.ziel = g.ziel;
   if (g) chat.rolle = typeof g.rolle === 'string' ? g.rolle : g.immerDenken ? 'denker' : '';
+  if (g && ZUGRIFF.some((x) => x.z === g.zugriff)) chat.zugriff = g.zugriff;
   if (g && typeof g.ordner === 'string') chat.ordner = g.ordner;
 } catch {}
 
@@ -160,6 +168,12 @@ function zeichneModellMenue() {
     return m.appendChild(b);
   };
   zeile(IKON.funkeln, 'Automatic', 'best model for the task', !chat.fest, () => { chat.fest = ''; speichereChats(); zeichneChat(); hinweis('Cowork picks the model again'); });
+  const meine = meineModelle();
+  if (meine.length) {
+    m.appendChild(elem('div', 'm-gruppe', 'My models'));
+    for (const x of meine) zeile(null, x.name || modellAnzeige(x.id), x.name ? modellAnzeige(x.id) : '', chat.fest === x.id, () => waehleModell(x.id));
+    return;
+  }
   if (!liste) { m.appendChild(elem('div', 'm-gruppe', 'Loading models…')); return; }
   const lokal = sortiere(alleModelle().filter((x) => istLokal(x) && !/embed/i.test(x.id)));
   const wolke = sortiere(alleModelle().filter((x) => !istLokal(x) && fav().includes(x.id)));
@@ -262,26 +276,41 @@ $('#chat-plus').addEventListener('click', () => {
   setzeMenueAmKnopf(m, $('#chat-plus'));
 });
 
-function zeichneModusMenue() {
-  const m = $('#chat-modus-menue');
+function zeichneWahlMenue(m, kopf, liste, istAn, wahl) {
   m.innerHTML = '';
-  m.appendChild(elem('div', 'mm-kopf', 'How should Cowork answer?'));
-  for (const x of MODI_ANTWORT) {
-    const an = chat.rolle === x.r;
+  m.appendChild(elem('div', 'mm-kopf', kopf));
+  for (const x of liste) {
+    const an = istAn(x);
     const b = elem('button', an ? 'aktuell' : '');
     b.innerHTML = `<svg viewBox="0 0 24 24">${x.i}</svg>`;
     const t = elem('span');
     t.append(elem('b', null, x.t), elem('small', null, x.info));
     b.append(t);
     if (an) b.insertAdjacentHTML('beforeend', `<svg class="mm-haken" viewBox="0 0 24 24">${HAKEN}</svg>`);
-    b.addEventListener('click', () => {
-      m.classList.add('versteckt');
-      chat.rolle = x.r;
-      chat.fest = ''; // eine Antwort-Art waehlen heisst: Cowork sucht das Modell dafuer aus
-      speichereChats(); zeichneChat();
-    });
+    b.addEventListener('click', () => { m.classList.add('versteckt'); wahl(x); speichereChats(); zeichneChat(); });
     m.appendChild(b);
   }
+}
+function oeffneWahlMenue(m, knopf, zeichne) {
+  const zu = !m.classList.contains('versteckt');
+  for (const x of document.querySelectorAll('.menue')) x.classList.add('versteckt');
+  if (zu) return;
+  zeichne();
+  m.classList.remove('versteckt');
+  setzeMenueAmKnopf(m, knopf, 'mitte');
+}
+function zeichneZugriff() {
+  const z = zugriffVon(), k = $('#chat-zugriff');
+  k.innerHTML = `<svg viewBox="0 0 24 24">${z.i}</svg><span>${z.t}</span><svg class="pfeil-ab" viewBox="0 0 24 24">${PFEIL_AB}</svg>`;
+  k.classList.toggle('an', z.z !== 'voll');
+}
+$('#chat-zugriff').addEventListener('mousedown', (e) => e.stopPropagation());
+$('#chat-zugriff').addEventListener('click', () => oeffneWahlMenue($('#chat-zugriff-menue'), $('#chat-zugriff'), () =>
+  zeichneWahlMenue($('#chat-zugriff-menue'), 'What may Cowork do on your PC?', ZUGRIFF, (x) => x === zugriffVon(), (x) => { chat.zugriff = x.z; zeichneZugriff(); hinweis('Cowork: ' + x.t + ' – ' + x.info.toLowerCase()); })));
+
+function zeichneModusMenue() {
+  const m = $('#chat-modus-menue');
+  zeichneWahlMenue(m, 'How should Cowork answer?', MODI_ANTWORT, (x) => chat.rolle === x.r, (x) => { chat.rolle = x.r; chat.fest = ''; });
 }
 function oeffneModusMenue(knopf) {
   const m = $('#chat-modus-menue');
@@ -290,7 +319,7 @@ function oeffneModusMenue(knopf) {
   if (zu) return;
   zeichneModusMenue();
   m.classList.remove('versteckt');
-  setzeMenueAmKnopf(m, knopf);
+  setzeMenueAmKnopf(m, knopf, 'mitte');
 }
 
 // Oben links: Werkzeug wechseln (Cowork, Claude Code, Codex …) – das Menue der Leiste, hier unter dem Knopf
@@ -384,7 +413,7 @@ function zeichneFest() {
   const id = chat.fest || (letzte && letzte.modell) || chat.autoModell || '';
   const m = $('#chat-modell');
   m.innerHTML = '';
-  if (chat.fest) m.append(elem('b', null, modellAnzeige(chat.fest)));
+  if (chat.fest) m.append(elem('b', null, (meineModelle().find((x) => x.id === chat.fest && x.name) || {}).name || modellAnzeige(chat.fest)));
   else m.append(elem('span', null, id ? modellAnzeige(id) : 'Automatic'));
   m.insertAdjacentHTML('beforeend', PFEIL_AB);
 }
@@ -462,8 +491,40 @@ async function zeichneAutoRollen(neu) {
     z.appendChild(rechts);
     box.appendChild(z);
   }
+  meineModelleZeilen(box, auswahl);
   subagentenZeilen(box, auswahl, r.rollen);
   if (st) studioStandardZeilen(box, st);
+}
+
+// Settings → Cowork → My models: bis zu 5 Modelle mit eigenem Namen; nur die stehen dann im Modell-Menue
+const MEINE_MAX = 5;
+const meineModelle = () => (Array.isArray(cfg.coworkModelle) ? cfg.coworkModelle : []).filter((x) => x && x.id).slice(0, MEINE_MAX);
+function meineModelleZeilen(box, auswahl) {
+  const titel = elem('div', 'rollen-titel', 'My models');
+  titel.appendChild(elem('small', null, ' – up to 5 models with your own names. Only these show up in “Pick a model”.'));
+  box.appendChild(titel);
+  const alle = (Array.isArray(cfg.coworkModelle) ? cfg.coworkModelle : []).slice(0, MEINE_MAX);
+  const speichern = (neu, zeichneNeu) => { cfg.coworkModelle = neu; window.api.setConfig({ coworkModelle: neu }); zeichneLeiste(); if (zeichneNeu) zeichneAutoRollen(); };
+  alle.forEach((x, i) => {
+    const z = elem('div', 'rolle meine-zeile');
+    const name = elem('input');
+    name.type = 'text'; name.placeholder = 'Name, e.g. Fast'; name.value = x.name || ''; name.maxLength = 24;
+    name.addEventListener('change', () => { const n = alle.slice(); n[i] = { ...n[i], name: name.value.trim() }; speichern(n); });
+    const s = elem('select');
+    const leer = elem('option', null, 'Choose a model…'); leer.value = ''; s.appendChild(leer);
+    for (const id of new Set([...(x.id ? [x.id] : []), ...auswahl])) { const o = elem('option', null, modellAnzeige(id)); o.value = id; s.appendChild(o); }
+    s.value = x.id || '';
+    s.addEventListener('change', () => { const n = alle.slice(); n[i] = { ...n[i], id: s.value }; speichern(n); });
+    const weg = elem('button', 'm-knopf', 'Remove');
+    weg.addEventListener('click', () => speichern(alle.filter((_, j) => j !== i), true));
+    z.append(name, s, weg);
+    box.appendChild(z);
+  });
+  if (alle.length < MEINE_MAX) {
+    const dazu = elem('button', 'm-knopf meine-dazu', alle.length ? '+ Add model' : '+ Add your first model');
+    dazu.addEventListener('click', () => speichern([...alle, { name: '', id: '' }], true));
+    box.appendChild(dazu);
+  }
 }
 
 // Subagents: welches Modell die Agents nehmen, wer aufteilt und zusammenfuegt, wie viele es normalerweise sind
@@ -620,7 +681,7 @@ function zeichneChat() {
   for (const n of v) box.appendChild(nachrichtElem(n));
   zeichneKnopf();
   zeichneAnhang();
-  zeichneFest();
+  zeichneFest(); zeichneZugriff();
   zeichneOrdner();
   box.scrollTop = box.scrollHeight;
 }
@@ -803,6 +864,18 @@ const ANSEHBAR = /\.(html?|txt|md|json|csv|xml|svg|css|png|jpe?g|webp|gif|log|in
 function chatDateiElem(n) {
   const d = n.datei;
   const box = elem('div', 'n-datei');
+  if (n.laeuft && d.frage) {
+    // Permissions "Ask first": Cowork fragt, bevor es eine Datei anlegt oder aendert
+    const z = elem('div', 'datei-zeile datei-frage');
+    const info = elem('div', 'datei-info');
+    info.append(elem('b', null, d.bearbeite ? `Change ${d.bearbeite}?` : 'Create a file?'), elem('small', null, `Cowork wants to ${d.bearbeite ? 'change a file' : 'save a new file'} in ${d.ordner}`));
+    z.append(elem('span', 'datei-icon', '📄'), info);
+    const knopf = (text, ja, klasse) => { const b = elem('button', klasse || null, text); b.addEventListener('click', () => window.api.chatErlaubnis({ id: chat.laeuft, ja })); z.appendChild(b); };
+    knopf('Don\'t allow', false);
+    knopf('Allow', true, 'haupt');
+    box.appendChild(z);
+    return box;
+  }
   if (n.laeuft) {
     const st = elem('div', 'n-status');
     st.append(elem('span', 'datei-icon', '📄'), elem('span', null, (d.status || 'Writing the file…') + (d.ordner ? ' → ' + d.ordner : '')));
@@ -1097,7 +1170,7 @@ function sendeChat(vorgabe) {
     id, model, system: [(!fest && MODI[chat.modus].system) || cfg.chatSystem || '', chat.ziel ? `The user's goal for this conversation: ${chat.ziel}\nKeep your answers focused on this goal.` : ''].filter(Boolean).join('\n\n'),
     nachrichten: v.filter((n) => n !== antwort && !n.fehler && !n.lokal).map(fuerModell),
     medien: mitStudio, anhang, letztesMedium: vorher, erzwinge: vorgabe && vorgabe.erzwinge,
-    letzteDatei: letzteDatei(), datei: !!(vorgabe && vorgabe.datei), ordner: chat.ordner || undefined, gehirn: true,
+    letzteDatei: letzteDatei(), datei: !!(vorgabe && vorgabe.datei), ordner: chat.ordner || undefined, zugriff: zugriffVon().z, gehirn: true,
     agenten: (vorgabe && vorgabe.agenten) || 0,
     auto: istAuto, vorigeRolle: voriges && voriges.rolle, rolle: (vorgabe && vorgabe.rolle) || chat.rolle || undefined, bildFrage: istAuto ? bildImGespraech(v.slice(0, -2)) : null,
   });
@@ -1421,7 +1494,7 @@ async function zeichneKonten() {
     if (info.gesetzt) {
       const weg = elem('button', 'm-knopf', 'Remove');
       weg.addEventListener('click', () => {
-        if (!weg.classList.contains('sicher')) { weg.classList.add('sicher'); weg.textContent = 'Sure?'; return; }
+        if (!weg.classList.contains('sicher')) { weg.classList.add('sicher'); weg.textContent = 'Yes, remove'; return; }
         fertig('');
       });
       aktion.appendChild(weg);

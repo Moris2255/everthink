@@ -48,6 +48,7 @@
         <div id="chat-plus-menue" class="menue versteckt"></div>
         <div id="chat-modell-menue" class="menue versteckt"></div>
         <div id="chat-modus-menue" class="menue versteckt"></div>
+        <div id="chat-zugriff-menue" class="menue versteckt"></div>
         <div class="chat-eingabe">
           <div id="chat-anhang" class="versteckt"></div>
           <textarea id="chat-text" rows="1" spellcheck="false"></textarea>
@@ -62,6 +63,7 @@
         <div class="chat-ablage">
           <button id="chat-ordner" class="kreis klein text" title="Where Cowork saves the files it creates"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Choose folder</span></button>
           <button id="chat-ordner-weg" class="kreis klein versteckt" title="Save files on the Desktop again" aria-label="Clear folder"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+          <button id="chat-zugriff" class="kreis klein text" title="What Cowork may do on your PC"></button>
           <button id="chat-ablage-befehle" class="kreis klein text" title="All commands (type /)"><svg viewBox="0 0 24 24"><path d="M15 4L9 20"/></svg><span>Commands</span></button>
         </div>
         <div class="chat-fussnote">Runs on your PC · Cowork picks a model for every message</div>
@@ -211,7 +213,7 @@
     <button class="unter" data-g="agenten" data-tool="cline"><b>Cline</b><small>Cline account</small></button>
     <button data-modus="auto"><b>Cowork</b><small>one chat for everything – picks the right model itself</small></button>
     <button data-studio=""><b>Studio</b><small>images, video, upscale and voice</small></button>
-    <div class="m-fuss tools-fuss"><span>Switching restarts the session</span><button id="tools-einst-knopf">Edit list</button></div>
+    <div class="tools-fuss" style="display:none"></div><!-- nur Anker zum Einsortieren; Liste bearbeiten liegt in Settings -->
   </div>
 
   <!-- Einstellungen (Zahnrad unten rechts) -->

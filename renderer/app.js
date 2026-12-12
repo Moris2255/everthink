@@ -560,9 +560,15 @@ async function standardModell() {
 
 // Kurze Meldung: unten rechts ueber der Leiste (buendig mit ihrem Rand), gleitet rein und blendet aus –
 // nicht mehr mitten ueber dem Terminal. Liegt ein Update-/Sprach-Fenster dort, sitzt sie darueber.
-function hinweis(text, ms) {
+// aktion: { text: 'Undo', tun } = Knopf in der Meldung (z. B. Loeschen rueckgaengig machen)
+function hinweis(text, ms, aktion) {
   const h = $('#hinweis');
   h.textContent = text;
+  if (aktion) {
+    const b = elem('button', 'hinweis-aktion', aktion.text);
+    b.addEventListener('click', () => { h.classList.remove('zeigt'); aktion.tun(); });
+    h.append(b);
+  }
   h.classList.remove('versteckt');
   const pop = [...document.querySelectorAll('#update-pop, #hoeren-pop')].find((p) => !p.classList.contains('versteckt') && p.offsetHeight);
   h.style.bottom = pop ? Math.round(h.offsetParent ? h.offsetParent.getBoundingClientRect().bottom - pop.getBoundingClientRect().top + 8 : 16) + 'px' : '';
@@ -1310,7 +1316,6 @@ async function oeffneEinstellungen(bereich) {
 window.oeffneEinstellungen = oeffneEinstellungen;
 // Zahnrad ganz rechts: oeffnet das grosse Fenster, nochmal klicken schliesst es
 $('#einst-chip').addEventListener('click', () => { if (bibOffen()) schliesseBib(); else oeffneEinstellungen(); });
-$('#tools-einst-knopf').addEventListener('click', () => oeffneEinstellungen('liste'));
 // Obsidian-Installation: Fortschritt in den Einstellungen, fertig/Fehler als Hinweis
 window.api.onGehirn((o) => {
   const vorher = gehirnStand && gehirnStand.obsidian;

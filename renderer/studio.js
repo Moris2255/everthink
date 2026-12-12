@@ -173,15 +173,16 @@ function aktualisiereLauf() {
 }
 const laufZeile = (l) => [l.schritt ? 'Step ' + l.schritt : '', dauer(Date.now() - (l.start || Date.now()))].filter(Boolean).join(' · ');
 
-// Zwei Klicks: erst "Sure?", dann ausfuehren. Gilt 4 s und uebersteht Neuzeichnen (Zustand in sz.sicher).
+// Zwei Klicks: erst "Yes, cancel" (rot), dann ausfuehren. Gilt 4 s und uebersteht Neuzeichnen (Zustand in sz.sicher).
 function sicherKnopf(text, schluessel, aktion) {
   const b = elem('button', 'm-knopf', text);
   const offen = () => !!sz.sicher && sz.sicher.k === schluessel && Date.now() - sz.sicher.zeit < 4000;
   const zurueck = (ms) => setTimeout(() => { if (b.isConnected && !b.disabled && !offen()) { b.classList.remove('sicher'); b.textContent = text; } }, ms);
-  if (offen()) { b.classList.add('sicher'); b.textContent = 'Sure?'; zurueck(4100 - (Date.now() - sz.sicher.zeit)); }
+  const frage = 'Yes, ' + text.toLowerCase();
+  if (offen()) { b.classList.add('sicher'); b.textContent = frage; zurueck(4100 - (Date.now() - sz.sicher.zeit)); }
   b.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (!offen()) { sz.sicher = { k: schluessel, zeit: Date.now() }; b.classList.add('sicher'); b.textContent = 'Sure?'; zurueck(4100); return; }
+    if (!offen()) { sz.sicher = { k: schluessel, zeit: Date.now() }; b.classList.add('sicher'); b.textContent = frage; zurueck(4100); return; }
     sz.sicher = null;
     aktion(b);
   });
@@ -597,12 +598,17 @@ function zeichneVorschau(box) {
       if (!/[\\/]upscale[\\/]/.test(datei)) knopf('Upscale →', () => { sz.felder.upscale.bild = datei; zeigeStudio('upscale'); });
     }
     if (artVon(datei) === 'video' && !/[\\/]upscale[\\/]/.test(datei)) knopf('Upscale →', () => { sz.felder.upscale.bild = datei; zeigeStudio('upscale'); });
-    leiste.appendChild(sicherKnopf('Delete', 'loeschen:' + datei, async () => {
+    // Loeschen ohne Rueckfrage: die Datei ist sofort weg, 8 s lang laesst sie sich mit "Undo" zurueckholen
+    knopf('Delete', async () => {
       if (!(await window.api.studioWegwerfen(datei).catch(() => false))) { hinweis('Could not delete this file'); return; }
       sz.auswahl = null;
-      hinweis('Moved to the recycle bin');
       ladeStudio();
-    }));
+      hinweis('Deleted', 8000, { text: 'Undo', tun: async () => {
+        if (!(await window.api.studioZurueck(datei).catch(() => false))) { hinweis('Too late – it is in the recycle bin now'); return; }
+        sz.auswahl = { datei };
+        ladeStudio();
+      } });
+    });
     buehne.appendChild(leiste);
   } else {
     const l = elem('div', 'chat-leer');

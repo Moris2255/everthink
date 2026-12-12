@@ -324,7 +324,7 @@ async function subagentenLauf({ anzahl, msgs, system, frageText, fest, mitGehirn
 }
 
 // aus: wohin die Antwort geht (Fenster oder Terminal); ordner: Standardordner fuer Dateien (Terminal: aktueller Ordner)
-async function chatSenden({ id, model: modellId, system, nachrichten, medien, anhang, erzwinge, letztesMedium, auto: istAuto, bildFrage, vorigeRolle, rolle: vorgabeRolle, letzteDatei, datei: dateiErzwingen, ordner: standardOrdner, gehirn: mitGehirn, agenten: agentenWunsch, agent }, aus = (p) => sende('chat', p)) {
+async function chatSenden({ id, model: modellId, system, nachrichten, medien, anhang, erzwinge, letztesMedium, auto: istAuto, bildFrage, vorigeRolle, rolle: vorgabeRolle, letzteDatei, datei: dateiErzwingen, ordner: standardOrdner, zugriff, gehirn: mitGehirn, agenten: agentenWunsch, agent }, aus = (p) => sende('chat', p)) {
   const ac = new AbortController();
   chats.set(id, ac);
   const melde = (p) => aus({ id, ...p });
@@ -368,11 +368,20 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
     }
     // "Erstelle auf meinem Desktop eine HTML-Datei mit …": das Coder-Modell schreibt, Glowline speichert
     let datei = null;
-    if (!agent && !bild && !(erzwinge && erzwinge.art) && (dateiErzwingen || dateien.WORTE.test(frageText) || (eigeneDatei(letzteDatei) && !erstellen.WORTE.test(frageText)))) {
+    if (zugriff !== 'chat' && !agent && !bild && !(erzwinge && erzwinge.art) && (dateiErzwingen || dateien.WORTE.test(frageText) || (eigeneDatei(letzteDatei) && !erstellen.WORTE.test(frageText)))) {
       datei = await dateien.pruefe({
         text: frageText, letzteDatei: eigeneDatei(letzteDatei), erzwinge: !!dateiErzwingen, standard: typeof standardOrdner === 'string' ? standardOrdner : null,
         frage: (sys, m, n) => erstellen.frage(String(modellId), sys, m, n, ac.signal),
       });
+      // Permissions "Ask first": erst fragen, dann schreiben; "Don't allow" = normale Antwort im Chat
+      if (datei && zugriff === 'fragen') {
+        melde({ datei: { frage: true, ordner: datei.name, bearbeite: datei.bearbeite ? path.basename(datei.bearbeite) : null } });
+        const ja = await new Promise((ok) => { erlaubnisse.set(id, ok); ac.signal.addEventListener('abort', () => ok(false), { once: true }); });
+        erlaubnisse.delete(id);
+        if (ac.signal.aborted) throw new Error('stopped');
+        melde({ datei: null });
+        if (!ja) datei = null;
+      }
     }
     // "Erstelle mir ein Bild von …": dann macht das Studio die Arbeit statt einer Textantwort
     if (!datei && medien && !bild && (await erstellen.versuche({ modell: String(modellId), nachrichten: msgs, ac, melde, anhang, erzwinge, letztesMedium }))) return;
@@ -1509,6 +1518,8 @@ studio.auftrag = async (a, ...rest) => {
   } catch {}
   return r;
 };
+const erlaubnisse = new Map(); // Cowork-Chat-ID -> wartet auf Allow / Don't allow
+ipcMain.on('chat:erlaubnis', (_e, a) => { const ok = a && erlaubnisse.get(a.id); if (ok) ok(!!a.ja); });
 ipcMain.on('chat:stopp', (_e, id) => { const ac = chats.get(id); if (ac) ac.abort(); });
 ipcMain.handle('lmstudio:start', () => lmServerStarten());
 
@@ -1679,7 +1690,24 @@ const eigeneDatei = (f) => (typeof f === 'string' && (cfg.erstellteDateien || []
 ipcMain.on('datei:oeffnen', (_e, f) => { const p = eigeneDatei(f); if (p && dateien.ANSEHEN.test(p)) shell.openPath(p); });
 ipcMain.on('datei:zeigen', (_e, f) => { const p = eigeneDatei(f); if (p) shell.showItemInFolder(p); });
 ipcMain.on('studio:zeigen', (_e, f) => { if (f && studio.inAusgabe(f)) shell.showItemInFolder(f); else if (!f) { fs.mkdirSync(studio.P().ausgabe, { recursive: true }); shell.openPath(studio.P().ausgabe); } });
-ipcMain.handle('studio:wegwerfen', async (_e, f) => { if (!studio.inAusgabe(f)) return false; await shell.trashItem(f); return true; });
+// Studio-Loeschen mit Undo: die Datei wird erst geparkt (Temp-Ordner), nach 8 s landet sie im Papierkorb
+const geparkt = new Map(); // Originalpfad -> { tmp, timer }
+const wegWerfen = (f) => { const g = geparkt.get(f); if (!g) return; geparkt.delete(f); clearTimeout(g.timer); shell.trashItem(g.tmp).catch(() => {}); };
+ipcMain.handle('studio:wegwerfen', async (_e, f) => {
+  if (!studio.inAusgabe(f) || !fs.existsSync(f)) return false;
+  const tmp = path.join(app.getPath('temp'), `glowline-geloescht-${Date.now()}-${path.basename(f)}`);
+  try { fs.renameSync(f, tmp); } catch { try { fs.copyFileSync(f, tmp); fs.unlinkSync(f); } catch { await shell.trashItem(f); return true; } }
+  geparkt.set(f, { tmp, timer: setTimeout(() => wegWerfen(f), 8500) });
+  return true;
+});
+ipcMain.handle('studio:zurueck', (_e, f) => {
+  const g = geparkt.get(f);
+  if (!g || fs.existsSync(f)) return false;
+  clearTimeout(g.timer); geparkt.delete(f);
+  try { fs.renameSync(g.tmp, f); } catch { fs.copyFileSync(g.tmp, f); fs.unlinkSync(g.tmp); }
+  return true;
+});
+app.on('before-quit', () => { for (const f of [...geparkt.keys()]) wegWerfen(f); });
 ipcMain.handle('config:get', () => cfg);
 // Cloud-Kette (Models → Accounts): Modell "kette,auto" springt bei Limits von Anbieter zu Anbieter
 const kette = new Kette({ cfg: () => cfg, lokale: async () => { const l = await modellListe(false); return [...l.ollama.models.filter((m) => m.loaded), ...l.ollama.models, ...l.lmstudio.models].map((m) => m.id); } });
@@ -4055,17 +4083,30 @@ async function testLauf(ordner) {
         ? 'ok' : 'FEHLT ' + JSON.stringify({ node, py: py.start, go: go.start, stat: stat.start, gh: !!gh, ghBad: !!ghBad, bose, editOk, editForm, pmOk, pnpm, yarn: yarn.start, next, schnellOk, kaputtR, kaputtMs, wegTerminal, wegCowork, risiko, idsOk, startR, stLauf, stAus: stAus.laeuft, ansichtApps, inListe, inSettings, startseite, geoeffnet, formular, weg: weg.ok, ordnerWeg: !fs.existsSync(appDir) }));
     }
     if (was.includes('loeschen')) {
-      // "Sure?" bleibt stehen, waehrend nebenbei ein Modell laedt (Video-Bereich, Karte nicht sichtbar)
+      // Delete: sofort weg + "Undo" in der Meldung; echte Datei-Wege mit einer eigenen Testdatei im Studio-Ordner
+      const testDatei = path.join(studio.P().ausgabe, 'bilder', 'glowline-loeschtest.png');
+      fs.mkdirSync(path.dirname(testDatei), { recursive: true });
+      fs.copyFileSync(path.join(__dirname, 'build', 'icon.png'), testDatei);
       await js(`zeigeStudio('bild')`);
       await warte(1200);
-      await js(`sz.auswahl = { datei: sz.galerie.find((g) => /\.png$/.test(g.datei)).datei }; zeichneStudio(); [...document.querySelectorAll('.s-buehne .m-knopf')].find((b) => b.textContent === 'Delete').click()`);
-      for (const pr of [11, 12, 13]) { win.webContents.send('studio', { vorgang: 'modell:z-image', prozent: pr }); await warte(300); }
-      const a1 = await js(`[...document.querySelectorAll('.s-buehne .m-knopf')].map((b) => b.textContent).join(',')`);
-      await js(`zeichneStudio()`);
-      const a2 = await js(`[...document.querySelectorAll('.s-buehne .m-knopf')].map((b) => b.textContent).join(',')`);
-      await warte(4500);
-      const a3 = await js(`[...document.querySelectorAll('.s-buehne .m-knopf')].map((b) => b.textContent).join(',')`);
-      console.log('LOESCHEN', a1, '|', a2, '|', a3);
+      const lo = await js(`(async () => {
+        const d = ${JSON.stringify(testDatei)};
+        sz.auswahl = { datei: d }; zeichneStudio();
+        [...document.querySelectorAll('.s-buehne .m-knopf')].find((b) => b.textContent === 'Delete').click();
+        await new Promise((r) => setTimeout(r, 400));
+        const h = document.querySelector('#hinweis'), text = h.textContent, undo = !!h.querySelector('.hinweis-aktion');
+        h.querySelector('.hinweis-aktion').click();
+        await new Promise((r) => setTimeout(r, 600));
+        return { text, undo, auswahl: !!sz.auswahl && sz.auswahl.datei === d };
+      })()`);
+      const zurueck = fs.existsSync(testDatei);
+      // zweites Mal ohne Undo: nach 8,5 s im Papierkorb, nicht mehr im Ordner
+      await js(`(async () => { sz.auswahl = { datei: ${JSON.stringify(testDatei)} }; zeichneStudio(); [...document.querySelectorAll('.s-buehne .m-knopf')].find((b) => b.textContent === 'Delete').click(); })()`);
+      await warte(600);
+      const sofortWeg = !fs.existsSync(testDatei);
+      await warte(9000);
+      const spaeterZu = await js(`window.api.studioZurueck(${JSON.stringify(testDatei)})`);
+      console.log('LOESCHEN', lo.text === 'DeletedUndo' && lo.undo && lo.auswahl && zurueck && sofortWeg && !spaeterZu && !fs.existsSync(testDatei) ? 'ok' : 'FEHLT', JSON.stringify({ ...lo, zurueck, sofortWeg, spaeterZu }));
       // Laengen-Regler im Video-Bereich: Download-Fortschritt darf ihn nicht neu bauen
       await js(`zeigeStudio('video')`);
       await warte(1200);
@@ -4235,7 +4276,7 @@ async function testLauf(ordner) {
       await js(`zeigeTerminal(); document.querySelector('#tool-chip').click()`);
       await warte(500);
       console.log('ANP START', await sichtbar());
-      await js(`document.querySelector('#tools-einst-knopf').click()`);
+      await js(`schliesseMenues(); oeffneEinstellungen('liste'); 1`);
       await warte(600);
       await bild('t-anpassen');
       console.log('ANP LISTE', await js(`[...document.querySelectorAll('#einst .einst-liste span')].map((x) => x.textContent).join(' | ')`));
@@ -5671,8 +5712,8 @@ async function testLauf(ordner) {
     console.log('ZAHNRAD SCHLIESST', await js(`!bibOffen()`));
     await js(`document.querySelector('#tool-chip').click()`);
     await warte(500);
-    console.log('TOOLS FUSS', await js(`document.querySelector('#tools .tools-fuss').innerText.split(String.fromCharCode(10)).join(' | ')`));
-    await js(`document.querySelector('#tools-einst-knopf').click()`);
+    console.log('TOOLS FUSS', await js(`getComputedStyle(document.querySelector('#tools .tools-fuss')).display === 'none' && !document.querySelector('#tools-einst-knopf') ? 'ok weg' : 'FEHLT noch da'`));
+    await js(`schliesseMenues(); oeffneEinstellungen('liste'); 1`);
     await warte(800);
     console.log('LISTE AUS MENUE', await js(`bibTab + ' ' + (!document.querySelector('#einst').classList.contains('versteckt') && document.querySelectorAll('#einst .einst-liste').length) + ' Zeilen, unten gescrollt ' + (document.querySelector('#einst-inhalt').scrollTop > 0)`));
     await bild('e4-liste');
@@ -5742,6 +5783,28 @@ async function testLauf(ordner) {
     await js(`document.querySelector('#chat-modell').click(); 1`); await warte(500);
     const mk = (JSON.parse(await js(`JSON.stringify((() => { const m = document.querySelector('#chat-modell'); const r = document.querySelector('#chat-modell-menue').getBoundingClientRect(), k = m.getBoundingClientRect(), u = document.querySelector('.chat-unten').getBoundingClientRect(); return { mitte: Math.round((r.left + r.right) / 2 - (k.left + k.right) / 2), rechtsRaus: Math.round(r.right - u.right) }; })())`)));
     console.log('MODELLMENUE MITTIG', Math.abs(mk.mitte) <= 1 ? 'ok' : 'FEHLT', JSON.stringify(mk));
+    // Permissions zwischen Ordner und Befehlen: Menue mittig am Knopf, Wahl bleibt, Nachfrage-Karte mit Allow
+    await js(`schliesseMenues(); document.querySelector('#chat-zugriff').click(); 1`); await warte(500);
+    await bild('c1g-zugriff');
+    const zg = JSON.parse(await js(`JSON.stringify((() => { const m = document.querySelector('#chat-zugriff-menue').getBoundingClientRect(), k = document.querySelector('#chat-zugriff').getBoundingClientRect(); const reihe = [...document.querySelectorAll('.chat-ablage > button')].filter((b) => b.offsetWidth).map((b) => b.id); return { mitte: Math.round(m.left + m.width / 2 - (k.left + k.width / 2)), zeilen: document.querySelectorAll('#chat-zugriff-menue > button').length, reihe }; })())`));
+    await js(`document.querySelectorAll('#chat-zugriff-menue > button')[1].click(); 1`); await warte(300);
+    zg.nach = await js(`chat.zugriff + '|' + document.querySelector('#chat-zugriff span').textContent`);
+    zg.karte = await js(`(() => { const e = chatDateiElem({ laeuft: true, datei: { frage: true, ordner: 'Desktop' } }); return [...e.querySelectorAll('button')].map((b) => b.textContent).join('/') + '|' + e.querySelector('b').textContent; })()`);
+    await js(`chat.zugriff = 'voll'; speichereChats(); zeichneChat(); 1`);
+    console.log('ZUGRIFF', Math.abs(zg.mitte) <= 1 && zg.zeilen === 3 && zg.reihe.join(',') === 'chat-ordner,chat-zugriff,chat-ablage-befehle' && zg.nach === 'fragen|Ask first' && zg.karte === "Don't allow/Allow|Create a file?" ? 'ok' : 'FEHLT', JSON.stringify(zg));
+    const ein = JSON.parse(await js(`JSON.stringify((() => { const e = document.querySelector('.chat-eingabe').getBoundingClientRect(), k = document.querySelector('#chat-los').getBoundingClientRect(); return { hoehe: Math.round(e.height), unten: Math.round(e.bottom - k.bottom) }; })())`));
+    // My models: in Settings benannte Modelle stehen allein im Modell-Menue, der Knopf zeigt den Namen
+    const mmTest = await js(`(async () => {
+      const alt = cfg.coworkModelle; cfg.coworkModelle = [{ name: 'Schnell', id: 'ollama,gemma4:12b' }, { name: '', id: '' }];
+      zeichneModellMenue(); const zeilen = [...document.querySelectorAll('#chat-modell-menue > button > span')].map((s) => s.textContent);
+      chat.fest = 'ollama,gemma4:12b'; zeichneChat(); const knopf = document.querySelector('#chat-modell b') && document.querySelector('#chat-modell b').textContent;
+      oeffneBib('cowork'); await new Promise((r) => setTimeout(r, 1500)); const settings = document.querySelectorAll('#auto-rollen .meine-zeile').length + '|' + !!document.querySelector('#auto-rollen .meine-dazu');
+      cfg.coworkModelle = alt; chat.fest = ''; speichereChats(); zeichneChat(); return zeilen.join(',') + '|' + knopf + '|' + settings;
+    })()`);
+    await bild('c1h-meine');
+    await js(`schliesseBib(); 1`);
+    console.log('MEINE MODELLE', mmTest === 'Automatic,Schnell|Schnell|2|true' ? 'ok' : 'FEHLT', mmTest);
+    console.log('EINGABE KOMPAKT', ein.hoehe <= 88 && ein.unten <= 9 ? 'ok' : 'FEHLT', JSON.stringify(ein));
     await js(`document.querySelector('#update-pop').classList.remove('versteckt'); 1`); await warte(500); await bild('c1f-update');
     console.log('UPDATE-FENSTER', await js(`(() => { const p = document.querySelector('#update-pop'); const r = p.getBoundingClientRect(); p.classList.add('versteckt'); return Math.round(innerHeight - r.bottom) === 16 && Math.round(innerWidth - r.right) === 16 ? 'ok unten rechts 16' : 'FEHLT ' + Math.round(innerHeight - r.bottom) + '/' + Math.round(innerWidth - r.right); })()`));
     await js(`schliesseMenues(); 1`);
@@ -5774,6 +5837,10 @@ async function testLauf(ordner) {
     })())`));
     console.log('COWORK TEXT NACH CODE', p.nachCode && p.sprache === 'python' ? 'ok' : 'FEHLT', '| KNOEPFE', p.hoehen.length === 1 && !p.eckig.length ? 'ok ' + p.hoehen[0] + ' px rund' : 'FEHLT ' + JSON.stringify(p), '| SPALTE', p.spalte, p.buendig === 0 ? 'buendig' : 'VERSETZT', '| EINGABE', p.rund);
     await js(`zeigeStudio()`); await warte(1200); await bild('c5-studio');
+    { const td = path.join(studio.P().ausgabe, 'bilder', 'glowline-knopftest.png'); fs.mkdirSync(path.dirname(td), { recursive: true }); fs.copyFileSync(path.join(__dirname, 'build', 'icon.png'), td);
+      await js(`sz.auswahl = { datei: ${JSON.stringify(td)} }; zeichneStudio(); 1`); await warte(800); await bild('c5b-aktionen');
+      // (Schrift mittig im Knopf: per Pixel gemessen, siehe c5b-aktionen)
+      fs.unlinkSync(td); }
     console.log('UMSCHALTER', await js(`(() => { const u = document.querySelector('#cw-umschalter'); return (u.closest('#studio') ? 'im Studio' : 'FEHLT') + ' | an: ' + u.querySelector('.an').textContent; })()`));
     await js(`document.querySelector('#cw-umschalter [data-ziel=chat]').click()`); await warte(600);
     console.log('ZURUECK', await js(`ansicht === 'chat' ? 'ok' : 'FEHLT'`));
