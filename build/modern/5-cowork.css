@@ -10,12 +10,12 @@ html.modern .nachricht pre { font-size: var(--s-2); }
 html.modern .code-kopf { font-size: var(--s-1); }
 html.modern .denken { font-size: var(--s-2); }
 html.modern .n-meta, html.modern .chat-fussnote { font-size: var(--s-1); }
-html.modern .chat-eingabe { gap: var(--a-2); padding: var(--a-3); border-radius: var(--r-xl); background: var(--bg3); border-color: var(--linie); }
+html.modern .chat-eingabe { gap: var(--a-4); padding: var(--a-3); border-radius: var(--r-xl); background: var(--bg3); border-color: var(--linie); }
 html.modern .chat-eingabe:focus-within { border-color: #333; }
 html.modern #chat-text { font: var(--s-3)/1.5 var(--sans); padding: var(--a-1) var(--a-2) 0; }
 html.modern .kreis, html.modern #chat-mic { font-size: var(--s-2); }
-html.modern #chat-befehle, html.modern #chat-plus-menue { border-radius: var(--r-xl); padding: var(--a-1); background: var(--bg3); border-color: #2a2a2a; }
-html.modern :is(#chat-befehle button, #chat-plus-menue > button) { border-radius: var(--r-pille); font-size: var(--s-2); }
-html.modern #chat-befehle button.an, html.modern #chat-befehle button:hover, html.modern #chat-plus-menue > button:hover { background: var(--f-4); }
+html.modern #chat-befehle, html.modern #chat-plus-menue, html.modern #chat-modell-menue { border-radius: var(--r-xl); padding: var(--a-1); background: var(--bg3); border-color: #2a2a2a; }
+html.modern :is(#chat-befehle button, #chat-plus-menue > button, #chat-modell-menue > button) { border-radius: var(--r-pille); font-size: var(--s-2); }
+html.modern #chat-befehle button.an, html.modern #chat-befehle button:hover, html.modern #chat-plus-menue > button:hover, html.modern #chat-modell-menue > button:hover { background: var(--f-4); }
 html.modern #chat-anhang img { border-radius: var(--r-m); }
 html.modern .n-medien :is(img, video) { border-radius: var(--r-l); border-color: transparent; }

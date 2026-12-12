@@ -1,6 +1,6 @@
 /* ========== Design "Modern" ==========
    Erzeugt von build/modern-block.js – NICHT von Hand ändern.
-   Hand-Teile: build/modern/*.css · Raster: 548 Regeln aus style.css auf das Größen-System gerundet.
+   Hand-Teile: build/modern/*.css · Raster: 550 Regeln aus style.css auf das Größen-System gerundet.
    Schrift 11/13/15/20/28 · Ecken 8/12/16/Pille · Abstände 2/4/8/12/16/24/32 */
 
 /* ---------- 0-system.css ---------- */
@@ -168,7 +168,7 @@ html.modern details.denken summary { gap: 4px; }
 html.modern details.denken div { padding: 8px 0 0 12px; }
 html.modern .n-fuss { gap: 4px; }
 html.modern .n-meta { font-size: 11px; padding-left: 8px; }
-html.modern .chat-eingabe { gap: 8px; border-radius: 16px; padding: 12px; }
+html.modern .chat-eingabe { gap: 16px; border-radius: 16px; padding: 12px; }
 html.modern #chat-text { font: 15px/1.5 var(--sans); padding: 4px 8px 0; }
 html.modern .ce-reihe { gap: 8px; }
 html.modern .ce-chips { gap: 8px; }
@@ -179,9 +179,11 @@ html.modern .chat-fussnote { padding-top: 8px; font-size: 11px; }
 html.modern #chat-befehle { border-radius: 16px; padding: 4px; }
 html.modern #chat-befehle button { gap: 8px; padding: 0 12px; border-radius: var(--k-rund); font-size: 13px; }
 html.modern #chat-befehle button i { font-size: 11px; }
-html.modern #chat-plus-menue { padding: 4px; border-radius: 16px; }
-html.modern #chat-plus-menue > button { gap: 12px; padding: 0 12px; border-radius: var(--k-rund); font-size: 13px; }
-html.modern #chat-plus-menue .m-haken { font-size: 11px; }
+html.modern :is(#chat-plus-menue, #chat-modell-menue) { padding: 4px; border-radius: 16px; }
+html.modern :is(#chat-plus-menue, #chat-modell-menue) > button { gap: 12px; padding: 0 12px; border-radius: var(--k-rund); font-size: 13px; }
+html.modern :is(#chat-plus-menue, #chat-modell-menue) .m-haken { font-size: 11px; }
+html.modern #chat-modell-menue > button > small { font-size: 11px; }
+html.modern #chat-modell-menue .m-gruppe { padding: 8px 12px 4px; font-size: 11px; }
 html.modern #chat-rollen { gap: 4px; padding: 0 0 8px; font-size: 13px; }
 html.modern .rolle { gap: 4px; font-size: 11px; border-radius: 8px; padding: 2px 4px 2px 8px; }
 html.modern .rolle select { font: 13px var(--sans); padding: 2px 2px; border-radius: 8px; }
@@ -620,9 +622,9 @@ html.modern :is(.bib-leiste input, .k-aktion input, .s-feld input:not([type=rang
 html.modern :is(.menue, [id="update-pop"], [id="hoeren-pop"], .sa-pop, [id="chat-befehle"]) { border-radius: var(--r-l); background: #1b1b1b; border-color: var(--linie); }
 html.modern :is(.bib-fenster, .ein-fenster) { border-radius: var(--r-l); }
 html.modern :is(.ein-karte, .ein-stufe, .hp-karte, .sa-wahl, .ziel, .f-film, .s-kachel) { border-radius: var(--r-l); }
-html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, [id="chat-plus-menue"] > button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf) { border-radius: var(--r-m); border-color: transparent; }
-html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, [id="chat-plus-menue"] > button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf):hover { background: var(--bg3); border-color: transparent; }
-html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, [id="chat-plus-menue"] > button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf).an { background: var(--bg3); border-color: transparent; }
+html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, [id="chat-plus-menue"] > button, [id="chat-modell-menue"] > button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf) { border-radius: var(--r-m); border-color: transparent; }
+html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, [id="chat-plus-menue"] > button, [id="chat-modell-menue"] > button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf):hover { background: var(--bg3); border-color: transparent; }
+html.modern :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, [id="chat-plus-menue"] > button, [id="chat-modell-menue"] > button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf).an { background: var(--bg3); border-color: transparent; }
 /* 8 Häkchen: rundes Kästchen 16, creme wenn an */
 html.modern input[type=checkbox]:not(.schalter > input) { border-radius: 4px; /* Ausnahme: 8 waere bei 16 px ein Kreis */  border-color: #4a4a4a; }
 html.modern input[type=checkbox]:not(.schalter > input):checked { background-color: var(--creme); border-color: var(--creme); }
@@ -845,13 +847,13 @@ html.modern .nachricht pre { font-size: var(--s-2); }
 html.modern .code-kopf { font-size: var(--s-1); }
 html.modern .denken { font-size: var(--s-2); }
 html.modern .n-meta, html.modern .chat-fussnote { font-size: var(--s-1); }
-html.modern .chat-eingabe { gap: var(--a-2); padding: var(--a-3); border-radius: var(--r-xl); background: var(--bg3); border-color: var(--linie); }
+html.modern .chat-eingabe { gap: var(--a-4); padding: var(--a-3); border-radius: var(--r-xl); background: var(--bg3); border-color: var(--linie); }
 html.modern .chat-eingabe:focus-within { border-color: #333; }
 html.modern #chat-text { font: var(--s-3)/1.5 var(--sans); padding: var(--a-1) var(--a-2) 0; }
 html.modern .kreis, html.modern #chat-mic { font-size: var(--s-2); }
-html.modern #chat-befehle, html.modern #chat-plus-menue { border-radius: var(--r-xl); padding: var(--a-1); background: var(--bg3); border-color: #2a2a2a; }
-html.modern :is(#chat-befehle button, #chat-plus-menue > button) { border-radius: var(--r-pille); font-size: var(--s-2); }
-html.modern #chat-befehle button.an, html.modern #chat-befehle button:hover, html.modern #chat-plus-menue > button:hover { background: var(--f-4); }
+html.modern #chat-befehle, html.modern #chat-plus-menue, html.modern #chat-modell-menue { border-radius: var(--r-xl); padding: var(--a-1); background: var(--bg3); border-color: #2a2a2a; }
+html.modern :is(#chat-befehle button, #chat-plus-menue > button, #chat-modell-menue > button) { border-radius: var(--r-pille); font-size: var(--s-2); }
+html.modern #chat-befehle button.an, html.modern #chat-befehle button:hover, html.modern #chat-plus-menue > button:hover, html.modern #chat-modell-menue > button:hover { background: var(--f-4); }
 html.modern #chat-anhang img { border-radius: var(--r-m); }
 html.modern .n-medien :is(img, video) { border-radius: var(--r-l); border-color: transparent; }
 

@@ -4154,7 +4154,7 @@ async function testLauf(ordner) {
       await warte(800);
       console.log('CW CHAT', await js(`'modi=' + document.querySelector('#chat-modi').classList.contains('versteckt') + ' rollen=' + document.querySelector('#chat-rollen').classList.contains('versteckt') + ' zahnrad=' + getComputedStyle(document.querySelector('#einst-chip')).display + ' titel=' + document.querySelector('#titel-text').textContent`));
       await bild('cw-chat');
-      await js(`document.querySelector('#chat-modelle').click()`);
+      await js(`document.querySelector('#chat-ablage-modelle').click()`);
       await warte(2500);
       await bild('cw-modelle');
       console.log('CW ROLLEN', await js(`[...document.querySelectorAll('#auto-rollen .rolle')].map((r) => r.querySelector('b').textContent + '=' + r.querySelector('select').selectedOptions[0].textContent).join(' | ')`));
@@ -4182,7 +4182,7 @@ async function testLauf(ordner) {
         console.log('CW BEFEHL', t, '->', await js(`(document.querySelector('#chat-rollen').textContent || '-') + ' | fest=' + chat.fest + ' denken=' + chat.immerDenken + ' ziel=' + chat.ziel + ' | letzte=' + ((verlauf().slice(-1)[0] || {}).content || '').slice(0, 60).split(String.fromCharCode(10)).join(' ')`));
       }
       await bild('cw-status');
-      await js(`document.querySelector('#chat-modelle').click()`);
+      await js(`document.querySelector('#chat-ablage-modelle').click()`);
       await warte(3500);
       await bild('cw-empfehlung');
       console.log('CW EMPF', await js(`document.querySelector('.rollen-pc') ? document.querySelector('.rollen-pc').textContent : '-'`), '||', await js(`[...document.querySelectorAll('#auto-rollen .rolle')].map((r) => r.querySelector('b').textContent + ': ' + ((r.querySelector('.rolle-empf') || {}).textContent || '-') + ' ' + ((r.querySelector('.rolle-empf-name') || {}).textContent || '')).join(' | ')`));
@@ -5721,6 +5721,20 @@ async function testLauf(ordner) {
     // Cowork-Ansicht ohne echten Modell-Lauf: leer, mit erfundenem Verlauf, Plus-Menue
     await js(`(() => { chat.verlaeufe.auto = []; chat.fest = ''; zeigeWorkspace('auto'); })()`);
     await warte(800); await bild('c1-leer');
+    await js(`document.querySelector('#chat-modell').click()`); await warte(900); await bild('c1b-modelle');
+    console.log('MODELLMENUE', await js(`(() => { const m = document.querySelector('#chat-modell-menue').getBoundingClientRect(), k = document.querySelector('#chat-modell').getBoundingClientRect();
+      return (m.top > k.bottom ? 'unter dem Knopf' : 'UEBER') + ' | rechts ' + Math.round(m.right - k.right) + ' | zeilen ' + document.querySelectorAll('#chat-modell-menue > button').length + ' | leiste ' + getComputedStyle(document.querySelector('#leiste')).display; })()`));
+    await js(`(() => { liste = { ollama: { models: [{ id: 'ollama,gemma4:12b', name: 'gemma4:12b', params: '12B', size: 8.1e9 }] }, lmstudio: { models: [{ id: 'lmstudio,qwen4-35b-a3b', name: 'qwen4-35b-a3b', params: '35B', size: 21e9, loaded: true }, { id: 'lmstudio,text-embedding-nomic', name: 'text-embedding-nomic' }] }, wolke: {} };
+      zeichneModellMenue(); setzeModellMenue(); })()`); await warte(400); await bild('c1c-modelle-liste');
+    console.log('MODELLLISTE', await js(`[...document.querySelectorAll('#chat-modell-menue > button span')].map((x) => x.textContent).join(' / ')`));
+    await js(`document.querySelectorAll('#chat-modell-menue > button')[1].click(); 1`); await warte(300);
+    console.log('FEST', await js(`chat.fest + ' | chip: ' + document.querySelector('#chat-chips').textContent + ' | rechts: ' + document.querySelector('#chat-modell').textContent`));
+    await js(`chat.fest = ''; zeichneChat(); 1`);
+    await js(`schliesseMenues(); 1`);
+    console.log('MASS', await js(`JSON.stringify((() => { const r = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.top*10)/10, Math.round(b.bottom*10)/10, Math.round(b.left), Math.round(b.right)]; };
+      const u = document.querySelector('#cw-umschalter'), cs = getComputedStyle(u), vor = getComputedStyle(u, '::before');
+      return { box: r(u), knoepfe: [...u.children].map(r), zy: u.style.getPropertyValue('--zy'), zh: u.style.getPropertyValue('--zh'), vorTop: vor.top, vorH: vor.height, pad: cs.padding, rand: cs.borderTopWidth, align: cs.alignItems + '|' + cs.alignContent, fenster: innerWidth,
+        eingabe: r(document.querySelector('.chat-eingabe')), text: r(document.querySelector('#chat-text')), reihe: r(document.querySelector('.ce-reihe')), los: r(document.querySelector('#chat-los')), leiste: document.querySelector('#leiste, .leiste, footer') && r(document.querySelector('#leiste, .leiste, footer')) }; })())`));
     await js(`(() => { chat.verlaeufe.auto = [
       { role: 'user', content: 'Explain in two sentences what a context window is.' },
       { role: 'assistant', rolle: 'schnell', modell: 'lmstudio,qwen4-35b-a3b', content: 'The **context window** is the amount of text a model can see at once – your messages, its answers and any files.\\n\\nWhen it is full, older parts get cut or summarised.' },

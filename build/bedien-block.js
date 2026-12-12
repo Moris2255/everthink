@@ -41,7 +41,7 @@ const FENSTER = ['.bib-fenster', '.ein-fenster'];
 const BLENDEN = ['[id="bib"]', '[id="einrichtung"]', '[id="link"]'];
 // 9. Auswahlkarten und 10. Listenzeilen
 const KARTEN = ['.ein-karte', '.ein-stufe', '.hp-karte', '.sa-wahl', '.ziel', '.f-film', '.s-kachel'];
-const ZEILEN = ['[id="tools"] > button', '.am-modell', '.vl-zeile', '[id="chat-befehle"] button', '[id="chat-plus-menue"] > button', '.p-modell', '.link-pc', '.bib-tabs button', '.cli-kopf'];
+const ZEILEN = ['[id="tools"] > button', '.am-modell', '.vl-zeile', '[id="chat-befehle"] button', '[id="chat-plus-menue"] > button', '[id="chat-modell-menue"] > button', '.p-modell', '.link-pc', '.bib-tabs button', '.cli-kopf'];
 const LINKS = ['.k-link', '.kette-mehr'];
 // gleicher Abstand zwischen Knoepfen
 const REIHEN = [
@@ -122,6 +122,7 @@ ${is(SEG)}.seg-ohne::before { transition: none; }
 ${is(SEG)} > button {
   position: relative; z-index: 1; box-sizing: border-box; height: calc(var(--k-hoehe) - 6px); padding: 0 12px; border: 0; border-radius: 6px;
   background: transparent; color: var(--leise); font: 400 12px/1 var(--sans); white-space: nowrap; cursor: pointer;
+  text-box: trim-both cap alphabetic; /* Schrift genau mittig (sonst sitzt sie bei Inter ~2 px zu hoch) */
   transition: color .2s, transform .12s var(--k-feder);
 }
 ${is(SEG)} > button:hover:not(:disabled) { color: var(--text); }

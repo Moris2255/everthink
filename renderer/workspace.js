@@ -132,10 +132,60 @@ try {
 } catch {}
 
 const modiBox = $('#chat-modi');
-$('#chat-modelle').addEventListener('click', () => oeffneBib('cowork'));
+$('#chat-einst').addEventListener('click', (e) => { e.stopPropagation(); $('#einst-chip').click(); });
 $('#chat-ablage-modelle').addEventListener('click', () => oeffneBib('cowork'));
 $('#chat-ablage-befehle').addEventListener('click', () => { const t = $('#chat-text'); t.value = '/'; t.focus(); befehlWahl = 0; zeigeBefehle(); });
-$('#chat-modell').addEventListener('click', (e) => { e.stopPropagation(); $('#modell-chip').click(); });
+// Modell-Menue direkt am Knopf "Pick a model": Auto, die lokalen Modelle (+ Cloud-Favoriten), Modelle verwalten
+const HAKEN = '<path d="M5 12l5 5L20 7"/>';
+function zeichneModellMenue() {
+  const m = $('#chat-modell-menue');
+  m.innerHTML = '';
+  const zeile = (ikon, text, info, an, tun) => {
+    const b = elem('button', an ? 'aktuell' : '');
+    if (ikon) b.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 24 24">${ikon}</svg>`); else b.appendChild(elem('i', 'mm-platz'));
+    b.append(elem('span', null, text));
+    if (info) b.append(elem('small', null, info));
+    if (an) b.insertAdjacentHTML('beforeend', `<svg class="mm-haken" viewBox="0 0 24 24">${HAKEN}</svg>`); else b.appendChild(elem('i', 'mm-platz')); // Haken-Spalte immer frei: Infos enden buendig
+    b.addEventListener('click', () => { m.classList.add('versteckt'); tun(); });
+    return m.appendChild(b);
+  };
+  zeile(IKON.funkeln, 'Auto', 'picks per message', !chat.fest && !chat.immerDenken, () => befehl('/auto'));
+  if (!liste) { m.appendChild(elem('div', 'm-gruppe', 'Loading models…')); return; }
+  const lokal = sortiere(alleModelle().filter((x) => istLokal(x) && !/embed/i.test(x.id)));
+  const wolke = sortiere(alleModelle().filter((x) => !istLokal(x) && fav().includes(x.id)));
+  for (const [name, l] of [['On your PC', lokal], ['Cloud', wolke]]) {
+    if (!l.length) continue;
+    m.appendChild(elem('div', 'm-gruppe', name));
+    for (const x of l) zeile(null, anzeigeName(x.name).name, [x.params, x.size ? gb(x.size) : null].filter(Boolean).join(' · ') || (x.loaded ? 'loaded' : ''), chat.fest === x.id, () => waehleModell(x.id));
+  }
+  m.appendChild(elem('div', 'm-trenner'));
+  zeile('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>', 'Manage models', null, false, () => oeffneBib('cowork'));
+}
+// unter den Knopf (rechte Kanten buendig); passt es unten nicht ins Fenster, darueber
+function setzeModellMenue() {
+  const m = $('#chat-modell-menue');
+  const u = $('.chat-unten').getBoundingClientRect(), k = $('#chat-modell').getBoundingClientRect();
+  m.style.right = Math.round(u.right - k.right) + 'px';
+  m.style.left = 'auto';
+  const unten = window.innerHeight - k.bottom - 16 >= m.offsetHeight + 8;
+  m.style.top = unten ? Math.round(k.bottom - u.top + 8) + 'px' : 'auto';
+  m.style.bottom = unten ? 'auto' : Math.round(u.bottom - k.top + 8) + 'px';
+  m.style.transformOrigin = unten ? 'top right' : 'bottom right';
+}
+$('#chat-modell').addEventListener('mousedown', (e) => e.stopPropagation());
+$('#chat-modell').addEventListener('click', async () => {
+  const m = $('#chat-modell-menue');
+  const zu = !m.classList.contains('versteckt');
+  for (const x of document.querySelectorAll('.menue')) x.classList.add('versteckt');
+  if (zu) return;
+  zeichneModellMenue();
+  m.classList.remove('versteckt');
+  setzeModellMenue();
+  liste = await window.api.models().catch(() => liste);
+  if (m.classList.contains('versteckt')) return;
+  zeichneModellMenue();
+  setzeModellMenue();
+});
 
 // Umschalter Cowork | Studio oben in der Mitte: wandert in den Kopf der sichtbaren Ansicht, der Zeiger gleitet mit
 function umschalterZeigen(wo) {
@@ -265,8 +315,8 @@ function zeichneFest() {
     }
     box.appendChild(b);
   };
-  if (chat.fest) chip(null, modellAnzeige(chat.fest), 'Every message goes to this model – click to let Cowork pick again', null, () => { chat.fest = ''; hinweis('Cowork picks the model again'); });
-  else if (chat.immerDenken) chip(null, 'Always think', 'Every message goes to the reasoning model – click to turn off', null, () => { chat.immerDenken = false; });
+  // fest gewaehltes Modell steht nur rechts (zurueck auf Auto im Modell-Menue)
+  if (chat.fest) { /* kein Chip */ } else if (chat.immerDenken) chip(null, 'Always think', 'Every message goes to the reasoning model – click to turn off', null, () => { chat.immerDenken = false; });
   else chip('funkeln', 'Auto', 'Cowork picks the right model for every message – click for the model settings', () => oeffneBib('cowork'));
   if (chat.ziel) chip(null, 'Goal: ' + chat.ziel, 'Every answer stays focused on this goal – click to clear it', null, () => { chat.ziel = ''; });
   // rechts: welches Modell antwortet (fest gewaehlt oder zuletzt von Auto genommen)
