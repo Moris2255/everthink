@@ -1247,7 +1247,17 @@ body.durchsicht .raster.mehrere .ag-feld { background: transparent; }
 #chat-modell-menue.nur-namen > button > i.mm-platz:first-child { display: none; }
 #chat-modell-menue.nur-namen > button > span { flex: 1; }
 /* leere Cowork-Seite: Ueberschrift + Eingabe sitzen oberhalb der Mitte (wie bei Claude) */
-#chat.leer::after { content: ''; flex: 0 0 14vh; } /* Platzhalter statt krummem Padding (Raster) */
+/* nur die Ueberschrift ein Stueck hoeher – verschiebt nichts anderes (Eingabe + Leiste bleiben, wo sie waren) */
+#chat.leer .chat-leer h1 { translate: 0 -32px; }
+
+/* Update-Symbol neben dem Zahnrad (Cowork/Studio): blauer Punkt = neu bzw. fertig, Ring fuellt sich beim Laden */
+#kopf-update { position: relative; }
+#kopf-update .up-punkt { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: #3b8cff; box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
+#kopf-update svg.up-ring { width: 18px; height: 18px; transform: rotate(-90deg); }
+#kopf-update .up-ring circle { fill: none; stroke-width: 2.4; }
+#kopf-update .up-spur { stroke: color-mix(in srgb, var(--text) 22%, transparent); }
+#kopf-update .up-voll { stroke: var(--text); stroke-linecap: round; transition: stroke-dashoffset .4s ease; }
+#kopf-update[data-art="laedt"] { cursor: default; }
 
 /* ========== Bedienelemente ==========
    Jede ART hat EIN Design (Erzeugt von build/bedien-block.js – Listen dort aendern, dann: node build/bedien-block.js renderer/style.css):

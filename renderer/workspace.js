@@ -237,6 +237,8 @@ function umschalterZeigen(wo) {
   const u = $('#cw-umschalter');
   const kopf = $(wo === 'studio' ? '#studio .chat-kopf' : '#chat .chat-kopf');
   if (u.parentElement !== kopf) kopf.prepend(u);
+  const up = $('#kopf-update');
+  if (wo === 'studio') { if (up.parentElement !== kopf) kopf.append(up); } else if (up.nextElementSibling !== $('#chat-einst')) $('#chat-einst').before(up);
   for (const b of u.children) b.classList.toggle('an', b.dataset.ziel === wo);
 }
 for (const b of $('#cw-umschalter').children) b.addEventListener('click', () => (b.dataset.ziel === 'studio' ? zeigeStudio() : zeigeWorkspace()));

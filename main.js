@@ -5868,10 +5868,10 @@ async function testLauf(ordner) {
         ablage: zwischen(ablage).join(','), ablageUnter: R(ablage[0].top - e.bottom),
         titelUeber: R(e.top - h.bottom),
         kopf: [R(kopfL.left - sec.left), R(sec.right - kopfR.right)].join(','),
-        mitteY: R((h.top + e.bottom) / 2), fensterH: innerHeight,
+        eingabeY: R(e.top),
       };
     })())`));
-    console.log('ABSTAENDE', ab.reihe.split(',').every((x) => x === '4' || +x > 40) && ab.ablage.split(',').every((x) => x === '4') && ab.eingabeRand === '9,9,9,9' && ab.kopf === '0,0' && ab.ablageUnter === 12 && ab.titelUeber === 24 && ab.mitteY < ab.fensterH / 2 - 30 ? 'ok' : 'FEHLT', JSON.stringify(ab));
+    console.log('ABSTAENDE', ab.reihe.split(',').every((x) => x === '4' || +x > 40) && ab.ablage.split(',').every((x) => x === '4') && ab.eingabeRand === '9,9,9,9' && ab.kopf === '0,0' && ab.ablageUnter === 12 && ab.titelUeber === 56 && ab.eingabeY === 426 ? 'ok' : 'FEHLT', JSON.stringify(ab));
     console.log('PFEIL', /^none \/ matrix\(-1, .*\) \/ none \/ matrix\(-1, .*\) \/ none$/.test(pf) ? 'ok' : 'FEHLT', pf);
     const stile = await js(`(() => { const t = document.createElement('div'); t.innerHTML = '<div class="meine-zeile"></div><button class="hinweis-aktion"></button>'; document.body.append(t); const r = getComputedStyle(t.firstChild).display + '|' + getComputedStyle(t.lastChild).textDecorationLine; t.remove(); return r; })()`);
     console.log('STILE DA', stile === 'flex|underline' ? 'ok' : 'FEHLT ' + stile);
@@ -5884,8 +5884,16 @@ async function testLauf(ordner) {
     const abst = await js(`(() => { const p = document.querySelector('#chat-plus').getBoundingClientRect(), a = document.querySelector('#chat-modus').getBoundingClientRect(); return Math.round(a.left - p.right); })()`);
     console.log('ABSTAND PLUS-AUTO', abst === 4 ? 'ok 4' : 'FEHLT ' + abst);
     console.log('EINGABE KOMPAKT', ein.hoehe <= 88 && ein.unten <= 9 ? 'ok' : 'FEHLT', JSON.stringify(ein));
-    await js(`document.querySelector('#update-pop').classList.remove('versteckt'); 1`); await warte(500); await bild('c1f-update');
-    console.log('UPDATE-FENSTER', await js(`(() => { const p = document.querySelector('#update-pop'); const r = p.getBoundingClientRect(); p.classList.add('versteckt'); return Math.round(innerHeight - r.bottom) === 16 && Math.round(innerWidth - r.right) === 16 ? 'ok unten rechts 16' : 'FEHLT ' + Math.round(innerHeight - r.bottom) + '/' + Math.round(innerWidth - r.right); })()`));
+    // Update in Cowork: kein Pop-up, kleines Symbol neben dem Zahnrad: Pfeil+Punkt → Ring (fuellt sich) → Neustart+Punkt
+    const upZustand = (z) => js(`(async () => { zeigeUpdate(${JSON.stringify({ version: '8.1.0', modus: 'auto', neu: '9.9.9', geladen: 0, gesamt: 100, punkte: [] })} && Object.assign(${JSON.stringify({ version: '8.1.0', modus: 'auto', neu: '9.9.9', gesamt: 100, punkte: [] })}, ${JSON.stringify(z)})); await new Promise((r) => setTimeout(r, 600));
+      const k = document.querySelector('#kopf-update'), e = document.querySelector('#chat-einst'), pop = document.querySelector('#update-pop');
+      return [k.offsetWidth ? 'da' : 'weg', k.dataset.art, k.nextElementSibling === e ? 'vorZahnrad' : 'falsch', !!k.querySelector('.up-punkt'), k.querySelector('.up-voll') ? k.querySelector('.up-voll').getAttribute('stroke-dashoffset') : '-', pop.classList.contains('versteckt') ? 'keinPopup' : 'POPUP', Math.round(k.getBoundingClientRect().height)].join('|'); })()`);
+    const u1 = await upZustand({ laedt: false, bereit: false, geladen: 0 }); await bild('c1f-update-neu');
+    const u2 = await upZustand({ laedt: true, bereit: false, geladen: 60 }); await bild('c1f-update-laedt');
+    const u3 = await upZustand({ laedt: false, bereit: true, geladen: 100 }); await bild('c1f-update-bereit');
+    await js(`zeigeUpdate({ version: '8.1.0', modus: 'auto', neu: null }); 1`);
+    const u4 = await js(`document.querySelector('#kopf-update').offsetWidth ? 'da' : 'weg'`);
+    console.log('UPDATE-SYMBOL', u1 === 'da|neu|vorZahnrad|true|-|keinPopup|28' && /^da\|laedt\|vorZahnrad\|false\|20\.\d+\|keinPopup\|28$/.test(u2) && u3 === 'da|bereit|vorZahnrad|true|-|keinPopup|28' && u4 === 'weg' ? 'ok' : 'FEHLT', [u1, u2, u3, u4].join(' / '));
     await js(`schliesseMenues(); 1`);
     console.log('KLEIN', await js(`[...document.querySelectorAll('#chat button, #titel button:not(.ampel)')].filter((b) => b.offsetParent && !b.closest('#cw-umschalter')).map((b) => Math.round(b.getBoundingClientRect().height)).join(',')`));
     await js(`schliesseMenues(); 1`);
@@ -6157,6 +6165,7 @@ if (!process.env.GLOWLINE_TEST && !app.requestSingleInstanceLock()) {
       version: app.getVersion(), link: LINK_APP, cfg: () => cfg, sende, ladeDatei: studio.ladeDatei, test: !!process.env.GLOWLINE_TEST,
       ordner: process.env.GLOWLINE_TEST ? path.join(process.env.GLOWLINE_TEST, 'update') : path.join(app.getPath('userData'), 'update'),
       beenden: () => { wirklichBeenden = true; app.quit(); }, vorNeustart: merkeFensterFuerUpdate,
+      sichtbar: () => !!win && !win.isDestroyed() && win.isVisible() && !win.isMinimized(),
     });
     hoeren.init({
       cfg: () => cfg, sende, ladeDatei: studio.ladeDatei, test: !!process.env.GLOWLINE_TEST,

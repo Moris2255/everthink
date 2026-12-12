@@ -16,6 +16,33 @@ function init(hilfen) {
   if (d.test) return;
   setTimeout(() => automatisch(), 15000); // nicht gleich beim Start, erst wenn alles laeuft
   timer = setInterval(() => automatisch(), 6 * 3600 * 1000);
+  setTimeout(blickSchleife, 20000);
+}
+
+// Bei "Automatic": alle 15 s ein schneller Blick, ob es eine neue Version gibt (Fenster zu/minimiert: alle 2 min).
+// Spart Strom und Netz: nur ein HEAD auf github.com/…/releases/latest – 0 Bytes Inhalt, nur die Weiterleitung auf
+// .../tag/vX.Y.Z wird gelesen. Das zaehlt nicht gegen das API-Limit (60/h); die API fragen wir erst, wenn der Tag neu ist.
+const SEITE = 'https://github.com/Moris2255/glowline/releases/latest';
+let blickTag = null, blickApi = 0;
+async function blick() {
+  if (modus() !== 'auto' || st.laedt || st.bereit) return;
+  const r = await fetch(SEITE, { method: 'HEAD', redirect: 'manual', headers: { 'user-agent': 'Glowline' }, signal: AbortSignal.timeout(8000) });
+  const m = /\/tag\/(v?\d+\.\d+\.\d+)$/.exec(r.headers.get('location') || '');
+  if (!m || m[1] === blickTag) return;
+  if (!neuer(m[1], d.version)) { blickTag = m[1]; return; }
+  // neuer Tag: einmal die API fragen (Installer schon hochgeladen?). Fehlt er noch, hoechstens alle 2 min nachsehen.
+  if (Date.now() - blickApi < 120000) return;
+  blickApi = Date.now();
+  await automatisch();
+  if (st.neu === m[1].replace(/^v/, '')) blickTag = m[1];
+}
+let blickFehler = 0;
+async function blickSchleife() {
+  try { await blick(); blickFehler = 0; } catch { blickFehler = Math.min(blickFehler + 1, 6); }
+  const sichtbar = !d.sichtbar || d.sichtbar();
+  // offline/Fehler: langsamer werden (30 s, 60 s … bis 15 min), sobald es klappt wieder 15 s
+  const ms = blickFehler ? Math.min(15000 * 2 ** blickFehler, 900000) : sichtbar ? 15000 : 120000;
+  setTimeout(blickSchleife, ms);
 }
 
 // Nach dem Update: schon installierte (gleich alte oder aeltere) Installer und halbe Downloads loeschen,

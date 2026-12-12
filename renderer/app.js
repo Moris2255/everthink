@@ -3065,9 +3065,40 @@ window.api.onStatus((s) => {
 
 // ---------- Auto-Update: Chip unten rechts ----------
 let updStand = null;
+// Cowork/Studio: kein Pop-up, nur ein kleines Symbol neben dem Zahnrad – Pfeil + blauer Punkt (neue Version),
+// Ring der sich fuellt (laedt), Neustart-Pfeil + blauer Punkt (fertig). Patch Notes stehen in Settings → System.
+const UP_PFEIL = '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>';
+const UP_NEU = '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+const UP_UMFANG = 2 * Math.PI * 8;
+function zeichneKopfUpdate(s) {
+  const k = $('#kopf-update');
+  if (!k) return;
+  const zeigen = !!(s && s.neu && s.modus !== 'aus');
+  k.classList.toggle('versteckt', !zeigen);
+  if (!zeigen) return;
+  const art = s.laedt ? 'laedt' : s.bereit ? 'bereit' : 'neu';
+  const p = s.gesamt ? Math.min(1, s.geladen / s.gesamt) : 0;
+  if (k.dataset.art !== art) {
+    k.dataset.art = art;
+    k.innerHTML = art === 'laedt'
+      ? `<svg class="up-ring" viewBox="0 0 24 24"><circle class="up-spur" cx="12" cy="12" r="8"/><circle class="up-voll" cx="12" cy="12" r="8" stroke-dasharray="${UP_UMFANG.toFixed(2)}" stroke-dashoffset="${UP_UMFANG.toFixed(2)}"/></svg>`
+      : (art === 'bereit' ? UP_NEU : UP_PFEIL) + '<i class="up-punkt"></i>';
+  }
+  if (art === 'laedt') k.querySelector('.up-voll').setAttribute('stroke-dashoffset', (UP_UMFANG * (1 - p)).toFixed(2));
+  k.dataset.prozent = Math.round(p * 100);
+  k.title = art === 'laedt' ? `Downloading Glowline ${s.neu} – ${Math.round(p * 100)} %` : art === 'bereit' ? `Restart to update to Glowline ${s.neu}` : `Glowline ${s.neu} is available – click to download` + (s.fehler ? '\n\n' + s.fehler : '');
+}
+$('#kopf-update').addEventListener('click', async () => {
+  if (!updStand || updStand.laedt) return;
+  if (updStand.bereit) return updateInstallieren();
+  const s = await window.api.updateLaden();
+  if (s && s.fehler) hinweis(s.fehler);
+});
+const ohnePopup = () => ['chat', 'studio'].includes(document.body.dataset.ansicht);
 function zeigeUpdate(s) {
   if (!s) return;
   updStand = s;
+  zeichneKopfUpdate(s);
   const chip = $('#update-chip');
   if (!chip) return;
   const zeigen = !!s.neu && s.modus !== 'aus';
@@ -3082,6 +3113,7 @@ function zeigeUpdate(s) {
 let updateGewollt = false; // Nutzer hat "Update" geklickt: wenn es fertig geladen ist, Fenster zum Bestaetigen zeigen
 function updatePopup(s, zwingen) {
   const pop = $('#update-pop');
+  if (ohnePopup()) return; // dort zeigt das Symbol neben dem Zahnrad alles
   const merk = s.neu + (s.bereit ? '-bereit' : '');
   if (s.laedt || (!zwingen && (cfg.updateGesehen === merk || (cfg.updateGesehen === s.neu && !s.bereit)))) return;
   $('#up-titel').textContent = s.bereit ? `Glowline ${s.neu} is ready to install` : `New update available: Glowline ${s.neu}`;
