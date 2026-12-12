@@ -1,6 +1,6 @@
-/* Die drei Fenster ueber der Leiste (Werkzeuge, Modelle, Context) im Look der Leiste:
+/* Die Fenster ueber der Leiste (Werkzeuge, Modelle, Effort, Context) im Look der Leiste:
    gleiche Flaeche wie die Leisten-Karte, grosse Rundung, Zeilen mit Kachel bzw. ruhige Zeilen, Knoepfe in der Pillenfarbe */
-html.modern #tools, html.modern #modelle, html.modern #kontext-pop { background: var(--bg2); border: 1px solid var(--linie); border-radius: var(--r-xl); }
+html.modern #tools, html.modern #modelle, html.modern #kontext-pop, html.modern #effort-pop { background: var(--bg2); border: 1px solid var(--linie); border-radius: var(--r-xl); }
 
 /* ---------- Werkzeuge: Kachel mit Logo, Name ueber Beschreibung, Haken rechts ---------- */
 html.modern #tools { width: 340px; padding: var(--a-2); }
@@ -32,36 +32,55 @@ html.modern #tools > button.unter > .t-ikon { width: 28px; height: 28px; border-
 html.modern #tools > button.unter > .t-ikon svg, html.modern #tools > button.unter > .t-ikon img { width: 15px; height: 15px; }
 html.modern #tools > button.unter::before { left: calc(-1 * var(--a-4)); top: -2px; }
 
-/* ---------- Modelle: ruhige Zeilen, Stern und Load erst beim Drueberfahren ---------- */
-html.modern #modelle { width: 440px; padding: 0; }
-html.modern #m-seite { padding: var(--a-3) var(--a-3) var(--a-2); }
-html.modern #m-liste { padding: 0 var(--a-2); }
+/* ---------- Modelle: Kopf mit Local/Cloud + Suche, Zeilen mit Kachel (gruener Punkt = geladen), Name ueber Infos ---------- */
+html.modern #modelle { width: 460px; padding: var(--a-2); }
+html.modern #m-kopf { display: flex; align-items: center; gap: var(--a-2); padding: var(--a-1) var(--a-1) var(--a-2); }
+html.modern #m-kopf #m-seite { padding: 0; flex: none; }
+html.modern #m-suche {
+  flex: 1; min-width: 0; height: var(--h-m); padding: 0 var(--a-4) 0 var(--a-6); border: 0; border-radius: var(--r-pille); outline: none;
+  background: var(--f-4) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E") 12px center / 14px no-repeat;
+  font: 500 var(--s-2) var(--sans); color: var(--weiss);
+}
+html.modern #m-suche::placeholder { color: var(--leise); }
+html.modern #m-suche:focus { background-color: #333; }
+html.modern #m-suche::-webkit-search-cancel-button { display: none; }
+html.modern #m-liste { padding: 0; max-height: 52vh; }
 html.modern #modelle .m-gruppe { padding: var(--a-3) var(--a-3) var(--a-1); font: 500 var(--s-1) var(--sans); color: var(--leise); }
-html.modern #modelle .m-zeile { margin: 0; min-height: 44px; padding: var(--a-1) var(--a-1) var(--a-1) var(--a-3); column-gap: var(--a-3); border-radius: var(--r-l); }
+html.modern #modelle .m-zeile {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; grid-template-areas: 'p n s k' 'p i s k';
+  column-gap: var(--a-3); row-gap: 2px; align-items: center; min-height: 56px; margin: 0; padding: var(--a-2); border-radius: var(--r-l);
+}
 html.modern #modelle .m-zeile:hover, html.modern #modelle .m-zeile.aktuell { background: var(--f-4); }
-html.modern #modelle .m-zeile .m-name { font: 500 var(--s-2) var(--sans); color: var(--text); }
-html.modern #modelle .m-zeile.aktuell .m-name { color: var(--weiss); font-weight: 600; }
+html.modern #modelle .m-zeile > .punkt {
+  grid-area: p; width: 36px; height: 36px; margin: 0; border-radius: var(--r-m); box-shadow: none;
+  background: radial-gradient(circle, #5e5b57 3.5px, transparent 4.5px), var(--e-kachel);
+}
+html.modern #modelle .m-zeile > .punkt.an { background: radial-gradient(circle, #7ee0a1 4px, transparent 5px), color-mix(in srgb, #7ee0a1 12%, var(--e-kachel)); }
+html.modern #modelle .m-zeile.wolke > .punkt { background: radial-gradient(circle, #8fa3bd 4px, transparent 5px), var(--e-kachel); }
+html.modern #modelle .m-zeile:hover > .punkt, html.modern #modelle .m-zeile.aktuell > .punkt { background-color: #3a3a3c; }
+html.modern #modelle .m-zeile .m-name { grid-area: n; align-self: end; min-width: 0; font: 600 var(--s-2)/1.3 var(--sans); color: var(--weiss); }
 html.modern #modelle .m-zeile .m-quelle { font: 400 var(--s-1) var(--sans); color: var(--leise); margin-left: var(--a-2); }
-html.modern #modelle .m-zeile .m-info { font: 400 var(--s-1) var(--sans); color: var(--leise); }
-html.modern #modelle .m-zeile > .punkt { width: 7px; height: 7px; margin: 0; }
-html.modern #modelle .m-zeile > .punkt.an { background: #5bd28a; box-shadow: none; }
+html.modern #modelle .m-zeile .m-info { grid-area: i; align-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 400 var(--s-1)/1.35 var(--sans); color: var(--leise); }
+html.modern #modelle .m-zeile .m-info:empty::before { content: 'local model'; }
+html.modern #modelle .m-zeile .m-stern { grid-area: s; }
+html.modern #modelle .m-zeile .m-knopf { grid-area: k; }
 html.modern #modelle .m-zeile .m-stern, html.modern #modelle .m-zeile .m-knopf { opacity: 0; transition: opacity .12s ease; }
 html.modern #modelle .m-zeile:hover .m-stern, html.modern #modelle .m-zeile:hover .m-knopf,
 html.modern #modelle .m-zeile .m-stern:focus-visible, html.modern #modelle .m-zeile .m-knopf:focus-visible, html.modern #modelle .m-zeile .m-knopf:disabled { opacity: 1; }
 html.modern #modelle .m-zeile .m-knopf { height: var(--h-s); padding: 0 var(--a-3); background: #3a3a3c; color: var(--weiss); font: 500 var(--s-1) var(--sans); }
 html.modern #modelle .m-zeile .m-knopf:hover { background: #444446; }
 html.modern #modelle .m-leer { padding: var(--a-3); font-size: var(--s-2); color: var(--leise); }
-html.modern #m-alle { margin: var(--a-2) var(--a-3) var(--a-3); background: var(--f-4); }
+html.modern #m-alle { margin: var(--a-2) 0 0; background: var(--f-4); }
 html.modern #m-alle:hover { background: #333; }
 
-/* ---------- Context · Autocompact · Effort: Segment-Umschalter statt Schiebereglern, Ultra Code als Schalter-Zeile ---------- */
+/* ---------- Context + Autocompact: Segment-Umschalter statt Schiebereglern ---------- */
 html.modern #kontext-pop { width: 360px; padding: var(--a-4); gap: var(--a-4); }
-html.modern #kontext-pop .kp-reihe { gap: var(--a-2); }
-html.modern #kontext-pop .kp-kopf { padding: 0 var(--a-1); font: 500 var(--s-2) var(--sans); color: var(--weiss); }
-html.modern #kontext-pop .kp-kopf b { font: 500 var(--s-2) var(--sans); color: var(--leise); }
-html.modern #kontext-pop .kp-kopf b.amb { color: #f5b83d; }
-/* der alte Schieberegler bleibt im Dokument (Tastatur, Tests), ist im Modern-Design aber unsichtbar */
-html.modern #kontext-pop .stufen-regler { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+html.modern :is(#kontext-pop, #effort-pop) .kp-reihe { gap: var(--a-2); }
+html.modern :is(#kontext-pop, #effort-pop) .kp-kopf { padding: 0 var(--a-1); font: 500 var(--s-2) var(--sans); color: var(--weiss); }
+html.modern :is(#kontext-pop, #effort-pop) .kp-kopf b { font: 500 var(--s-2) var(--sans); color: var(--leise); }
+html.modern :is(#kontext-pop, #effort-pop) .kp-kopf b.amb { color: #f5b83d; }
+/* die alten Schieberegler bleiben im Dokument (Tastatur, Tests), sind im Modern-Design aber unsichtbar */
+html.modern :is(#kontext-pop, #effort-pop) .stufen-regler { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 html.modern #kontext-pop .kp-stufen {
   position: relative; display: flex; height: var(--h-m); margin: 0; padding: var(--a-1); gap: 0;
   border-radius: var(--r-pille); background: var(--f-4); font: 500 var(--s-1) var(--sans);
@@ -77,21 +96,41 @@ html.modern #kontext-pop .kp-stufen span {
 }
 html.modern #kontext-pop .kp-stufen span:hover { color: var(--text); background: transparent; }
 html.modern #kontext-pop .kp-stufen span.an { color: var(--weiss); font-weight: 600; }
-html.modern #kontext-pop.ultra #kp-eff-stufen::before { background: #f5b83d; }
-html.modern #kontext-pop.ultra #kp-eff-stufen span.an { color: #1a1305; }
-html.modern #kontext-pop .kp-stand, html.modern #kontext-pop .kp-info { padding: 0 var(--a-1); font: 400 var(--s-1)/1.4 var(--sans); color: var(--leise); }
+html.modern :is(#kontext-pop, #effort-pop) :is(.kp-stand, .kp-info) { padding: 0 var(--a-1); font: 400 var(--s-1)/1.4 var(--sans); color: var(--leise); }
 html.modern #kontext-pop .kp-stand:empty { display: none; }
-/* Ultra Code: Zeile mit Blitz-Kachel links und Schalter rechts */
-html.modern #kontext-pop .kp-ultra {
-  justify-content: flex-start; gap: var(--a-3); height: auto; min-height: 52px; padding: var(--a-2) var(--a-3) var(--a-2) var(--a-2);
-  border: 0; border-radius: var(--r-l); background: var(--f-4); color: var(--weiss); font: 500 var(--s-2) var(--sans); text-align: left;
+
+/* ---------- Effort: eigenes Fenster, Stufen als Liste mit Erklaerung, Haken rechts; darunter Ultra Code ---------- */
+html.modern #effort-pop { width: 300px; padding: var(--a-2); gap: var(--a-2); background: var(--bg2); border: 1px solid var(--linie); border-radius: var(--r-xl); }
+html.modern #effort-pop .kp-reihe { gap: 0; }
+html.modern #effort-pop .kp-kopf { padding: var(--a-1) var(--a-3) var(--a-2); font: 500 var(--s-1) var(--sans); color: var(--leise); }
+html.modern #effort-pop .kp-kopf b { display: none; }
+html.modern #effort-pop .kp-stufen { position: static; display: flex; flex-direction: column; height: auto; margin: 0; padding: 0; gap: 0; background: none; }
+html.modern #effort-pop .kp-stufen::before { content: none; }
+html.modern #effort-pop .kp-stufen span {
+  position: relative; left: auto !important; transform: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: var(--a-2) 40px var(--a-2) var(--a-3); border-radius: var(--r-l); cursor: pointer; font: 600 var(--s-2)/1.3 var(--sans); color: var(--weiss);
 }
-html.modern #kontext-pop .kp-ultra:hover { background: #333; color: var(--weiss); }
-html.modern #kontext-pop .kp-ultra > svg { box-sizing: content-box; width: 16px; height: 16px; padding: 10px; border-radius: var(--r-m); background: #3a3a3c; color: var(--leise); transition: background .3s, color .3s; }
-html.modern #kontext-pop .kp-ultra::after {
+html.modern #effort-pop .kp-stufen span::after { content: attr(data-info); font: 400 var(--s-1)/1.35 var(--sans); color: var(--leise); }
+html.modern #effort-pop .kp-stufen span:hover { background: var(--f-4); color: var(--weiss); }
+html.modern #effort-pop .kp-stufen span.an {
+  background: var(--f-4) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 12.5l4 4 9-9.5' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 14px center / 16px no-repeat;
+}
+html.modern #effort-pop.ultra .kp-stufen span.an {
+  color: #f5b83d; background: color-mix(in srgb, #f5b83d 12%, var(--f-4)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2z' fill='%23f5b83d'/%3E%3C/svg%3E") right 14px center / 16px no-repeat;
+}
+html.modern #effort-pop .kp-info { padding: var(--a-1) var(--a-3) var(--a-1); }
+html.modern #effort-pop #kp-ultra { display: none; } /* Ultra Code ist im Modern-Design ein eigenes Blitz-Quadrat in der Leiste */
+/* Ultra Code: Zeile mit Blitz-Kachel links und Schalter rechts */
+html.modern #effort-pop .kp-ultra {
+  justify-content: flex-start; gap: var(--a-3); height: auto; min-height: 52px; padding: var(--a-2) var(--a-3) var(--a-2) var(--a-2);
+  border: 0; border-top: 1px solid var(--linie); border-radius: var(--r-l); background: var(--f-4); color: var(--weiss); font: 500 var(--s-2) var(--sans); text-align: left;
+}
+html.modern #effort-pop .kp-ultra:hover { background: #333; color: var(--weiss); }
+html.modern #effort-pop .kp-ultra > svg { box-sizing: content-box; width: 16px; height: 16px; padding: 10px; border-radius: var(--r-m); background: #3a3a3c; color: var(--leise); transition: background .3s, color .3s; }
+html.modern #effort-pop .kp-ultra::after {
   content: ''; margin-left: auto; width: 36px; height: 20px; flex: none; border-radius: var(--r-pille); position: relative; z-index: 1;
   background: radial-gradient(circle 8px at 10px 50%, var(--weiss) 7px, transparent 8px), #48484a; transition: background .25s;
 }
-html.modern #kontext-pop .kp-ultra.an, html.modern #kontext-pop .kp-ultra.an:hover { background: var(--f-4); color: var(--weiss); }
-html.modern #kontext-pop .kp-ultra.an > svg { background: #f5b83d; color: #1a1305; }
-html.modern #kontext-pop .kp-ultra.an::after { background: radial-gradient(circle 8px at 26px 50%, #1a1305 7px, transparent 8px), #f5b83d; }
+html.modern #effort-pop .kp-ultra.an, html.modern #effort-pop .kp-ultra.an:hover { background: var(--f-4); color: var(--weiss); }
+html.modern #effort-pop .kp-ultra.an > svg { background: #f5b83d; color: #1a1305; }
+html.modern #effort-pop .kp-ultra.an::after { background: radial-gradient(circle 8px at 26px 50%, #1a1305 7px, transparent 8px), #f5b83d; }

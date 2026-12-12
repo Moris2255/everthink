@@ -1657,3 +1657,12 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
    nur der Antworttext der Modelle (Cowork), Eingabefelder, das Terminal und die Live-Ansicht der Agenten */
 #chat, #studio { user-select: none; }
 #chat .nachricht.assistant .inhalt, #chat .nachricht.assistant .inhalt *, input, textarea, [contenteditable="true"], .sa-inhalt, .xterm { user-select: text; }
+
+/* Effort-Feld + Effort-Fenster (Classic), Suche im Modell-Fenster */
+#f-effort { cursor: pointer; }
+#effort-pop { width: 300px; padding: 14px 16px; gap: 12px; overflow: visible; }
+#m-kopf { display: flex; align-items: center; gap: 8px; padding: 10px 12px 2px; }
+#m-kopf #m-seite { padding: 0; }
+#m-suche { flex: 1; min-width: 0; font: 12px var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--linie); border-radius: 8px; padding: 6px 10px; outline: none; }
+#m-suche:focus { border-color: #4a4845; }
+#ultra-chip { display: none; } /* nur im Modern-Design: Classic hat Ultra Code im Effort-Fenster */

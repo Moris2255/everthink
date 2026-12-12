@@ -652,7 +652,7 @@ document.addEventListener('keydown', (e) => {
 const KP_STUFEN = [32768, 65536, 98304, 131072, 196608, 262144];
 const AC_STUFEN = ['50', '60', '70', '80', 'max'];
 const EFF_STUFEN = { claude: ['low', 'medium', 'high', 'xhigh', 'max'], codex: ['minimal', 'low', 'medium', 'high', 'xhigh'] };
-const EFF_NAMEN = { minimal: 'Min', low: 'Low', medium: 'Med', high: 'High', xhigh: 'XHigh', max: 'Max' };
+const EFF_NAMEN = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max' };
 const EFF_STANDARD = { claude: 'high', codex: 'medium' };
 const BLITZ = '<svg class="blitz" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2z" fill="currentColor"/></svg>';
 const kpWert = () => (KP_STUFEN.includes(+cfg.lmKontext) ? +cfg.lmKontext : 131072);
@@ -700,19 +700,34 @@ function effZeichne() {
   const w = effWert(tool), ultra = tool === 'claude' && !!cfg.ultracode;
   $('#kp-eff-name').textContent = 'Effort' + (tool === 'codex' ? ' · Codex' : '');
   stufenZeichne($('#kp-eff'), $('#kp-eff-stufen'), stufen.map((x) => EFF_NAMEN[x]), ultra ? stufen.length - 1 : stufen.indexOf(w), (j) => { ploppen($('#kp-eff')); effSetzen(stufen[j]); });
+  [...$('#kp-eff-stufen').children].forEach((sp, j) => { sp.dataset.info = EFF_INFO[stufen[j]] || ''; sp.title = EFF_INFO[stufen[j]] || ''; });
+  $('#effort-pop').classList.toggle('ultra', ultra);
+  $('#effort-wert').innerHTML = ultra ? BLITZ + 'Ultra' : EFF_NAMEN[w];
+  $('#effort-wert').classList.toggle('amb', ultra);
   $('#kp-eff-regler').classList.toggle('amb', ultra);
   if (ultra) $('#kp-w-eff').innerHTML = BLITZ + 'Ultra'; else $('#kp-w-eff').textContent = EFF_NAMEN[w];
   $('#kp-w-eff').classList.toggle('amb', ultra);
   $('#kp-ultra').classList.toggle('an', ultra);
   $('#kontext-pop').classList.toggle('ultra', ultra);
-  $('#kp-mini').innerHTML = ultra ? BLITZ : '';
-  try { zeichneLeiste(); } catch {} // Effort steht auch im Modell-Knopf
+  try { zeichneLeiste(); } catch {} // Effort-Feld in der Leiste
+}
+// Effort hat ein eigenes Feld in der Leiste und ein eigenes Fenster: Stufen als Liste mit kurzer Erklaerung, darunter Ultra Code
+const EFF_INFO = { minimal: 'Almost no thinking – fastest', low: 'Short thinking – quick answers', medium: 'Balanced speed and depth',
+  high: 'Thinks carefully before it answers', xhigh: 'Thinks longer for hard tasks', max: 'Deepest thinking – slowest' };
+function effortFenster() {
+  const pop = $('#effort-pop');
+  if (!pop.classList.contains('versteckt')) { schliesseMenues(); return; }
+  schliesseMenues();
+  pop.classList.remove('versteckt');
+  $('#f-effort').classList.add('offen');
+  effZeichne();
+  kpInfo();
+  menueUeber(pop, $('#f-effort'));
 }
 function kpInfo() {
   const tool = kpTool(), offen = sitzung && !sitzung.beendet;
-  $('#kp-info').textContent = !offen ? 'Applies to new sessions'
-    : tool === 'claude' ? 'Effort switches in this tab when it’s idle · Context and Autocompact apply to new sessions'
-      : 'Applies to new sessions';
+  $('#kp-info').textContent = 'Applies to new sessions';
+  $('#ep-info').textContent = offen && tool === 'claude' ? 'Switches in this tab as soon as it’s idle' : 'Applies to new sessions';
 }
 // Menue genau ueber seinem Knopf in der Leiste (mittig, am Fensterrand gehalten)
 function menueUeber(menue, chip) {
@@ -730,11 +745,9 @@ function kontextRegler() {
   const pop = $('#kontext-pop');
   if (!pop.classList.contains('versteckt')) { schliesseMenues(); return; }
   schliesseMenues();
-  const r = $('#f-kontext').getBoundingClientRect();
-  const da = r.width > 0 && r.top > 0; // Feld ausgeblendet (enge Leiste): ueber der Leiste links
-  pop.style.left = (da ? Math.max(12, Math.min(r.left - 12, window.innerWidth - 332)) : 16) + 'px';
-  pop.style.bottom = (da ? Math.round(window.innerHeight - r.top + 10) : 104) + 'px';
   pop.classList.remove('versteckt');
+  $('#f-kontext').classList.add('offen');
+  menueUeber(pop, $('#f-kontext')); // wie jedes Fenster: mittig ueber seinem Feld
   kpZeichne(kpWert());
   effZeichne();
   kpInfo();
@@ -800,7 +813,8 @@ function ultraSetzen(an) {
 // Pixel-Welle: aus der Mitte des Knopfs waechst ein Kreis aus kleinen weissen Quadraten, dann laufen drei Ringe
 // nacheinander nach aussen und verblassen (wie bei Claude Code). Laeuft einmal.
 function ultraPixel(festP) { // festP (0–1): nur dieses eine Bild zeichnen (Test)
-  const knopf = $('#kp-ultra'), box = $('#kp-ultra .kp-pixel');
+  // Welle im Blitz-Quadrat der Leiste (Modern) oder in der Ultra-Zeile des Effort-Fensters (Classic)
+  const knopf = $('#ultra-chip').offsetWidth ? $('#ultra-chip') : $('#kp-ultra'), box = knopf.querySelector('.kp-pixel');
   if (festP == null && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const r = knopf.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   const w = Math.round(r.width) || 288, h = Math.round(r.height) || 32;
@@ -843,7 +857,7 @@ function ultraPixel(festP) { // festP (0–1): nur dieses eine Bild zeichnen (Te
 }
 $('#f-kontext').addEventListener('click', kontextRegler);
 // Effort im Modell-Knopf: Klick oeffnet direkt den Regler (Context, Autocompact, Effort) statt der Modell-Liste
-$('#modell-eff').addEventListener('click', (e) => { e.stopPropagation(); kontextRegler(); });
+$('#f-effort').addEventListener('click', effortFenster);
 // Werte unten: Zahl hell, Einheit grau ("7.1" + " / 8.0 GB") – der Text bleibt gleich, nur die Einheit bekommt ein <span>
 {
   const teilen = (el) => {
@@ -862,16 +876,17 @@ $('#kp-ac').addEventListener('change', () => { ploppen($('#kp-ac')); acSetzen(AC
 $('#kp-eff').addEventListener('input', () => { const st = EFF_STUFEN[kpTool()]; if (st) $('#kp-w-eff').textContent = EFF_NAMEN[st[+$('#kp-eff').value]]; });
 $('#kp-eff').addEventListener('change', () => { const st = EFF_STUFEN[kpTool()]; if (st) { ploppen($('#kp-eff')); effSetzen(st[+$('#kp-eff').value]); } });
 $('#kp-ultra').addEventListener('click', () => ultraSetzen(!cfg.ultracode));
+$('#ultra-chip').addEventListener('click', (e) => { e.stopPropagation(); schliesseMenues(); ultraSetzen(!cfg.ultracode); });
 
 function schliesseMenues() {
   for (const m of document.querySelectorAll('.menue')) m.classList.add('versteckt');
   $('#agent-neu').classList.remove('an');
-  for (const c of document.querySelectorAll('.chip')) c.classList.remove('offen');
+  for (const c of document.querySelectorAll('.chip, #f-kontext, #f-effort')) c.classList.remove('offen');
   fokus();
 }
 function fokus() { if (ansicht === 'chat') $('#chat-text').focus(); else if (ansicht === 'terminal') term.focus(); }
 document.addEventListener('mousedown', (e) => {
-  if (!e.target.closest('.menue') && !e.target.closest('.chip') && !e.target.closest('#f-gespart') && !e.target.closest('#f-kontext') && !e.target.closest('#agent-neu')) {
+  if (!e.target.closest('.menue') && !e.target.closest('.chip') && !e.target.closest('#f-gespart') && !e.target.closest('#f-kontext') && !e.target.closest('#f-effort') && !e.target.closest('#agent-neu')) {
     if (document.querySelector('.menue:not(.versteckt)')) schliesseMenues();
   }
 });
@@ -2265,6 +2280,8 @@ $('#modell-chip').addEventListener('click', async () => {
   $('#modell-chip').classList.add('offen');
   menueUeber($('#modelle'), $('#modell-chip'));
   mSeite = null; // Seite (lokal/Cloud) des Modells, das gerade laeuft
+  $('#m-suche').value = '';
+  setTimeout(() => $('#m-suche').focus(), 30);
   // Hinweis nur noch als Tooltip – das Menue soll ruhig aussehen
   $('#m-liste').title = $('#m-fuss').textContent = sitzung && sitzung.tool === 'claude'
     ? 'Click a model to switch it right inside Claude Code (/model)'
@@ -2274,6 +2291,11 @@ $('#modell-chip').addEventListener('click', async () => {
   zeichneFavoriten();
 });
 $('#m-alle').addEventListener('click', () => oeffneBib('meine'));
+$('#m-suche').addEventListener('input', () => zeichneFavoriten());
+$('#m-suche').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { if ($('#m-suche').value) { $('#m-suche').value = ''; zeichneFavoriten(); } else schliesseMenues(); e.stopPropagation(); }
+  if (e.key === 'Enter') { const z = $('#m-liste .m-zeile'); if (z) z.click(); }
+});
 
 const sortiere = (a) => [...a].sort((x, y) => (y.loaded - x.loaded) || anzeigeName(x.name).name.localeCompare(anzeigeName(y.name).name, 'en', { sensitivity: 'base' }));
 const fav = () => cfg.favoriten || [];
@@ -2391,6 +2413,14 @@ function zeichneFavoriten() {
   if (!liste) { box.innerHTML = '<div class="m-leer">Loading models…</div>'; return; }
   box.innerHTML = '';
   const aufSeite = (m) => (mSeite === 'wolke' ? !istLokal(m) : istLokal(m));
+  // Suche oben: findet ALLE Modelle der Seite (nicht nur Favoriten)
+  const such = ($('#m-suche').value || '').trim().toLowerCase();
+  if (such) {
+    const treffer = sortiere(alleModelle().filter((m) => aufSeite(m) && (m.name + ' ' + m.id).toLowerCase().includes(such))).slice(0, 40);
+    for (const m of treffer) box.appendChild(modellZeile(m, true));
+    if (!treffer.length) leer(box, 'No model matches “' + such + '”. “All models & downloads” finds new ones on Hugging Face.');
+    return;
+  }
   // lokal: Favoriten + was gerade geladen ist; Cloud: Favoriten
   const favs = sortiere(alleModelle().filter((m) => aufSeite(m) && (fav().includes(m.id) || (mSeite === 'lokal' && m.loaded))));
   // Favoriten nach Quelle getrennt zeigen (Ueberschrift nur, wenn mehrere Quellen vorkommen);
@@ -2429,7 +2459,8 @@ function modellZeile(m, klein) {
   nm.textContent = an.name;
   if (an.quelle) nm.appendChild(elem('span', 'm-quelle', an.quelle));
   z.querySelector('.m-info').textContent = klein
-    ? (m.loaded ? [m.vram ? gb(m.vram) : null, m.ctx ? kurz(m.ctx) + ' ctx' : null].filter(Boolean).join(' · ') : '')
+    ? (m.loaded ? ['loaded', m.vram ? gb(m.vram) + ' VRAM' : null, m.ctx ? kurz(m.ctx) + ' ctx' : null].filter(Boolean).join(' · ')
+      : m.wolke ? (m.ctx ? kurz(m.ctx) + ' ctx · cloud' : 'cloud') : info)
     : m.wolke ? (m.ctx ? kurz(m.ctx) + ' ctx' : 'cloud') : vram || info;
   z.title = m.id + (info ? '\n' + info : '');
   if (m.wolke) { z.classList.add('wolke'); nm.textContent = m.name; }
@@ -3054,7 +3085,11 @@ function zeichneLeiste() {
   const wIkon = WERKZEUG_IKON[wTool] || IKON_TERMINAL;
   if ($('#tool-ikon').dataset.t !== (wTool || '-')) { $('#tool-ikon').innerHTML = wIkon; $('#tool-ikon').dataset.t = wTool || '-'; }
   const effTool = kpTool(), effAn = !!EFF_STUFEN[effTool] && !!modelId && (ansicht === 'terminal' || !sitzung);
-  $('#modell-eff').textContent = effAn ? (effTool === 'claude' && cfg.ultracode ? 'Ultra' : EFF_NAMEN[effWert(effTool)]) : '';
+  $('#modell-eff').textContent = ''; // Effort hat jetzt ein eigenes Feld (#f-effort)
+  $('#f-effort').classList.toggle('versteckt', !effAn);
+  $('#ultra-chip').classList.toggle('versteckt', !(effAn && effTool === 'claude'));
+  $('#ultra-chip').classList.toggle('an', effAn && effTool === 'claude' && !!cfg.ultracode);
+  if (effAn) { const u = effTool === 'claude' && cfg.ultracode, t = u ? 'Ultra' : EFF_NAMEN[effWert(effTool)]; if ($('#effort-wert').textContent !== t) { $('#effort-wert').innerHTML = u ? BLITZ + 'Ultra' : t; $('#effort-wert').classList.toggle('amb', u); } }
   $('#modell-punkt').classList.toggle('an', !!geladen);
 
   $('#gespart').textContent = zahl(gespartJetzt(), 2) + ' $';
@@ -3307,7 +3342,7 @@ $('#update-chip').addEventListener('click', async () => {
 // ---------- Leiste unten einpassen ----------
 // Reicht der Platz nicht (z. B. wenn der Download- oder Update-Knopf dazukommt), fallen erst die unwichtigsten Werte weg –
 // die Knoepfe rechts (Werkzeug, Modell, Zahnrad) bleiben immer ganz zu sehen
-const LEISTE_WEG = ['#f-strom', '.feld:has(#runde)', '#f-gespart', '.feld:has(#prefill)', '.feld:has(#ausgabe)', '#f-vram', '.feld:has(#erstes)', '.feld:has(#kontext)', '.tacho', '.feld.gross'];
+const LEISTE_WEG = ['#f-strom', '.feld:has(#runde)', '#f-gespart', '.feld:has(#prefill)', '.feld:has(#ausgabe)', '#f-vram', '.feld:has(#erstes)', '#ultra-chip', '#f-effort', '.feld:has(#kontext)', '.tacho', '.feld.gross'];
 function leisteEinpassen() {
   const w = $('#leiste .werte');
   w.classList.remove('eng');

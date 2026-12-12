@@ -3484,7 +3484,7 @@ async function testLauf(ordner) {
       const r = [];
       await js(`$('#kp-ultra').click(); 1`); await warte(1600); r.push(await st());
       await js(`$('#kp-ultra').click(); 1`); await warte(1600); r.push(await st());
-      await js(`$('#kp-ultra').click(); 1`); await warte(300); await js(`$('#kp-ultra').click(); 1`); await warte(1600); r.push(await st());
+      await js(`effortFenster(); $('#kp-ultra').click(); 1`); await warte(300); // Ultra Code sitzt im Effort-Fenster await js(`$('#kp-ultra').click(); 1`); await warte(1600); r.push(await st());
       const box = await js(`JSON.stringify((() => { const b = $('#kp-ultra').getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return [e && e.tagName, e && e.className && String(e.className), e && !!e.closest('#kp-ultra')]; })())`);
       await js(`$('#kp-ultra').click(); 1`); await warte(200);
       const waehrend = await js(`JSON.stringify((() => { const b = $('#kp-ultra').getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return [e && e.tagName, e && !!e.closest('#kp-ultra')]; })())`);
@@ -3496,11 +3496,12 @@ async function testLauf(ordner) {
       await js(`zeigeTerminal(); schliesseMenues(); cfg.lmKontext = '131072'; cfg.autocompact = 'max'; cfg.effort = {}; cfg.ultracode = false; kontextRegler(); 1`); await warte(500);
       const auf = JSON.parse(await js(`JSON.stringify({ offen: !$('#kontext-pop').classList.contains('versteckt'), ctx: $('#kp-stufen').textContent, ctxW: $('#kp-w-ctx').textContent,
         ac: $('#kp-ac-stufen').textContent, acW: $('#kp-w-ac').textContent, eff: $('#kp-eff-stufen').textContent, effW: $('#kp-w-eff').textContent,
-        punkte: document.querySelectorAll('#kontext-pop .stufen-regler i').length, hier: document.querySelectorAll('#kontext-pop .stufen-regler i.hier').length,
+        punkte: document.querySelectorAll(':is(#kontext-pop, #effort-pop) .stufen-regler i').length, hier: document.querySelectorAll(':is(#kontext-pop, #effort-pop) .stufen-regler i.hier').length,
         ultra: !$('#kp-ultra').classList.contains('versteckt') && $('#kp-ultra').textContent.trim(), effSicht: !$('#kp-r-eff').classList.contains('versteckt'),
         breite: Math.round($('#kp-ultra').getBoundingClientRect().width), popB: Math.round($('#kontext-pop').getBoundingClientRect().width) })`));
+      const ep = JSON.parse(await js(`(async () => { effortFenster(); await new Promise((f) => setTimeout(f, 450)); const p = $('#effort-pop').getBoundingClientRect(), u = $('#kp-ultra').getBoundingClientRect(); $('#ultra-chip').classList.remove('versteckt'); const ch = $('#ultra-chip').getBoundingClientRect(); const r = JSON.stringify({ chip: Math.round(ch.width) + 'x' + Math.round(ch.height), popB: Math.round(p.width), breite: Math.round(u.width), modern: document.documentElement.classList.contains('modern') }); kontextRegler(); return r; })()`));
       const aufOk = auf.offen && auf.ctx === '32k64k96k128k192k256k' && auf.ctxW === '128k' && auf.ac === '50%60%70%80%Max' && auf.acW.startsWith('Max')
-        && auf.eff === 'LowMedHighXHighMax' && auf.effW === 'High' && auf.punkte === 16 && auf.hier === 3 && auf.ultra === 'Ultra Code' && auf.effSicht && auf.popB - auf.breite === 34; // 2 × 16 px Innenabstand + 2 px Rand
+        && auf.eff === 'LowMediumHighXHighMax' && auf.effW === 'High' && auf.punkte === 16 && auf.hier === 3 && auf.ultra === 'Ultra Code' && auf.effSicht && (ep.modern ? ep.breite === 0 && ep.chip === '36x36' : ep.popB - ep.breite === 34); // Modern: Ultra ist ein eigenes Blitz-Quadrat in der Leiste, Classic: Zeile im Effort-Fenster
       await bild('c2-auf');
       // Autocompact 80 %, Effort XHigh
       await js(`$('#kp-ac-stufen span:nth-child(4)').click(); $('#kp-eff-stufen span:nth-child(4)').click(); 1`); await warte(500);
@@ -3508,14 +3509,14 @@ async function testLauf(ordner) {
       const setzOk = cfg.autocompact === '80' && cfg.effort.claude === 'xhigh' && gesetzt.acW === '80 % · at 95k' && gesetzt.effW === 'XHigh' && gesetzt.pop;
       // ⚡ Ultra Code: Pixel fliegen, Knopf wird bernstein, Effort-Spur auch
       await js(`$('#kp-ultra').click(); 1`); await warte(300);
-      const pixel = +await js(`(() => { const c = document.querySelector('#kp-ultra .kp-pixel canvas'); if (!c) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()`);
+      const pixel = +await js(`(() => { const c = document.querySelector('#ultra-chip .kp-pixel canvas, #kp-ultra .kp-pixel canvas'); if (!c) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()`);
       await bild('c2-pixel');
       await warte(1500);
       if (process.env.GLOWLINE_TEST_WELLE) { await js(`$('#kp-ultra').classList.remove('an'); 1`); await warte(500); for (let i = 0; i < 10; i++) { await js(`$('#kp-ultra').classList.remove('an'); ultraPixel(${[0.03, 0.07, 0.12, 0.18, 0.26, 0.35, 0.45, 0.56, 0.7, 0.85][i]}); 1`); await warte(60); await bild('c2-welle' + i); } await js(`$('#kp-ultra .kp-pixel').replaceChildren(); $('#kp-ultra').classList.add('an'); 1`); }
       await warte(1100);
       const u = JSON.parse(await js(`JSON.stringify({ an: $('#kp-ultra').classList.contains('an'), amb: $('#kp-eff-regler').classList.contains('amb'), effW: $('#kp-w-eff').textContent,
-        farbe: document.documentElement.classList.contains('modern') ? getComputedStyle($('#kp-ultra'), '::after').backgroundColor : getComputedStyle($('#kp-ultra')).backgroundColor, modern: document.documentElement.classList.contains('modern'), spur: document.documentElement.classList.contains('modern') ? getComputedStyle($('#kp-eff')).getPropertyValue('--fuell').trim() === '#fff' : getComputedStyle($('#kp-eff')).backgroundImage.includes('245, 184, 61'), rand: $('#kontext-pop').classList.contains('ultra'), mini: !!$('#kp-mini .blitz') })`));
-      const ultraOk = pixel > 200 && !await js(`!!document.querySelector('#kp-ultra .kp-pixel canvas')`) && cfg.ultracode === true && u.an && u.amb && u.effW === 'Ultra' && u.farbe === 'rgb(245, 184, 61)' /* Modern: der Schalter rechts wird bernstein */ && u.spur && u.rand && u.mini;
+        farbe: document.documentElement.classList.contains('modern') ? getComputedStyle($('#kp-ultra'), '::after').backgroundColor : getComputedStyle($('#kp-ultra')).backgroundColor, modern: document.documentElement.classList.contains('modern'), spur: document.documentElement.classList.contains('modern') ? getComputedStyle($('#kp-eff')).getPropertyValue('--fuell').trim() === '#fff' : getComputedStyle($('#kp-eff')).backgroundImage.includes('245, 184, 61'), rand: $('#kontext-pop').classList.contains('ultra'), mini: !!$('#effort-wert .blitz') })`));
+      const ultraOk = pixel > 200 && !await js(`!!document.querySelector('#ultra-chip .kp-pixel canvas, #kp-ultra .kp-pixel canvas')`) && cfg.ultracode === true && u.an && u.amb && u.effW === 'Ultra' && u.farbe === 'rgb(245, 184, 61)' /* Modern: der Schalter rechts wird bernstein */ && u.spur && u.rand && u.mini;
       await bild('c2-ultra');
       // Startoptionen fuer Claude Code (Fenster 256k, Ausgabe 32k -> wirksam 236k; 80 % von 256k = 204,8k -> 86,8 % von 236k)
       const ccEnv = cfg.claude.env;
@@ -3559,14 +3560,14 @@ async function testLauf(ordner) {
       await js(`schliesseMenues(); sitzung = { tool: 'opencode', beendet: false }; kontextRegler(); 1`); await warte(300);
       const oc = await js(`$('#kp-r-eff').classList.contains('versteckt') && $('#kp-r-ac').classList.contains('versteckt') && $('#kp-ultra').classList.contains('versteckt')`);
       await js(`schliesseMenues(); sitzung = window.__s; 1`);
-      const toolOk = codex.eff === 'MinLowMedHighXHigh' && codex.name === 'Effort · Codex' && codex.ultra && oc;
+      const toolOk = codex.eff === 'MinimalLowMediumHighXHigh' && codex.name === 'Effort · Codex' && codex.ultra && oc;
       // Settings: Schalter "Compact while idle"
       await js(`oeffneEinstellungen('agenten')`); await warte(600);
       const einst = await js(`!!document.querySelector('.einst-leerlauf input') && (document.querySelector('.einst-leerlauf input').checked ? 'an' : 'aus')`);
       await js(`schliesseBib()`);
       Object.assign(cfg, { effort: alt.effort, ultracode: alt.ultracode, autocompact: alt.autocompact, lmKontext: alt.lmKontext, leerlaufCompact: alt.leer });
       await js(`Object.assign(cfg, ${JSON.stringify({ effort: alt.effort, ultracode: alt.ultracode, autocompact: alt.autocompact, lmKontext: alt.lmKontext })}); 1`);
-      console.log('C2', aufOk && setzOk && ultraOk && startOk && leerOk && toolOk && einst === 'an' ? 'ok' : 'FEHLT', JSON.stringify({ aufOk, auf, setzOk, gesetzt, ultraOk, pixel, u, startOk,
+      console.log('C2', aufOk && setzOk && ultraOk && startOk && leerOk && toolOk && einst === 'an' ? 'ok' : 'FEHLT', JSON.stringify({ aufOk, ep, auf, setzOk, gesetzt, ultraOk, pixel, u, startOk,
         teile: [/--effort xhigh/.test(zC), einstC.ultracode, /model_reasoning_effort=''xhigh''/.test(zX), (/model_auto_compact_token_limit=\d+/.exec(zX) || [''])[0], /--effort/.test(b2.args[b2.args.length - 1]), b2.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, compactPunkt.get('t93')], pct: b.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, punkt91: compactPunkt.get('t91'), zX: zX.slice(-160), b2pct: b2.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, leerOk, zuFrueh, ipcOk, sofort, wartetBeiAnfrage, tb, toolOk, codex, oc, einst }));
     }
     if (was.includes('wofuer')) {
@@ -3628,7 +3629,7 @@ async function testLauf(ordner) {
       // Fotos der Leiste mit festen Beispielwerten (Claude Code / Codex / PowerShell, Modell, Context halb voll) – Modern und Classic
       const zeig = (tool, name) => js(`(() => { zeichneLeiste = () => {}; const t = ${JSON.stringify(tool)};
         $('#tool-ikon').innerHTML = WERKZEUG_IKON[t] || IKON_TERMINAL; $('#tool-name').textContent = ${JSON.stringify(name)};
-        $('#modell-name').textContent = t === 'shell' ? 'no model' : 'qwen4-35b-a3b-uncensored'; $('#modell-eff').textContent = t === 'shell' ? '' : 'High'; $('#modell-punkt').classList.toggle('an', t !== 'shell');
+        $('#modell-name').textContent = t === 'shell' ? 'no model' : 'qwen4-35b-a3b-uncensored'; $('#modell-eff').textContent = ''; $('#f-effort').classList.toggle('versteckt', t === 'shell'); $('#ultra-chip').classList.toggle('versteckt', t !== 'claude'); $('#effort-wert').textContent = 'High'; $('#modell-punkt').classList.toggle('an', t !== 'shell');
         $('#kontext').textContent = '54k / 128k'; $('#kontext-b').style.width = '42%'; $('#tps').textContent = '38.5'; $('#vram').textContent = '7.1 / 8.0 GB'; $('#strom').textContent = '16 W'; $('#erstes').textContent = '0.8s'; $('#ausgabe').textContent = '512 tok'; return 1; })()`);
       await js(`zeigeTerminal(); 1`); await warte(600);
       for (const d of ['modern', 'classic']) {
@@ -3655,6 +3656,13 @@ async function testLauf(ordner) {
         liste = { ollama: { models: [] }, lmstudio: { models: [lm('qwen4-35b-a3b-uncensored', 'Q4_K_M', true), lm('qwen4-35b-a3b', 'Q4_K_M', false), lm('glm-4.6v-flash', 'Q4_K_M', false), lm('qwen3.5-9b', 'Q6_K', false), lm('lfm3-1.7b', 'Q8_0', false)] }, wolke: {} };
         cfg.favoriten = alleModelle().map((m) => m.id); mSeite = 'lokal'; zeichneFavoriten(); return 1; })()`); await warte(400); await bild('leistebild-menue-modelle');
       await js(`schliesseMenues(); kontextRegler(); 1`); await warte(500); await bild('leistebild-menue-kontext');
+      await js(`schliesseMenues(); effortFenster(); 1`); await warte(500); await bild('leistebild-menue-effort');
+      // jedes Fenster sitzt mittig ueber seinem Knopf (ausser es stoesst an den Rand)
+      const mitte = await js(`(async () => { const o = []; for (const [k, m, auf] of [['#modell-chip', '#modelle', () => $('#modell-chip').click()], ['#f-effort', '#effort-pop', effortFenster], ['#f-kontext', '#kontext-pop', kontextRegler]]) {
+        schliesseMenues(); auf(); await new Promise((f) => setTimeout(f, 400)); const c = $(k).getBoundingClientRect(), p = $(m).getBoundingClientRect();
+        const rand = p.left <= 17 || innerWidth - p.right <= 17; o.push(k + ':' + (rand || Math.abs((c.left + c.right) / 2 - (p.left + p.right) / 2) <= 1.5 ? 'mittig' : Math.round((c.left + c.right) / 2 - (p.left + p.right) / 2)) + ':' + Math.round(c.top - p.bottom)); }
+        schliesseMenues(); return o.join(' '); })()`);
+      console.log('FENSTER MITTIG', /^(\S+:mittig:8 ?){3}$/.test(mitte + ' ') ? 'ok' : 'FEHLT', mitte);
       await js(`schliesseMenues(); 1`);
       console.log('MENUE IKONEN', /^1+$/.test(ikonen) ? 'ok' : 'FEHLT', ikonen);
       console.log('LEISTEBILD ok');
@@ -3829,7 +3837,7 @@ async function testLauf(ordner) {
       await js(`zeigeTerminal()`);
       require('fs').writeFileSync(require('path').join(process.env.GLOWLINE_TEST, 'knopfcheck.json'), JSON.stringify(alle, null, 1));
       // erlaubt anders: Umschalter-Innenknoepfe, Karten, Listenzeilen, Ampel, schmale Titelleiste, Text-Links, Pfeile in Chips, Textfelder
-      const ERLAUBT = /in (#studio-tabs|#cw-umschalter|\.anzahl-knoepfe|\.chat-modi|\.kette-modi|\.s-formate|#p-tabs|\.bib-tabs|\.sa-wahlen|#ampel|#titel|\.ae-punkt|#studio-raster|#studio-dock|\.apps-raster|\.cli-karte|#ziele)$|^button\.(k-link|kette-mehr)|^textarea/;
+      const ERLAUBT = /in (#studio-tabs|#cw-umschalter|\.anzahl-knoepfe|\.chat-modi|\.kette-modi|\.s-formate|#p-tabs|\.bib-tabs|\.sa-wahlen|#ampel|#titel|\.ae-punkt|#studio-raster|#studio-dock|\.apps-raster|\.cli-karte|#ziele)$|^button#ultra-chip|^button\.(k-link|kette-mehr)|^textarea/;
       const MODERN = await js(`document.documentElement.classList.contains('modern')`); // Modern: Pillen 36, Classic: 30 / 8 rund
       const falsch = new Map();
       for (const s of alle) for (const e of s.raus) if (!(MODERN ? e.h === (/klein\b/.test(e.n) ? 28 : 36) && (e.rund === '999px' || (e.tag === 'INPUT' && e.rund === '12px')) : e.h === (/klein\b/.test(e.n) ? 26 : 30) && e.rund === '8px') && !ERLAUBT.test(e.n)) falsch.set(e.n + ' h' + e.h + ' r' + e.rund, s.wo);

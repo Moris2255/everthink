@@ -3,13 +3,13 @@
 html.modern #leiste { padding: var(--a-2) var(--a-4) var(--a-3); border-top: 0; }
 html.modern #leiste .werte { align-items: center; gap: var(--a-1); padding: var(--a-2); background: var(--bg2); border: 1px solid var(--linie); border-radius: var(--r-pille); }
 /* Reihenfolge wie im Mockup (die Classic-Leiste behaelt ihre) */
-html.modern #tool-chip { order: 1; } html.modern #modell-chip { order: 2; } html.modern #f-kontext { order: 3; }
-html.modern #leiste .feld.gross { order: 4; } html.modern #f-vram { order: 5; } html.modern #f-strom { order: 6; }
-html.modern #leiste .werte > .platz { order: 7; } html.modern #dl-chip { order: 8; } html.modern #update-chip { order: 9; } html.modern #einst-chip { order: 10; }
+html.modern #tool-chip { order: 1; } html.modern #modell-chip { order: 2; } html.modern #f-effort { order: 3; } html.modern #ultra-chip { order: 3; } html.modern #f-kontext { order: 4; }
+html.modern #leiste .feld.gross { order: 5; } html.modern #f-vram { order: 6; } html.modern #f-strom { order: 7; }
+html.modern #leiste .werte > .platz { order: 4; } /* Bedienung links, Messwerte rechts beim Zahnrad – nutzt die ganze Breite */ html.modern #dl-chip { order: 9; } html.modern #update-chip { order: 10; } html.modern #einst-chip { order: 11; }
 html.modern #leiste .werte > .chip { margin: 0 !important; }
 /* Tempo, erstes Token, Output, VRAM, Strom als leise Werte – Prefill und Turn stehen im Tooltip des Tempos */
 html.modern #leiste .tacho, html.modern #leiste .feld:has(#prefill), html.modern #leiste .feld:has(#runde) { display: none; }
-html.modern #leiste .werte > .feld:has(#erstes) { order: 4; } html.modern #leiste .werte > .feld:has(#ausgabe) { order: 4; }
+html.modern #leiste .werte > .feld:has(#erstes) { order: 5; } html.modern #leiste .werte > .feld:has(#ausgabe) { order: 5; }
 
 /* Pille: 36 hoch, Wert hell, Einheit grau */
 html.modern #leiste .werte > .chip, html.modern #leiste .werte > .feld { height: var(--h-m); padding: 0 var(--a-3); gap: var(--a-2); flex-direction: row; align-items: center; border-radius: var(--r-pille); background: var(--f-4); font: 500 var(--s-2) var(--sans); color: var(--weiss); }
@@ -32,6 +32,20 @@ html.modern #leiste .zahl small { font-size: var(--s-2); margin-left: calc(-1 * 
 
 /* Context: Wort, kleiner Balken, Wert */
 html.modern #f-kontext { cursor: pointer; }
+html.modern #f-kontext.offen, html.modern #f-effort.offen, html.modern #f-effort:hover { background: #333; }
+/* Ultra Code: kleines Quadrat mit abgerundeten Ecken und Blitz – Klick schaltet um, an = bernstein */
+html.modern #leiste .werte > #ultra-chip { display: flex; position: relative; width: var(--h-m); padding: 0; justify-content: center; border-radius: var(--r-m); background: var(--f-4); color: var(--leise); overflow: hidden; transition: background .25s, color .25s; }
+html.modern #leiste .werte > #ultra-chip:hover { background: #333; color: var(--weiss); }
+html.modern #leiste .werte > #ultra-chip.an { background: #f5b83d; color: #1a1305; }
+html.modern #ultra-chip > svg { position: relative; z-index: 1; width: 16px; height: 16px; fill: currentColor; }
+html.modern #ultra-chip > .kp-pixel { position: absolute; inset: 0; pointer-events: none; }
+/* Effort: eigene Pille "Effort  High ⌄" – Klick oeffnet das Effort-Fenster mittig darueber */
+html.modern #f-effort { cursor: pointer; }
+html.modern #f-effort > .m-ikon { display: none; }
+html.modern #f-effort #effort-wert { display: flex; align-items: center; gap: var(--a-1); color: var(--leise); }
+html.modern #f-effort #effort-wert.amb { color: #f5b83d; }
+html.modern #f-effort #effort-wert .blitz { width: 12px; height: 12px; }
+html.modern #leiste #f-effort .chev { margin-left: calc(-1 * var(--a-1)); }
 html.modern #f-kontext .balkenzeile { flex-direction: row-reverse; gap: var(--a-2); }
 html.modern #f-kontext .balken { width: 34px; height: 6px; border-radius: var(--r-pille); background: #3a3a3a; }
 html.modern #f-kontext .balken i { border-radius: var(--r-pille); background: var(--creme); }
@@ -51,12 +65,12 @@ html.modern #leiste .werte > #einst-chip { width: var(--h-m); padding: 0; justif
 html.modern #leiste .werte > #einst-chip:hover, html.modern #leiste .werte > #einst-chip.offen { background: #333; color: var(--weiss); }
 
 /* Update: gleicher dunkler runder Knopf direkt links neben dem Zahnrad – Pfeil + blauer Punkt, Ring beim Laden, Neustart-Pfeil wenn fertig */
-html.modern #leiste .werte > #update-chip { width: var(--h-m); padding: 0; justify-content: center; border-radius: var(--r-pille); background: var(--f-4); color: var(--weiss); }
+html.modern #leiste .werte > #update-chip { position: relative; width: var(--h-m); padding: 0; justify-content: center; border-radius: var(--r-pille); background: var(--f-4); color: var(--weiss); }
 html.modern #leiste .werte > #update-chip:hover { background: #333; }
 html.modern #update-chip > .punkt, html.modern #update-text { display: none; }
-html.modern #leiste #update-ikon { display: flex; position: relative; width: 16px; height: 16px; overflow: visible; }
+html.modern #leiste #update-ikon { display: flex; position: static; width: 16px; height: 16px; overflow: visible; }
 html.modern #update-ikon > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-html.modern #update-ikon .up-punkt { position: absolute; top: -3px; right: -4px; width: 7px; height: 7px; border-radius: 50%; background: #3b8cff; box-shadow: 0 0 0 2px var(--f-4); }
+html.modern #update-ikon .up-punkt { position: absolute; top: 0; right: 0; width: var(--a-2); height: var(--a-2); border-radius: 50%; background: #3b8cff; box-shadow: 0 0 0 2px var(--bg2); } /* Badge an der Ecke des Kreises, Pfeil bleibt mittig */
 html.modern #update-ikon svg.up-ring { transform: rotate(-90deg); }
 html.modern #update-ikon .up-ring circle { fill: none; stroke-width: 2.4; }
 html.modern #update-ikon .up-spur { stroke: color-mix(in srgb, var(--weiss) 22%, transparent); }
