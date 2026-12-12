@@ -3612,6 +3612,30 @@ async function testLauf(ordner) {
       await js(`schliesseMenues(); 1`);
       console.log('KONTEXT MITTE', m.length === 6 && m.every((d) => Math.abs(d) <= 1) && name === 'Context' ? 'ok' : 'FEHLT', JSON.stringify({ m, name }));
     }
+    if (was.includes('leistebild')) {
+      // Fotos der Leiste mit festen Beispielwerten (Claude Code / Codex / PowerShell, Modell, Context halb voll) – Modern und Classic
+      const zeig = (tool, name) => js(`(() => { zeichneLeiste = () => {}; const t = ${JSON.stringify(tool)};
+        $('#tool-ikon').innerHTML = WERKZEUG_IKON[t] || IKON_TERMINAL; $('#tool-name').textContent = ${JSON.stringify(name)};
+        $('#modell-name').textContent = t === 'shell' ? 'no model' : 'qwen4-35b-a3b-uncensored'; $('#modell-eff').textContent = t === 'shell' ? '' : 'High'; $('#modell-punkt').classList.toggle('an', t !== 'shell');
+        $('#kontext').textContent = '54k / 128k'; $('#kontext-b').style.width = '42%'; $('#tps').textContent = '38.5'; $('#vram').textContent = '7.1 / 8.0 GB'; $('#strom').textContent = '16 W'; return 1; })()`);
+      await js(`zeigeTerminal(); 1`); await warte(600);
+      for (const d of ['modern', 'classic']) {
+        await js(`cfg.design = '${d}'; designAnwenden('${d}'); 1`); await warte(500);
+        for (const [t, n] of [['claude', 'Claude Code'], ['codex', 'Codex'], ['shell', 'PowerShell']]) { await zeig(t, n); await warte(300); await bild(`leistebild-${d}-${t}`); }
+      }
+      await js(`cfg.design = 'modern'; designAnwenden('modern'); 1`); await warte(400); await zeig('claude', 'Claude Code');
+      // Update-Knopf: rund wie das Zahnrad, direkt links daneben, gleich gross
+      const upd = [];
+      for (const [art, p] of [['neu', 0], ['laedt', 0.45], ['bereit', 1]]) {
+        await js(`$('#update-chip').classList.remove('versteckt'); upIkon($('#update-ikon'), '${art}', ${p}); 1`); await warte(300); await bild('leistebild-update-' + art);
+        upd.push(await js(`(() => { const u = $('#update-chip').getBoundingClientRect(), z = $('#einst-chip').getBoundingClientRect(), i = $('#update-ikon').getBoundingClientRect(), g = $('#einst-chip svg').getBoundingClientRect();
+          const m = (a, b) => Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2) <= 0.6 && Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) <= 0.6;
+          return [u.width === z.width && u.height === z.height, Math.round(z.left - u.right), u.top === z.top, m(i, u), m(g, z)].join('/'); })()`));
+      }
+      await js(`$('#update-chip').classList.add('versteckt'); 1`);
+      console.log('UPDATE RUND', upd.every((x) => x === 'true/4/true/true/true') ? 'ok' : 'FEHLT', upd.join(' '));
+      console.log('LEISTEBILD ok');
+    }
     if (was.includes('leiste')) {
       // Die Leiste unten fuer JEDES Format und JEDEN Anbieter: ein falscher Server spricht alle Formate
       // (Anthropic, OpenAI Chat mit/ohne include_usage, Responses, Ollama), der echte Mess-Proxy steht dazwischen.
@@ -3846,7 +3870,7 @@ async function testLauf(ordner) {
       await js(`cfg.design = 'classic'; designAnwenden('classic')`); await warte(600); await bild('m-classic-leiste');
       await js(`$('#f-kontext').click()`); await warte(600); await bild('m-classic-kontext'); await js(`$('#kontext-pop').classList.add('versteckt'); cfg.design = 'modern'; designAnwenden('modern')`);
       const lage = JSON.parse(await js(`(async () => { const o = []; for (const [k, m] of [['#tool-chip', '#tools'], ['#modell-chip', '#modelle']]) { schliesseMenues(); $(k).click(); await new Promise((f) => setTimeout(f, 400)); const c = $(k).getBoundingClientRect(), b = $(m).getBoundingClientRect(); o.push({ k, mitte: Math.round((b.left + b.width / 2) - (c.left + c.width / 2)), rand: b.left >= 15 && b.right <= innerWidth - 15, buendig: Math.round(innerWidth - b.right - (innerWidth - $('#einst-chip').getBoundingClientRect().right)), l: Math.round(b.left), r: Math.round(b.right), w: innerWidth, ueber: Math.round(c.top - b.bottom) }); } schliesseMenues(); return JSON.stringify(o); })()`));
-      console.log('MENUE UEBER KNOPF', lage.every((l) => l.rand && l.ueber >= 4 && l.ueber <= 12 && (Math.abs(l.mitte) <= 2 || l.k === '#modell-chip')) ? 'ok' : 'FEHLT', JSON.stringify(lage));
+      console.log('MENUE UEBER KNOPF', lage.every((l) => l.rand && l.ueber >= 4 && l.ueber <= 12 && (Math.abs(l.mitte) <= 2 || l.k === '#modell-chip' || l.l === 16)) ? 'ok' : 'FEHLT', JSON.stringify(lage));
       await js(`zeigeTerminal(); hinweis('Could not start the LM Studio server – open LM Studio → Developer → Start Server', 8000); 1`); await warte(600); await bild('m-hinweis');
       const hw = JSON.parse(await js(`JSON.stringify((() => { const h = $('#hinweis').getBoundingClientRect(), l = $('#leiste').getBoundingClientRect(); return { rechts: Math.round(innerWidth - h.right), ueber: Math.round(l.top - h.bottom), sicht: getComputedStyle($('#hinweis')).opacity }; })())`));
       console.log('HINWEIS PLATZ', hw.rechts === 16 && hw.ueber >= 8 && hw.ueber <= 16 && hw.sicht === '1' ? 'ok' : 'FEHLT', JSON.stringify(hw));

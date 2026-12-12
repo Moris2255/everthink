@@ -995,6 +995,13 @@ body.link-app #bib-express { display: none !important; }
 #einst-chip { padding: 0 9px; color: var(--leise); }
 #einst-chip:hover, #einst-chip.offen { color: var(--weiss); }
 #einst-chip svg { display: block; }
+/* Leiste: keine Modell-Zeile darueber (Name steht im Modell-Knopf), keine Saved costs */
+#leiste .kopfzeile, #f-gespart { display: none !important; }
+/* Symbole, Effort und Pfeil gehoeren zum Modern-Look; das Werkzeug-Logo zeigen beide Designs */
+#leiste .m-ikon, #leiste .chev, #leiste .m-eff { display: none; }
+#update-ikon { display: none; }
+.w-ikon { display: flex; flex: none; width: 15px; height: 15px; }
+.w-ikon svg { width: 100%; height: 100%; }
 /* die drei sitzen als Gruppe zusammen (sonst 26px Abstand wie zwischen den Werten) */
 .werte > #tool-chip + #modell-chip, .werte > #modell-chip + #einst-chip { margin-left: -18px; }
 /* Update + Downloads gehoeren mit zur Gruppe: gleicher 8px-Abstand (versteckt = display none, dann zaehlt der Rand nicht) */

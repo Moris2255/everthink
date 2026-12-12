@@ -1,0 +1,63 @@
+/* Etappe 3: Leiste unten im Look des gelobten Mockups (entwuerfe/gelobt/glowline_chatgpt_look_bar.html):
+   EINE runde Karte, darin Pillen – links Werkzeug, Modell (+ Effort), Context, dann leise Messwerte, rechts Update + Zahnrad als runde Knöpfe, alles in einer Farbe */
+html.modern #leiste { padding: var(--a-2) var(--a-4) var(--a-3); border-top: 0; }
+html.modern #leiste .werte { align-items: center; gap: var(--a-1); padding: var(--a-2); background: var(--bg2); border: 1px solid var(--linie); border-radius: var(--r-pille); }
+/* Reihenfolge wie im Mockup (die Classic-Leiste behaelt ihre) */
+html.modern #tool-chip { order: 1; } html.modern #modell-chip { order: 2; } html.modern #f-kontext { order: 3; }
+html.modern #leiste .feld.gross { order: 4; } html.modern #f-vram { order: 5; } html.modern #f-strom { order: 6; }
+html.modern #leiste .werte > .platz { order: 7; } html.modern #dl-chip { order: 8; } html.modern #update-chip { order: 9; } html.modern #einst-chip { order: 10; }
+html.modern #leiste .werte > .chip { margin: 0 !important; }
+/* nur Tempo, VRAM und Strom – der Rest steht im Tooltip des Tempos */
+html.modern #leiste .tacho, html.modern #leiste .feld:has(#erstes), html.modern #leiste .feld:has(#prefill),
+html.modern #leiste .feld:has(#ausgabe), html.modern #leiste .feld:has(#runde) { display: none; }
+
+/* Pille: 36 hoch, Wert hell, Einheit grau */
+html.modern #leiste .werte > .chip, html.modern #leiste .werte > .feld { height: var(--h-m); padding: 0 var(--a-3); gap: var(--a-2); flex-direction: row; align-items: center; border-radius: var(--r-pille); background: var(--f-4); font: 500 var(--s-2) var(--sans); color: var(--weiss); }
+html.modern #leiste .werte > .chip:hover, html.modern #leiste .werte > .chip.offen, html.modern #f-kontext:hover { background: #333; }
+html.modern #leiste .feld label { font: 500 var(--s-2) var(--sans); color: var(--weiss); }
+html.modern #leiste .feld b { font: 500 var(--s-2) var(--sans); color: var(--weiss); }
+html.modern #leiste .einh, html.modern #leiste .zahl small, html.modern #leiste .feld b#kontext, html.modern .m-eff { color: var(--leise); }
+html.modern #leiste .m-ikon, html.modern #leiste .chev { display: block; flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--leise); }
+html.modern #leiste .chev { width: 13px; height: 13px; margin-left: calc(-1 * var(--a-1)); }
+html.modern #leiste .chip .pfeil { display: none; }
+
+/* Messwerte: leise Pillen ohne Flaeche */
+html.modern #leiste .werte > .feld.gross, html.modern #leiste .werte > #f-vram, html.modern #leiste .werte > #f-strom { padding: 0 var(--a-2); gap: var(--a-2); background: transparent; }
+html.modern #leiste .feld.gross > .zahl { gap: var(--a-2); min-width: 0; align-items: center; }
+html.modern #f-vram > label, html.modern #f-strom > label, html.modern #f-vram .balken { display: none; }
+html.modern #tps { font: 500 var(--s-2) var(--sans); letter-spacing: 0; line-height: normal; }
+html.modern #leiste.fehler #tps { font-size: var(--s-2); }
+html.modern #leiste .zahl small { font-size: var(--s-2); margin-left: calc(-1 * var(--a-1)); }
+
+/* Context: Wort, kleiner Balken, Wert */
+html.modern #f-kontext { cursor: pointer; }
+html.modern #f-kontext .balkenzeile { flex-direction: row-reverse; gap: var(--a-2); }
+html.modern #f-kontext .balken { width: 34px; height: 6px; border-radius: var(--r-pille); background: #3a3a3a; }
+html.modern #f-kontext .balken i { border-radius: var(--r-pille); background: var(--creme); }
+html.modern #f-kontext .balken i.warn { background: var(--gelb); } html.modern #f-kontext .balken i.voll { background: var(--rot); }
+
+/* Werkzeug + Modell */
+html.modern #leiste .w-ikon { width: 16px; height: 16px; color: var(--weiss); }
+html.modern #modell-chip { gap: var(--a-2); max-width: 380px; }
+html.modern #modell-punkt { width: 7px; height: 7px; }
+html.modern #modell-punkt.an { background: #5bd28a; }
+html.modern #leiste .m-eff { display: block; flex: none; margin-left: calc(-1 * var(--a-1)); }
+html.modern #leiste .m-eff:empty { display: none; }
+html.modern #leiste .m-eff:hover { color: var(--weiss); }
+
+/* Zahnrad: runder Knopf in der Pillenfarbe – die ganze Leiste hat EINE Farbe, Karte = Pille, Kreis sitzt konzentrisch */
+html.modern #leiste .werte > #einst-chip { width: var(--h-m); padding: 0; justify-content: center; border-radius: var(--r-pille); background: var(--f-4); color: var(--weiss); }
+html.modern #leiste .werte > #einst-chip:hover, html.modern #leiste .werte > #einst-chip.offen { background: #333; color: var(--weiss); }
+
+/* Update: gleicher dunkler runder Knopf direkt links neben dem Zahnrad – Pfeil + blauer Punkt, Ring beim Laden, Neustart-Pfeil wenn fertig */
+html.modern #leiste .werte > #update-chip { width: var(--h-m); padding: 0; justify-content: center; border-radius: var(--r-pille); background: var(--f-4); color: var(--weiss); }
+html.modern #leiste .werte > #update-chip:hover { background: #333; }
+html.modern #update-chip > .punkt, html.modern #update-text { display: none; }
+html.modern #leiste #update-ikon { display: flex; position: relative; width: 16px; height: 16px; overflow: visible; }
+html.modern #update-ikon > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html.modern #update-ikon .up-punkt { position: absolute; top: -3px; right: -4px; width: 7px; height: 7px; border-radius: 50%; background: #3b8cff; box-shadow: 0 0 0 2px var(--f-4); }
+html.modern #update-ikon svg.up-ring { transform: rotate(-90deg); }
+html.modern #update-ikon .up-ring circle { fill: none; stroke-width: 2.4; }
+html.modern #update-ikon .up-spur { stroke: color-mix(in srgb, var(--weiss) 22%, transparent); }
+html.modern #update-ikon .up-voll { stroke: var(--weiss); transition: stroke-dashoffset .4s ease; }
+html.modern #update-chip:has(#update-ikon[data-art="laedt"]) { cursor: default; }
