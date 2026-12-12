@@ -39,11 +39,8 @@ const profiFelder = (b, m) => (PROFI[b] || []).filter((x) => !x.nur || x.nur ===
 function profiBereich(box, b, f, m) {
   if (!profiFelder(b, m).length || m.wolke) return;
   const an = !!cfg.studioProfi;
-  const c = elem('label', 's-erlaubt s-profi');
-  const x = elem('input'); x.type = 'checkbox'; x.checked = an;
-  x.addEventListener('change', () => { cfg.studioProfi = x.checked; window.api.setConfig({ studioProfi: x.checked }); zeichneStudio(); });
-  c.append(x, elem('span', null, 'Advanced mode'), elem('small', null, '(use at your own risk)'));
-  box.appendChild(c);
+  if (box.children.length > 1) box.appendChild(elem('div', 'm-trenner'));
+  sSchalter(box, 'Advanced mode', 'Use at your own risk', an, (x) => { cfg.studioProfi = x; window.api.setConfig({ studioProfi: x }); zeichneStudio(); }, 's-profi');
   if (!an) return;
   box.appendChild(elem('div', 's-profi-info', 'The simple settings are tuned for your PC. Changing these can make results worse or much slower, or run out of graphics memory. Leave a field empty for the default.'));
   f.profi = f.profi || {};
@@ -89,6 +86,7 @@ for (const [id, b] of Object.entries(BEREICHE)) {
   tabsBox.appendChild(k);
 }
 $('#studio-ordner').addEventListener('click', () => window.api.studioZeigen(null));
+$('#studio-einst').addEventListener('click', (e) => { e.stopPropagation(); $('#einst-chip').click(); });
 
 async function zeigeStudio(bereich) {
   ansicht = 'studio';
@@ -124,6 +122,13 @@ function zeichneStudio() {
   // Film nur auf dem PC (braucht die eigene Grafikkarte)
   if (sz.bereich === 'film' && sz.st && sz.st.fern) sz.bereich = 'bild';
   for (const b of tabsBox.children) { b.classList.toggle('an', b.dataset.bereich === sz.bereich); b.classList.toggle('versteckt', b.dataset.bereich === 'film' && !!(sz.st && sz.st.fern)); }
+  const st = sz.st;
+  // Bilder, Video, Upscale, Stimme: Galerie-Wand mit runder Eingabe; Film, Einrichten und Laden: zwei Spalten wie bisher
+  const wand = !!st && !!st.eingerichtet && sz.bereich !== 'film';
+  $('#studio').classList.toggle('wand', wand);
+  if (wand) { zeichneWand(); return; }
+  $('#studio').classList.remove('leer');
+  zeichneGross();
   const links = $('#studio-links'), rechts = $('#studio-rechts');
   // Fokus und Cursor im Textfeld behalten, wenn waehrend des Tippens neu gezeichnet wird
   const a = document.activeElement;
@@ -131,44 +136,14 @@ function zeichneStudio() {
   const scroll = links.scrollTop;
   links.innerHTML = '';
   rechts.innerHTML = '';
-  const st = sz.st;
   $('#studio-haupt').classList.toggle('einrichtung', !st || !st.eingerichtet);
   if (!st) { links.append(elem('div', 's-leer', 'Loading…')); return; }
   if (!st.eingerichtet) { zeichneStudioEinrichtung(rechts); return; }
-  if (sz.bereich === 'film') zeichneFilm(links, rechts);
-  else { zeichneFelder(links); zeichneVorschau(rechts); }
+  zeichneFilm(links, rechts);
   links.scrollTop = scroll;
   if (merk) {
     const n = links.querySelector(`[data-k="${merk.k}"]`);
     if (n) { n.focus(); try { n.setSelectionRange(merk.s, merk.e); } catch {} n.scrollTop = merk.top; }
-  }
-}
-function zeichneRechts() {
-  if (sz.bereich === 'film') return;
-  if (ansicht !== 'studio' || !sz.st || !sz.st.eingerichtet) return zeichneStudio();
-  const rechts = $('#studio-rechts');
-  rechts.innerHTML = '';
-  zeichneVorschau(rechts);
-}
-// laufende Auftraege ohne Neuzeichnen aktualisieren (sonst flackern Videos in der Galerie)
-function aktualisiereLauf() {
-  if (sz.bereich === 'film') return;
-  const lauf = laufenderAuftrag();
-  const k = document.querySelector('#studio-rechts .s-lauf');
-  if (lauf && !lauf.fertig) {
-    if (k && k.dataset.v === lauf.vorgang && !!k.dataset.wartet === !!lauf.wartet) {
-      k.querySelector('b').textContent = lauf.wartet ? 'Waiting for the GPU…' : lauf.text || 'Working…';
-      k.querySelector('.s-balken i').style.width = (lauf.prozent || 0) + '%';
-      k.querySelector('small').textContent = laufZeile(lauf);
-    } else return zeichneRechts();
-  }
-  // sonst bleibt die Vorschau stehen (ein angesehenes Video/Audio wuerde sonst immer neu starten)
-  const kacheln = new Map([...document.querySelectorAll('#studio-rechts .s-kachel.lauf')].map((t) => [t.dataset.v, t]));
-  for (const a of sz.auftraege.values()) {
-    if (a.art !== sz.bereich || a.fertig) continue;
-    const t = kacheln.get(a.vorgang);
-    if (!t) return zeichneRechts(); // neuer Auftrag: Kachel fehlt noch
-    t.firstChild.textContent = a.wartet ? '…' : (a.prozent || 0) + '%';
   }
 }
 const laufZeile = (l) => [l.schritt ? 'Step ' + l.schritt : '', dauer(Date.now() - (l.start || Date.now()))].filter(Boolean).join(' · ');
@@ -234,42 +209,6 @@ function aktivesModell(bereich) {
   return gew || liste.find((m) => m.da && !m.wolke) || liste.find((m) => m.da) || liste[0];
 }
 
-function modellKarte(m, gewaehlt, waehle) {
-  const k = elem('div', 's-modell' + (gewaehlt ? ' an' : '') + (m.da ? ' da' : ''));
-  k.dataset.m = m.id;
-  const t = elem('div', 's-m-text');
-  t.append(elem('b', null, m.name), elem('small', null, `${m.info} · ${m.lizenz}`));
-  k.appendChild(t);
-  const l = sz.laden.get('modell:' + m.id);
-  if (m.da) k.appendChild(elem('span', 's-m-status', m.wolke ? '✓ key added' : '✓ ready'));
-  else if (m.wolke) {
-    // Cloud-Modell: kein Download, nur ein API-Schluessel
-    const d = elem('button', 'm-knopf', 'Add key');
-    d.title = 'Paste your Higgsfield API key under Models → Accounts';
-    d.addEventListener('click', (e) => { e.stopPropagation(); oeffneBib('konten'); });
-    k.appendChild(d);
-  }
-  else if (sz.st.fern) k.appendChild(elem('span', 's-m-status', 'download on your PC'));
-  else if (l && !l.fertig) {
-    const s = elem('div', 's-m-laden');
-    const b = elem('div', 's-balken klein');
-    const i = elem('i');
-    i.style.width = (l.prozent || 0) + '%';
-    b.appendChild(i);
-    s.append(b, elem('small', null, l.prozent != null ? l.prozent + '%' : (l.text || 'Installing…').slice(0, 40)));
-    const ab = sicherKnopf('Cancel', 'abbruch:modell:' + m.id, abbrechenMit('modell:' + m.id));
-    s.appendChild(ab);
-    k.appendChild(s);
-  } else {
-    const d = elem('button', 'm-knopf', m.art === 'stimme' ? 'Install (~4 GB)' : m.teilweise ? 'Resume ' + gb(Math.max(0, m.fehltGroesse - m.teilweise)) : 'Download ' + gb(m.fehltGroesse || m.groesse));
-    d.addEventListener('click', (e) => { e.stopPropagation(); sz.laden.set('modell:' + m.id, { prozent: 0 }); window.api.studioModell(m.id); zeichneStudio(); });
-    k.appendChild(d);
-    if (l && l.fehler && l.fehler !== 'cancelled') k.appendChild(elem('small', 's-fehler', l.fehler));
-  }
-  if (waehle) k.addEventListener('click', () => waehle(m.id));
-  return k;
-}
-
 function feld(label, inhalt) {
   // nur einfache Eingaben in ein <label>: ein Klick daneben loest sonst den ersten Knopf darin aus (z. B. Format 1:1, Remove)
   const f = elem(inhalt.matches('input, select, textarea') ? 'label' : 'div', 's-feld');
@@ -277,61 +216,9 @@ function feld(label, inhalt) {
   return f;
 }
 
-function promptFeld(f, platz, modus) {
-  const box = elem('div', 's-prompt');
-  const t = elem('textarea');
-  t.value = f.prompt;
-  t.placeholder = platz;
-  t.spellcheck = false;
-  t.rows = 5;
-  t.dataset.k = 'prompt';
-  t.addEventListener('input', () => { f.prompt = t.value; zeichneKnopfStudio(); });
-  t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); starte(); } });
-  const v = elem('button', 's-verbessern', sz.verbessern ? 'Improving…' : modus === 'stimme' ? 'Write script' : 'Improve prompt');
-  // waehrend Studio rechnet, wuerde das Sprachmodell die Grafikkarte mitbenutzen
-  v.title = studioRechnet() ? 'Available when the current job is done' : 'Your chat model (bottom right) turns your idea into a strong prompt';
-  v.disabled = !!sz.verbessern || studioRechnet();
-  v.addEventListener('click', () => verbessere(modus, f));
-  box.append(t, v);
-  return box;
-}
-
-// Bild/Audio waehlen oder hineinziehen
-function dateiFeld(f, schluessel, art, text) {
-  const z = elem('div', 's-datei' + (f[schluessel] ? ' voll' : ''));
-  if (f[schluessel]) {
-    if (art === 'audio') { const a = elem('audio'); a.controls = true; a.src = dateiUrl(f[schluessel]); z.appendChild(a); }
-    else if (/\.(mp4|webm)$/i.test(f[schluessel])) { const v = elem('video'); v.src = dateiUrl(f[schluessel]); v.muted = true; v.loop = true; v.autoplay = true; z.appendChild(v); }
-    else { const i = elem('img'); i.src = dateiUrl(f[schluessel]); z.appendChild(i); }
-    const n = elem('small', null, f[schluessel].split(/[\\/]/).pop());
-    const weg = elem('button', 'm-knopf', 'Remove');
-    weg.addEventListener('click', (e) => { e.stopPropagation(); f[schluessel] = null; zeichneStudio(); });
-    z.append(n, weg);
-  } else z.append(elem('span', null, text), elem('small', null, 'click or drop a file'));
-  z.addEventListener('click', async (e) => {
-    if (e.target.closest('button, audio')) return;
-    const p = await window.api.studioWaehle(art);
-    if (p) { f[schluessel] = p; zeichneStudio(); }
-  });
-  z.addEventListener('dragover', (e) => { e.preventDefault(); z.classList.add('ziehen'); });
-  z.addEventListener('dragleave', () => z.classList.remove('ziehen'));
-  z.addEventListener('drop', (e) => {
-    e.preventDefault();
-    const d = e.dataTransfer.files[0];
-    const p = d && window.api.pfadVon(d);
-    if (!p) return;
-    const ok = art === 'audio' ? /\.(wav|mp3|flac|ogg|m4a)$/i.test(p) : art === 'bildvideo' ? /\.(png|jpe?g|webp|mp4|webm)$/i.test(p) : /\.(png|jpe?g|webp)$/i.test(p);
-    if (!ok) { hinweis(art === 'audio' ? 'Please drop an audio file' : art === 'bildvideo' ? 'Please drop an image or a video' : 'Please drop an image'); return; }
-    window.api.studioFreigeben(p);
-    f[schluessel] = p;
-    zeichneStudio();
-  });
-  return z;
-}
-
 // Aufs Handy: QR-Code fuer eine fertige Datei (gilt eine Stunde, nur im Heimnetz)
-function handyKnopf(datei, titel) {
-  const k = elem('button', 'm-knopf', 'Send to phone');
+function handyKnopf(datei, titel, cls) {
+  const k = elem('button', cls || 'm-knopf', 'Send to phone');
   k.title = 'Show a QR code – scan it with your phone (same Wi-Fi)';
   k.addEventListener('click', async () => {
     k.disabled = true;
@@ -368,101 +255,6 @@ function handyFenster(r) {
   document.body.appendChild(hg);
 }
 
-function formatWahl(bereich, f) {
-  const box = elem('div', 's-formate');
-  FORMATE[bereich].forEach(([n, w, h], i) => {
-    const b = elem('button', i === f.format ? 'an' : null, n);
-    b.title = `${w} × ${h}`;
-    b.addEventListener('click', () => { f.format = i; zeichneStudio(); });
-    box.appendChild(b);
-  });
-  return box;
-}
-
-function zeichneFelder(box) {
-  const b = sz.bereich, f = sz.felder[b];
-  const m = aktivesModell(b);
-  const liste = modelleFuer(b);
-  box.appendChild(elem('div', 's-gruppe', liste.length > 1 ? 'Model' : 'Model'));
-  for (const x of liste) box.appendChild(modellKarte(x, liste.length > 1 && x.id === m.id, liste.length > 1 ? (id) => { f.modell = id; zeichneStudio(); } : null));
-
-  if (b === 'bild') {
-    box.appendChild(feld('Prompt', promptFeld(f, 'A cozy cabin in a snowy forest at night, warm light in the windows…', 'bild')));
-    if (m.referenz) box.appendChild(feld('Reference image (optional)', dateiFeld(f, 'bild', 'bild', 'Use a character, person or object as a template')));
-    box.appendChild(feld('Format', formatWahl('bild', f)));
-    const s = elem('input');
-    s.value = f.seed; s.placeholder = 'random'; s.inputMode = 'numeric'; s.dataset.k = 'seed';
-    s.addEventListener('input', () => { f.seed = s.value.replace(/\D/g, ''); });
-    box.appendChild(feld('Seed', s));
-  } else if (b === 'video') {
-    box.appendChild(feld('Prompt', promptFeld(f, 'A red fox runs through deep snow at sunset, slow tracking shot…', 'video')));
-    box.appendChild(feld('Start image (optional)', dateiFeld(f, 'bild', 'bild', 'Animate an image')));
-    box.appendChild(feld('Format', formatWahl('video', f)));
-    // Laenge: lokal 1–5 s, Cloud-Modelle haben eigene Grenzen
-    const [min, max] = m.sekunden || [1, 5];
-    f.sekunden = Math.min(max, Math.max(min, f.sekunden));
-    const r = elem('input');
-    r.type = 'range'; r.min = min; r.max = max; r.step = 1; r.value = f.sekunden;
-    const w = elem('b', null, f.sekunden + ' s');
-    r.addEventListener('input', () => { f.sekunden = +r.value; w.textContent = r.value + ' s'; });
-    const z = elem('div', 's-regler'); z.append(r, w);
-    box.appendChild(feld('Length', z));
-    if (m.wolke) {
-      const c = elem('label', 's-erlaubt');
-      const x = elem('input'); x.type = 'checkbox'; x.checked = f.ton !== false;
-      x.addEventListener('change', () => { f.ton = x.checked; });
-      c.append(x, elem('span', null, 'With sound'));
-      box.appendChild(c);
-    } else {
-      const n = elem('textarea');
-      n.rows = 2; n.dataset.k = 'negativ'; n.value = f.negativ; n.placeholder = 'blurry, low quality, static, distorted…'; n.spellcheck = false;
-      n.addEventListener('input', () => { f.negativ = n.value; });
-      box.appendChild(feld('Avoid (optional)', n));
-    }
-  } else if (b === 'upscale') {
-    box.appendChild(feld('Image or video', dateiFeld(f, 'bild', 'bildvideo', 'Pick an image or a video')));
-  } else if (b === 'stimme') {
-    box.appendChild(feld('Text', promptFeld(f, 'Hallo! Das ist meine neue Stimme aus Glowline…', 'stimme')));
-    const sp = elem('select');
-    for (const [c, n] of SPRACHEN) { const o = elem('option', null, n); o.value = c; o.selected = c === f.sprache; sp.appendChild(o); }
-    sp.addEventListener('change', () => { f.sprache = sp.value; });
-    box.appendChild(feld('Language', sp));
-    box.appendChild(feld('Voice sample (optional, 5–15 s)', dateiFeld(f, 'probe', 'audio', 'Clone a voice')));
-    if (f.probe) {
-      const c = elem('label', 's-erlaubt');
-      const x = elem('input'); x.type = 'checkbox'; x.checked = f.erlaubt;
-      x.addEventListener('change', () => { f.erlaubt = x.checked; zeichneKnopfStudio(); });
-      c.append(x, elem('span', null, 'This is my voice, or I have permission to use it.'));
-      box.appendChild(c);
-    }
-    const r = elem('input');
-    r.type = 'range'; r.min = 0.25; r.max = 1.5; r.step = 0.05; r.value = f.ausdruck;
-    const w = elem('b', null, f.ausdruck.toFixed(2));
-    r.addEventListener('input', () => { f.ausdruck = +r.value; w.textContent = (+r.value).toFixed(2); });
-    const z = elem('div', 's-regler'); z.append(r, w);
-    box.appendChild(feld('Expressiveness', z));
-  }
-  profiBereich(box, b, f, m);
-  const los = elem('button', 's-los', BEREICHE[b].knopf + (m.wolke ? ' (paid)' : ''));
-  los.id = 'studio-los';
-  los.addEventListener('click', starte);
-  box.appendChild(los);
-  // Nacht-Warteschlange: nur lokale Modelle auf dieser Grafikkarte
-  if (!m.wolke && !sz.st.fern) {
-    const n = elem('button', 's-nacht-dazu', 'Add to night queue');
-    n.id = 'studio-nacht';
-    n.title = 'Collect jobs and let the Studio make them at night, one after another';
-    n.addEventListener('click', zurNacht);
-    box.appendChild(n);
-  }
-  box.appendChild(elem('div', 's-fuss', b === 'stimme'
-    ? 'Only clone voices you are allowed to use. Generated audio is for your own projects.'
-    : m.wolke ? 'Runs on Higgsfield’s servers and is paid from your Higgsfield balance (per second of video). Cancel is free only while the job is still queued. The start image is uploaded to Higgsfield.'
-      : sz.st.fern ? 'Runs on the graphics card of ' + (sz.st.pc || 'your PC') + ' – the result is saved on this laptop.' : 'Runs on your GPU. Language models are unloaded while Studio works.'));
-  zeichneKnopfStudio();
-  if (!sz.st.fern) nachtBereich(box);
-}
-
 function zeichneKnopfStudio() {
   const k = $('#studio-los');
   if (!k) return;
@@ -473,7 +265,7 @@ function zeichneKnopfStudio() {
   else if (b === 'upscale' && !f.bild) grund = 'Pick an image or video first';
   else if (b === 'stimme' && f.probe && !f.erlaubt) grund = 'Confirm the voice permission first';
   k.disabled = !!grund;
-  k.title = grund;
+  k.title = grund || (k.dataset.text || 'Start') + (m && m.wolke ? ' (paid)' : '') + (b === 'upscale' ? '' : ' (Enter)');
   const n = $('#studio-nacht');
   if (n) { n.disabled = !!grund; n.title = grund || 'Collect jobs and let the Studio make them at night, one after another'; }
 }
@@ -508,9 +300,12 @@ function starte() {
   if (!x) return;
   const { a, b, m, id } = x;
   sz.auftraege.set('auftrag:ui' + id, { vorgang: 'auftrag:ui' + id, art: b, modell: m.id, prompt: a.prompt || '', text: m.wolke ? 'Sending to Higgsfield…' : 'Waiting…', start: Date.now(), wolke: !!m.wolke });
-  sz.auswahl = { vorgang: 'auftrag:ui' + id };
+  sz.auswahl = { vorgang: 'auftrag:ui' + id }; // nur fuer laufenderAuftrag(), die Grossansicht bleibt zu
+  // Eingabe leeren (wie im Chat) – der Prompt bleibt am Ergebnis ("Use prompt" in der Grossansicht)
+  if (b !== 'upscale') sz.felder[b].prompt = '';
   window.api.studioAuftrag(a);
   zeichneStudio();
+  $('#studio-wand').scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // ---------- Prompt verbessern (mit dem Chat-Modell) ----------
@@ -562,84 +357,501 @@ function medienElem(datei, gross) {
   const i = elem('img'); i.src = dateiUrl(datei); i.loading = 'lazy'; return i;
 }
 
-function zeichneVorschau(box) {
-  const b = sz.bereich;
-  const buehne = elem('div', 's-buehne');
-  const lauf = laufenderAuftrag();
-  const datei = lauf && lauf.dateien ? lauf.dateien[0] : sz.auswahl && sz.auswahl.datei;
-  if (lauf && !lauf.fertig) {
-    const k = elem('div', 's-lauf');
-    k.dataset.v = lauf.vorgang;
-    if (lauf.wartet) k.dataset.wartet = '1';
-    k.append(elem('b', null, lauf.wartet ? 'Waiting for the GPU…' : lauf.text || 'Working…'));
-    const bal = elem('div', 's-balken');
-    const i = elem('i');
-    i.style.width = (lauf.prozent || 0) + '%';
-    bal.appendChild(i);
-    k.append(bal, elem('small', null, laufZeile(lauf)));
-    if (lauf.prompt) k.appendChild(elem('p', null, lauf.prompt.slice(0, 220)));
-    const ab = sicherKnopf('Cancel', 'abbruch:' + lauf.vorgang, abbrechenMit(lauf.vorgang));
-    k.appendChild(ab);
-    buehne.appendChild(k);
-  } else if (lauf && lauf.fehler) {
-    const k = elem('div', 's-lauf');
-    k.append(elem('b', 's-fehler', lauf.fehler === 'cancelled' ? 'Cancelled' : 'Something went wrong'), elem('p', null, lauf.fehler === 'cancelled' ? '' : lauf.fehler));
-    buehne.appendChild(k);
-  } else if (datei) {
-    buehne.appendChild(medienElem(datei, true));
-    const leiste = elem('div', 's-aktionen');
-    const knopf = (t, fn) => { const x = elem('button', 'm-knopf', t); x.addEventListener('click', fn); leiste.appendChild(x); return x; };
-    if (lauf && lauf.dauer) leiste.appendChild(elem('small', null, 'Done in ' + dauer(lauf.dauer)));
-    knopf('Show in folder', () => window.api.studioZeigen(datei));
-    if (artVon(datei) === 'bild' || artVon(datei) === 'video') leiste.appendChild(handyKnopf(datei));
-    if (artVon(datei) === 'bild') {
-      knopf('Animate →', () => { sz.felder.video.bild = datei; zeigeStudio('video'); });
-      // ein schon vergroessertes Bild nochmal x4 waere riesig (z. B. 21504 × 12288)
-      if (!/[\\/]upscale[\\/]/.test(datei)) knopf('Upscale →', () => { sz.felder.upscale.bild = datei; zeigeStudio('upscale'); });
-    }
-    if (artVon(datei) === 'video' && !/[\\/]upscale[\\/]/.test(datei)) knopf('Upscale →', () => { sz.felder.upscale.bild = datei; zeigeStudio('upscale'); });
-    // Loeschen ohne Rueckfrage: die Datei ist sofort weg, 8 s lang laesst sie sich mit "Undo" zurueckholen
-    knopf('Delete', async () => {
-      if (!(await window.api.studioWegwerfen(datei).catch(() => false))) { hinweis('Could not delete this file'); return; }
-      sz.auswahl = null;
-      ladeStudio();
-      hinweis('Deleted', 8000, { text: 'Undo', tun: async () => {
-        if (!(await window.api.studioZurueck(datei).catch(() => false))) { hinweis('Too late – it is in the recycle bin now'); return; }
-        sz.auswahl = { datei };
-        ladeStudio();
-      } });
-    });
-    buehne.appendChild(leiste);
-  } else {
-    const l = elem('div', 'chat-leer');
-    l.append(elem('b', null, BEREICHE[b].name), elem('span', null, BEREICHE[b].leer));
-    buehne.appendChild(l);
-  }
-  box.appendChild(buehne);
+// ---------- Galerie-Wand (Bilder, Video, Upscale, Stimme) ----------
+// Alle Ergebnisse des Bereichs als Wand, unten die runde Eingabe (wie Cowork), darueber das Dock mit den Bereichen.
+// Klick auf ein Ergebnis oeffnet die Grossansicht (sz.auswahl = { datei }).
+const WAND = {
+  bild: { titel: 'What do you want to create?', platz: 'Describe an image…', unter: 'Images are saved to your Studio folder' },
+  video: { titel: 'What should move?', platz: 'Describe a short scene…', unter: 'Videos are saved to your Studio folder' },
+  upscale: { titel: 'Make something sharper', platz: 'Drop an image or video, or pick one with +', unter: 'Images get 4× bigger, videos about 2× sharper' },
+  stimme: { titel: 'Who should speak?', platz: 'Type what the voice should say…', unter: 'Only clone voices you are allowed to use' },
+};
+const DOCK = {
+  bild: { i: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>', info: 'Pictures from a prompt' },
+  video: { i: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/>', info: 'Short clips, from text or an image' },
+  upscale: { i: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', info: 'Make images and videos sharper' },
+  stimme: { i: '<path d="M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4"/>', info: 'Text to speech, clone a voice' },
+  film: { i: '<rect x="2" y="2" width="20" height="20" rx="2.5"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/>', info: 'Scenes to a whole film' },
+};
+const SVG = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  hoch: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  regler: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  funken: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+  ordner: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  weg: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  zu: '<path d="M18 6 6 18M6 6l12 12"/>',
+  links: '<path d="m15 18-6-6 6-6"/>',
+  rechts: '<path d="m9 18 6-6-6-6"/>',
+  datei: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  mond: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  stimme: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/>',
+};
+const svgVon = (d, cls) => `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 24 24">${d}</svg>`;
 
-  // Warteschlange + Galerie des Bereichs
+// Prompts der eigenen Ergebnisse merken (fuer "Use prompt" in der Grossansicht)
+const PROMPTS_SPEICHER = 'glowline.studio.prompts';
+let studioPrompts = {};
+try { studioPrompts = JSON.parse(localStorage.getItem(PROMPTS_SPEICHER) || '{}') || {}; } catch {}
+function merkePrompt(dateien, prompt) {
+  if (!prompt || !Array.isArray(dateien)) return;
+  for (const d of dateien) studioPrompts[d] = prompt;
+  const k = Object.keys(studioPrompts);
+  if (k.length > 400) for (const x of k.slice(0, k.length - 400)) delete studioPrompts[x];
+  try { localStorage.setItem(PROMPTS_SPEICHER, JSON.stringify(studioPrompts)); } catch {}
+}
+
+// welche Datei gehoert zu welchem Bereich (Unterordner bild/video/upscale/stimme, sonst nach Endung)
+function wandListe(b = sz.bereich) {
   const art = { bild: 'bild', video: 'video', upscale: 'bild', stimme: 'audio' }[b];
   const unter = /[\\/](bild|video|upscale|stimme)[\\/]/;
-  const passend = sz.galerie.filter((g) => { const m = unter.exec(g.datei); return m ? m[1] === b : artVon(g.datei) === art; });
-  const leiste = elem('div', 's-galerie');
-  for (const a of sz.auftraege.values()) {
-    if (a.art !== b || a.fertig) continue;
-    const k = elem('button', 's-kachel lauf' + (sz.auswahl && sz.auswahl.vorgang === a.vorgang ? ' an' : ''));
-    k.dataset.v = a.vorgang;
-    k.append(elem('span', null, a.wartet ? '…' : (a.prozent || 0) + '%'));
-    k.title = (a.vonAgent ? 'From a coding agent: ' : '') + (a.prompt || '');
-    k.addEventListener('click', () => { sz.auswahl = { vorgang: a.vorgang }; zeichneStudio(); });
-    leiste.appendChild(k);
-  }
-  for (const g of passend.slice(0, 60)) {
-    const k = elem('button', 's-kachel' + (datei === g.datei ? ' an' : ''));
-    k.appendChild(medienElem(g.datei, false));
-    k.title = g.datei.split(/[\\/]/).pop();
-    k.addEventListener('click', () => { sz.auswahl = { datei: g.datei }; zeichneStudio(); });
-    leiste.appendChild(k);
-  }
-  if (leiste.children.length) box.appendChild(leiste);
+  return sz.galerie.filter((g) => { const m = unter.exec(g.datei); return m ? m[1] === b : artVon(g.datei) === art; }).map((g) => g.datei);
 }
+const laufende = (b = sz.bereich) => [...sz.auftraege.values()].filter((a) => a.art === b && !a.fertig);
+// Datei-Anhang je Bereich: Referenzbild, Startbild, Quelle fuers Upscaling, Stimmprobe
+const ANHANG = { bild: ['bild', 'bild'], video: ['bild', 'bild'], upscale: ['bild', 'bildvideo'], stimme: ['probe', 'audio'] };
+
+function zeichneWand() {
+  const b = sz.bereich, f = sz.felder[b], m = aktivesModell(b), w = WAND[b];
+  const offen = [...document.querySelectorAll('#studio-reihe .s-menue:not(.versteckt)')].map((x) => x.dataset.m);
+  zeichneDock();
+  zeichneRaster();
+  const t = $('#studio-text');
+  const wert = b === 'upscale' ? '' : f.prompt;
+  if (t.value !== wert) t.value = wert;
+  t.placeholder = w.platz;
+  t.readOnly = b === 'upscale';
+  textGroesse();
+  $('#studio-leer-titel').textContent = w.titel;
+  sZeichneAnhang();
+  zeichneReihe(offen);
+  const fehlt = m && !m.da;
+  $('#studio-unter').textContent = !m ? '' : fehlt ? (m.wolke ? 'Add your Higgsfield API key for ' + m.name + ' (model menu → Add key)' : sz.st.fern ? m.name + ' is not on your PC yet – download it there' : m.name + ' is not downloaded yet – open the model menu to get it')
+    : m.wolke ? 'Runs on Higgsfield’s servers and is paid from your Higgsfield balance (per second of video). Cancel is free only while the job is still queued.'
+    : sz.st.fern ? 'Runs on the graphics card of ' + (sz.st.pc || 'your PC') + ' · the result is saved on this laptop' : 'Runs on your GPU · ' + w.unter;
+  $('#studio-unter').classList.toggle('wichtig', !!(m && (m.wolke || fehlt)));
+  const leer = !wandListe().length && !laufende().length;
+  $('#studio').classList.toggle('leer', leer);
+  if (!sz.st.fern) { const n = $('#studio-nacht-platz'); n.replaceChildren(); nachtBereich(n); }
+  zeichneGross();
+  zeichneKnopfStudio();
+}
+
+function zeichneDock() {
+  const d = $('#studio-dock');
+  d.replaceChildren();
+  for (const [id, x] of Object.entries(DOCK)) {
+    if (id === 'film' && sz.st && sz.st.fern) continue;
+    const k = elem('button', id === sz.bereich ? 'an' : '');
+    k.dataset.bereich = id;
+    k.title = x.info;
+    k.innerHTML = svgVon(x.i);
+    k.append(elem('span', null, BEREICHE[id].name));
+    k.addEventListener('click', () => { if (id !== sz.bereich) zeigeStudio(id); });
+    d.appendChild(k);
+  }
+}
+
+// ----- Wand: Kacheln wiederverwenden, damit Bilder nicht flackern und Videos nicht neu laden -----
+let wandBereich = null;
+function zeichneRaster() {
+  const r = $('#studio-raster');
+  const alt = new Map([...r.children].map((k) => [k.dataset.key, k]));
+  const neuerBereich = wandBereich !== sz.bereich;
+  wandBereich = sz.bereich;
+  const liste = [];
+  for (const a of laufende()) {
+    const k = alt.get('v:' + a.vorgang) || laufKachel(a);
+    laufSetzen(k, a);
+    liste.push(k);
+  }
+  for (const d of wandListe()) liste.push(alt.get(d) || wandKachel(d, !neuerBereich && alt.size > 0));
+  const gleich = liste.length === r.children.length && liste.every((k, i) => r.children[i] === k);
+  if (!gleich) r.replaceChildren(...liste);
+}
+function wandKachel(datei, neu) {
+  const k = elem('button', 's-wk' + (neu ? ' neu' : ''));
+  k.dataset.key = datei;
+  k.title = datei.split(/[\\/]/).pop();
+  const a = artVon(datei);
+  if (a === 'audio') {
+    k.classList.add('ton');
+    k.innerHTML = svgVon(DOCK.stimme.i);
+    k.append(elem('small', null, k.title));
+  } else {
+    const med = medienElem(datei, false);
+    k.appendChild(med);
+    if (a === 'video') {
+      k.classList.add('film');
+      k.addEventListener('mouseenter', () => { med.play().catch(() => {}); });
+      k.addEventListener('mouseleave', () => { med.pause(); });
+    }
+  }
+  k.addEventListener('click', () => { sz.auswahl = { datei }; zeichneGross(); });
+  return k;
+}
+const RING = 2 * Math.PI * 16;
+function laufKachel(a) {
+  const k = elem('div', 's-wk lauf s-lauf neu');
+  k.dataset.key = 'v:' + a.vorgang;
+  k.dataset.v = a.vorgang;
+  k.innerHTML = `<svg class="s-ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><circle class="voll" cx="20" cy="20" r="16" stroke-dasharray="${RING}" stroke-dashoffset="${RING}" transform="rotate(-90 20 20)"/></svg>`;
+  k.append(elem('small'), elem('p', null, (a.vonAgent ? 'From a coding agent: ' : '') + (a.prompt || '')));
+  k.appendChild(sicherKnopf('Cancel', 'abbruch:' + a.vorgang, abbrechenMit(a.vorgang)));
+  return k;
+}
+function laufSetzen(k, a) {
+  const p = Math.max(0, Math.min(100, a.prozent || 0));
+  k.querySelector('.voll').style.strokeDashoffset = RING * (1 - p / 100);
+  k.querySelector('small').textContent = a.wartet ? 'Waiting for the GPU…' : p ? p + ' %' : (a.text || 'Starting…');
+  k.title = [a.text, laufZeile(a)].filter(Boolean).join(' · ');
+}
+// laufende Auftraege ohne Neuzeichnen aktualisieren
+function aktualisiereLauf() {
+  if (!$('#studio').classList.contains('wand')) return;
+  const kacheln = new Map([...document.querySelectorAll('#studio-raster .s-wk.lauf')].map((t) => [t.dataset.v, t]));
+  for (const a of laufende()) {
+    const t = kacheln.get(a.vorgang);
+    if (!t) return zeichneStudio(); // neuer Auftrag: Kachel fehlt noch
+    laufSetzen(t, a);
+  }
+}
+
+// ----- Eingabe -----
+const studioText = $('#studio-text');
+function textGroesse() { studioText.style.height = 'auto'; studioText.style.height = Math.min(200, studioText.scrollHeight) + 'px'; }
+studioText.addEventListener('input', () => { const f = sz.felder[sz.bereich]; if (sz.bereich !== 'upscale') f.prompt = studioText.value; textGroesse(); zeichneKnopfStudio(); });
+studioText.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); starte(); } });
+// Dateien in die Eingabe oder auf die Wand ziehen
+for (const z of [$('#studio-eingabe'), $('#studio-wand')]) {
+  z.addEventListener('dragover', (e) => { if (!$('#studio').classList.contains('wand')) return; e.preventDefault(); $('#studio-karte').classList.add('ziehen'); });
+  z.addEventListener('dragleave', () => $('#studio-karte').classList.remove('ziehen'));
+  z.addEventListener('drop', (e) => {
+    $('#studio-karte').classList.remove('ziehen');
+    if (!$('#studio').classList.contains('wand')) return;
+    e.preventDefault();
+    const d = e.dataTransfer.files[0];
+    const p = d && window.api.pfadVon(d);
+    if (p) anhangSetzen(p, true);
+  });
+}
+function anhangSetzen(p, gezogen) {
+  const b = sz.bereich, [schl, art] = ANHANG[b];
+  if (b === 'bild' && !aktivesModell('bild').referenz) { hinweis('This model can’t use a reference image – pick FLUX.2 klein'); return; }
+  const ok = art === 'audio' ? /\.(wav|mp3|flac|ogg|m4a)$/i.test(p) : art === 'bildvideo' ? /\.(png|jpe?g|webp|mp4|webm)$/i.test(p) : /\.(png|jpe?g|webp)$/i.test(p);
+  if (!ok) { hinweis(art === 'audio' ? 'Please drop an audio file' : art === 'bildvideo' ? 'Please drop an image or a video' : 'Please drop an image'); return; }
+  if (gezogen) window.api.studioFreigeben(p);
+  sz.felder[b][schl] = p;
+  zeichneStudio();
+}
+async function sAnhangWaehlen() {
+  const p = await window.api.studioWaehle(ANHANG[sz.bereich][1]);
+  if (p) anhangSetzen(p);
+}
+function sZeichneAnhang() {
+  const box = $('#studio-anhang'), b = sz.bereich, f = sz.felder[b], [schl, art] = ANHANG[b];
+  const wert = f[schl] && (b !== 'bild' || aktivesModell('bild').referenz) ? f[schl] : null;
+  if (box.dataset.f === (wert || '') + b) return; // unveraendert: Video/Audio nicht neu starten
+  box.dataset.f = (wert || '') + b;
+  box.replaceChildren();
+  box.classList.toggle('versteckt', !wert);
+  if (!wert) return;
+  const d = elem('div', 's-datei voll' + (art === 'audio' ? ' ton' : ''));
+  if (art === 'audio') { const a = elem('audio'); a.controls = true; a.src = dateiUrl(wert); d.appendChild(a); }
+  else if (/\.(mp4|webm)$/i.test(wert)) { const v = elem('video'); v.src = dateiUrl(wert); v.muted = true; v.loop = true; v.autoplay = true; d.appendChild(v); }
+  else { const i = elem('img'); i.src = dateiUrl(wert); d.appendChild(i); }
+  const x = elem('button', 's-datei-weg', '✕');
+  x.title = 'Remove';
+  x.addEventListener('click', () => { f[schl] = null; zeichneStudio(); });
+  d.appendChild(x);
+  const name = { bild: 'Reference image', video: 'Start image', upscale: 'To upscale', stimme: 'Voice sample' }[b];
+  const t = elem('div', 's-datei-text');
+  t.append(elem('b', null, name), elem('small', null, wert.split(/[\\/]/).pop()));
+  if (b === 'stimme') {
+    const c = elem('label', 's-erlaubt');
+    const cb = elem('input'); cb.type = 'checkbox'; cb.checked = f.erlaubt;
+    cb.addEventListener('change', () => { f.erlaubt = cb.checked; zeichneKnopfStudio(); });
+    c.append(cb, elem('span', null, 'This is my voice, or I have permission to use it.'));
+    t.appendChild(c);
+  }
+  box.append(d, t);
+}
+
+// ----- Reihe in der Eingabe: + · Modell · Optionen · Einstellungen … Improve · Mikro · Senden -----
+function sMenue(reihe, key, knopf, fuelle, offen, cls) {
+  const w = elem('div', 's-mw');
+  const mn = elem('div', 'menue s-menue versteckt' + (cls ? ' ' + cls : ''));
+  mn.dataset.m = key;
+  fuelle(mn);
+  knopf.addEventListener('mousedown', (e) => e.stopPropagation());
+  knopf.addEventListener('click', () => {
+    const zu = !mn.classList.contains('versteckt');
+    for (const x of document.querySelectorAll('.menue')) x.classList.add('versteckt');
+    if (!zu) { mn.style.animation = ''; mn.classList.remove('versteckt'); }
+  });
+  if (offen.includes(key)) { mn.style.animation = 'none'; mn.classList.remove('versteckt'); }
+  w.append(knopf, mn);
+  reihe.appendChild(w);
+  return mn;
+}
+function sZeile(mn, titel, info, an, tun, ikon) {
+  const z = elem('button', an ? 'aktuell' : '');
+  if (ikon) z.innerHTML = svgVon(ikon);
+  const t = elem('span');
+  t.append(elem('b', null, titel));
+  if (info) t.append(elem('small', null, info));
+  z.append(t);
+  if (an) z.insertAdjacentHTML('beforeend', `<svg class="mm-haken" viewBox="0 0 24 24">${HAKEN}</svg>`);
+  z.addEventListener('click', () => { mn.classList.add('versteckt'); tun(); });
+  mn.appendChild(z);
+  return z;
+}
+function sSchalter(mn, titel, info, an, tun, cls) {
+  const z = elem('div', 'mm-schalter' + (cls ? ' ' + cls : ''));
+  const t = elem('span');
+  t.append(elem('b', null, titel));
+  if (info) t.append(elem('small', null, info));
+  const sw = elem('label', 'schalter'), cb = elem('input');
+  cb.type = 'checkbox'; cb.checked = an;
+  sw.append(cb, elem('span'));
+  cb.addEventListener('change', () => tun(cb.checked));
+  z.addEventListener('click', (e) => { if (!sw.contains(e.target)) cb.click(); });
+  z.append(t, sw);
+  mn.appendChild(z);
+  return z;
+}
+function pille(text, titel) {
+  const k = elem('button', 'kreis klein text');
+  k.append(elem('span', null, text));
+  k.insertAdjacentHTML('beforeend', PFEIL_AB);
+  if (titel) k.title = titel;
+  return k;
+}
+const rund = (d, titel, cls) => { const k = elem('button', 'kreis klein' + (cls ? ' ' + cls : '')); k.innerHTML = svgVon(d); k.title = titel; k.setAttribute('aria-label', titel); return k; };
+
+function zeichneReihe(offen) {
+  const r = $('#studio-reihe'), b = sz.bereich, f = sz.felder[b], m = aktivesModell(b);
+  r.replaceChildren();
+  // + : Datei dazu, Nacht-Warteschlange
+  sMenue(r, 'plus', rund(SVG.plus, 'Add a file, night queue …'), (mn) => {
+    if (b === 'bild' && m.referenz) sZeile(mn, 'Reference image', 'Use a character, person or object as a template', false, sAnhangWaehlen, SVG.datei);
+    if (b === 'video') sZeile(mn, 'Start image', 'Animate an image from your PC', false, sAnhangWaehlen, SVG.datei);
+    if (b === 'stimme') sZeile(mn, 'Voice sample', 'Clone a voice from 5–15 s of audio', false, sAnhangWaehlen, SVG.stimme);
+    if (b === 'upscale') sZeile(mn, 'Choose a file…', 'An image or a video from your PC', false, sAnhangWaehlen, SVG.datei);
+    // eigene Bilder/Videos direkt nehmen (Startbild, Upscale)
+    if (b === 'video' || b === 'upscale') {
+      const eigene = sz.galerie.map((g) => g.datei).filter((d) => !/[\\/]upscale[\\/]/.test(d) && (artVon(d) === 'bild' || (b === 'upscale' && artVon(d) === 'video'))).slice(0, 8);
+      if (eigene.length) {
+        mn.appendChild(elem('div', 'mm-kopf', 'From your Studio'));
+        const g = elem('div', 's-zuletzt');
+        for (const d of eigene) {
+          const k = elem('button');
+          k.title = d.split(/[\\/]/).pop();
+          k.appendChild(medienElem(d, false));
+          k.addEventListener('click', () => { mn.classList.add('versteckt'); f.bild = d; zeichneStudio(); });
+          g.appendChild(k);
+        }
+        mn.appendChild(g);
+      }
+    }
+    if (!m.wolke && !sz.st.fern) {
+      if (mn.children.length) mn.appendChild(elem('div', 'm-trenner'));
+      sZeile(mn, 'Add to night queue', 'Collect jobs – the Studio makes them at night', false, zurNacht, SVG.mond).id = 'studio-nacht';
+    }
+  }, offen);
+  // Modell
+  const liste = modelleFuer(b);
+  sMenue(r, 'modell', pille(m.name.replace(/ Multilingual$/, '') + (m.wolke ? ' · paid' : ''), 'Pick a model'), (mn) => {
+    mn.appendChild(elem('div', 'mm-kopf', 'Model'));
+    for (const x of liste) mn.appendChild(sModellZeile(x, x.id === m.id, mn));
+  }, offen, 'breit');
+  // Optionen des Bereichs
+  if (b === 'bild' || b === 'video') {
+    const [n] = FORMATE[b][f.format];
+    sMenue(r, 'format', pille(n, 'Format'), (mn) => {
+      mn.appendChild(elem('div', 'mm-kopf', 'Format'));
+      FORMATE[b].forEach(([fn, w, h], i) => sZeile(mn, fn, `${w} × ${h}`, i === f.format, () => { f.format = i; zeichneStudio(); }));
+    }, offen, 'flach');
+  }
+  if (b === 'video') {
+    const [min, max] = m.sekunden || [1, 5];
+    f.sekunden = Math.min(max, Math.max(min, f.sekunden));
+    sMenue(r, 'laenge', pille(f.sekunden + ' s', 'Length'), (mn) => {
+      mn.appendChild(elem('div', 'mm-kopf', 'Length'));
+      for (let s = min; s <= max; s++) sZeile(mn, s + ' s', '', s === f.sekunden, () => { f.sekunden = s; zeichneStudio(); });
+    }, offen, 'flach');
+  }
+  if (b === 'stimme') {
+    sMenue(r, 'stimme', pille(f.probe ? 'Cloned voice' : 'Default voice', 'Voice'), (mn) => {
+      mn.appendChild(elem('div', 'mm-kopf', 'Voice'));
+      sZeile(mn, 'Default voice', 'The model’s own voice', !f.probe, () => { f.probe = null; zeichneStudio(); });
+      sZeile(mn, 'Clone from a file…', '5–15 s of clear speech', !!f.probe, sAnhangWaehlen);
+    }, offen, 'flach');
+    sMenue(r, 'sprache', pille((SPRACHEN.find(([c]) => c === f.sprache) || [, 'German'])[1], 'Language'), (mn) => {
+      mn.appendChild(elem('div', 'mm-kopf', 'Language'));
+      for (const [c, n] of SPRACHEN) sZeile(mn, n, '', c === f.sprache, () => { f.sprache = c; zeichneStudio(); });
+    }, offen, 'flach lang');
+  }
+  // Einstellungen: Seed, Avoid, Ton, Ausdruck, Advanced
+  const einst = (mn) => {
+    mn.appendChild(elem('div', 'mm-kopf', 'Settings'));
+    if (b === 'bild') {
+      const z = elem('label', 'mm-schalter');
+      const t = elem('span'); t.append(elem('b', null, 'Seed'), elem('small', null, 'Same seed + prompt = same image'));
+      const s = elem('input', 's-seed');
+      s.value = f.seed; s.placeholder = 'random'; s.inputMode = 'numeric'; s.dataset.k = 'seed';
+      s.addEventListener('input', () => { f.seed = s.value.replace(/\D/g, ''); if (s.value !== f.seed) s.value = f.seed; });
+      z.append(t, s);
+      mn.appendChild(z);
+    }
+    if (b === 'video' && m.wolke) sSchalter(mn, 'With sound', 'The cloud model makes sound too', f.ton !== false, (an) => { f.ton = an; });
+    if (b === 'video' && !m.wolke) {
+      const z = elem('label', 'mm-block');
+      const n = elem('textarea');
+      n.rows = 2; n.dataset.k = 'negativ'; n.value = f.negativ; n.placeholder = 'blurry, low quality, static, distorted…'; n.spellcheck = false;
+      n.addEventListener('input', () => { f.negativ = n.value; });
+      z.append(elem('b', null, 'Avoid'), n);
+      mn.appendChild(z);
+    }
+    if (b === 'stimme') {
+      const z = elem('div', 'mm-block');
+      const kopf = elem('div', 'mm-zeile');
+      const w = elem('small', null, f.ausdruck.toFixed(2));
+      kopf.append(elem('b', null, 'Expressiveness'), w);
+      const rg = elem('input');
+      rg.type = 'range'; rg.min = 0.25; rg.max = 1.5; rg.step = 0.05; rg.value = f.ausdruck;
+      rg.addEventListener('input', () => { f.ausdruck = +rg.value; w.textContent = (+rg.value).toFixed(2); });
+      z.append(kopf, rg);
+      mn.appendChild(z);
+    }
+    profiBereich(mn, b, f, m);
+  };
+  const hatEinst = b === 'bild' || b === 'video' || b === 'stimme' || (profiFelder(b, m).length && !m.wolke);
+  if (hatEinst) sMenue(r, 'einst', rund(SVG.regler, 'Settings'), einst, offen, 'breit');
+  r.appendChild(elem('div', 'platz'));
+  // Prompt verbessern (mit dem Chat-Modell)
+  if (b !== 'upscale') {
+    const v = elem('button', 'kreis klein text s-besser');
+    v.innerHTML = svgVon(SVG.funken);
+    v.append(elem('span', null, sz.verbessern ? 'Improving…' : b === 'stimme' ? 'Write script' : 'Improve'));
+    // waehrend Studio rechnet, wuerde das Sprachmodell die Grafikkarte mitbenutzen
+    v.title = studioRechnet() ? 'Available when the current job is done' : 'Your chat model turns your idea into a strong prompt';
+    v.disabled = !!sz.verbessern || studioRechnet();
+    v.addEventListener('click', () => verbessere(b, f));
+    r.appendChild(v);
+    if (typeof micKnopf === 'function') r.appendChild(micKnopf('studio', 'kreis klein'));
+  }
+  const los = rund(SVG.hoch, BEREICHE[b].knopf + (m.wolke ? ' (paid)' : ''), 'haupt');
+  los.id = 'studio-los';
+  los.dataset.text = BEREICHE[b].knopf;
+  los.addEventListener('click', starte);
+  r.appendChild(los);
+}
+
+// Modell-Zeile im Menue: Name + Info, rechts Haken, Download/Fortschritt oder "Add key"
+function sModellZeile(m, gewaehlt, mn) {
+  const z = elem('div', 's-modell' + (gewaehlt ? ' aktuell' : '') + (m.da ? ' da' : ''));
+  z.dataset.m = m.id;
+  z.tabIndex = 0;
+  const t = elem('span');
+  t.append(elem('b', null, m.name), elem('small', null, `${m.info} · ${m.lizenz}`));
+  z.appendChild(t);
+  const l = sz.laden.get('modell:' + m.id);
+  if (m.da) { if (gewaehlt) z.insertAdjacentHTML('beforeend', `<svg class="mm-haken" viewBox="0 0 24 24">${HAKEN}</svg>`); }
+  else if (m.wolke) {
+    const d = elem('button', 'm-knopf', 'Add key');
+    d.title = 'Paste your Higgsfield API key under Models → Accounts';
+    d.addEventListener('click', (e) => { e.stopPropagation(); mn.classList.add('versteckt'); oeffneBib('konten'); });
+    z.appendChild(d);
+  } else if (sz.st.fern) z.appendChild(elem('span', 's-m-status', 'download on your PC'));
+  else if (l && !l.fertig) {
+    const s = elem('div', 's-m-laden');
+    const bal = elem('div', 's-balken klein');
+    const i = elem('i');
+    i.style.width = (l.prozent || 0) + '%';
+    bal.appendChild(i);
+    s.append(bal, elem('small', null, l.prozent != null ? l.prozent + '%' : (l.text || 'Installing…').slice(0, 40)));
+    s.appendChild(sicherKnopf('Cancel', 'abbruch:modell:' + m.id, abbrechenMit('modell:' + m.id)));
+    z.appendChild(s);
+  } else {
+    const d = elem('button', 'm-knopf', m.art === 'stimme' ? 'Install (~4 GB)' : m.teilweise ? 'Resume ' + gb(Math.max(0, m.fehltGroesse - m.teilweise)) : 'Download ' + gb(m.fehltGroesse || m.groesse));
+    d.addEventListener('click', (e) => { e.stopPropagation(); sz.laden.set('modell:' + m.id, { prozent: 0 }); window.api.studioModell(m.id); zeichneStudio(); });
+    z.appendChild(d);
+    if (l && l.fehler && l.fehler !== 'cancelled') t.appendChild(elem('small', 's-fehler', l.fehler));
+  }
+  z.addEventListener('click', () => { mn.classList.add('versteckt'); sz.felder[sz.bereich].modell = m.id; zeichneStudio(); });
+  return z;
+}
+
+// ----- Grossansicht -----
+function zeichneGross() {
+  const g = $('#studio-gross');
+  const datei = $('#studio').classList.contains('wand') && sz.auswahl && sz.auswahl.datei;
+  if (!datei) { if (!g.classList.contains('versteckt')) { g.classList.add('versteckt'); g.replaceChildren(); g.dataset.f = ''; } return; }
+  if (g.dataset.f === datei && !g.classList.contains('versteckt')) return;
+  g.dataset.f = datei;
+  g.replaceChildren();
+  const liste = wandListe();
+  const blaettern = (schritt) => {
+    const i = liste.indexOf(datei);
+    if (liste.length < 2 || i < 0) return;
+    sz.auswahl = { datei: liste[(i + schritt + liste.length) % liste.length] };
+    zeichneGross();
+  };
+  const zu = rund(SVG.zu, 'Close (Esc)', 's-g-zu');
+  zu.addEventListener('click', grossZu);
+  g.appendChild(zu);
+  if (liste.length > 1) {
+    const l = rund(SVG.links, 'Previous (←)', 's-g-pf links'), r = rund(SVG.rechts, 'Next (→)', 's-g-pf rechts');
+    l.addEventListener('click', () => blaettern(-1));
+    r.addEventListener('click', () => blaettern(1));
+    g.append(l, r);
+  }
+  const buehne = elem('div', 's-g-buehne');
+  buehne.appendChild(medienElem(datei, true));
+  const prompt = studioPrompts[datei];
+  const info = elem('div', 's-g-info', prompt || datei.split(/[\\/]/).pop());
+  info.title = prompt || datei;
+  const leiste = elem('div', 's-aktionen s-g-aktionen');
+  const knopf = (t, fn) => { const x = elem('button', 'kreis text', t); x.addEventListener('click', fn); leiste.appendChild(x); return x; };
+  const a = artVon(datei);
+  const schonGross = /[\\/]upscale[\\/]/.test(datei);
+  if (a === 'bild') knopf('Animate', () => { sz.felder.video.bild = datei; sz.auswahl = null; zeigeStudio('video'); });
+  // ein schon vergroessertes Bild nochmal x4 waere riesig (z. B. 21504 × 12288)
+  if ((a === 'bild' || a === 'video') && !schonGross) knopf('Upscale', () => { sz.felder.upscale.bild = datei; sz.auswahl = null; zeigeStudio('upscale'); });
+  if (a === 'bild' || a === 'video') leiste.appendChild(handyKnopf(datei, null, 'kreis text'));
+  if (prompt && sz.bereich !== 'upscale') knopf('Use prompt', () => { sz.felder[sz.bereich].prompt = prompt; grossZu(); zeichneStudio(); studioText.focus(); });
+  const ordner = rund(SVG.ordner, 'Show in folder', '');
+  ordner.classList.remove('klein');
+  ordner.addEventListener('click', () => window.api.studioZeigen(datei));
+  // Loeschen ohne Rueckfrage: die Datei ist sofort weg, 8 s lang laesst sie sich mit "Undo" zurueckholen
+  const weg = rund(SVG.weg, 'Delete', 's-g-weg');
+  weg.classList.remove('klein');
+  weg.addEventListener('click', async () => {
+    if (!(await window.api.studioWegwerfen(datei).catch(() => false))) { hinweis('Could not delete this file'); return; }
+    grossZu();
+    ladeStudio();
+    hinweis('Deleted', 8000, { text: 'Undo', tun: async () => {
+      if (!(await window.api.studioZurueck(datei).catch(() => false))) { hinweis('Too late – it is in the recycle bin now'); return; }
+      ladeStudio();
+    } });
+  });
+  leiste.append(ordner, weg);
+  buehne.append(info, leiste);
+  g.appendChild(buehne);
+  g.classList.remove('versteckt');
+}
+function grossZu() { sz.auswahl = null; zeichneGross(); }
+$('#studio-gross').addEventListener('click', (e) => { if (e.target.id === 'studio-gross' || e.target.classList.contains('s-g-buehne')) grossZu(); });
+document.addEventListener('keydown', (e) => {
+  if (ansicht !== 'studio' || $('#studio-gross').classList.contains('versteckt')) return;
+  if (e.key === 'Escape') grossZu();
+  else if (e.key === 'ArrowLeft') { const k = document.querySelector('#studio-gross .s-g-pf.links'); if (k) k.click(); }
+  else if (e.key === 'ArrowRight') { const k = document.querySelector('#studio-gross .s-g-pf.rechts'); if (k) k.click(); }
+  else return;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
 
 // ---------- Ereignisse aus dem Hauptprozess ----------
 let studioZeichnen = 0;
@@ -659,7 +871,7 @@ window.api.onStudio((p) => {
     if (!p.wartet) neu.wartet = false;
     if (alt.wartet && !p.wartet) neu.start = Date.now();
     sz.auftraege.set(p.vorgang, neu);
-    if (!alt.vorgang && !p.wolke) { const v = document.querySelector('.s-verbessern'); if (v) { v.disabled = true; v.title = 'Available when the current job is done'; } }
+    if (!alt.vorgang && !p.wolke) { const v = document.querySelector('.s-besser'); if (v) { v.disabled = true; v.title = 'Available when the current job is done'; } }
     if (p.vonAgent && !alt.vorgang) {
       if (ansicht !== 'studio') hinweis('A coding agent started a Studio job');
       // Auftrag eines Agenten zeigen, wenn gerade nichts Eigenes laeuft
@@ -667,6 +879,7 @@ window.api.onStudio((p) => {
       if (!l || l.fertig) { sz.auswahl = { vorgang: p.vorgang }; if (p.art && BEREICHE[p.art]) sz.bereich = p.art; if (ansicht === 'studio') zeichneStudio(); }
     }
     if (p.fertig) {
+      if (p.dateien) merkePrompt(p.dateien, neu.prompt);
       if (p.vonChat) { ladeStudio(); return; }
       if (p.fehler && p.fehler !== 'cancelled') hinweis(fehlerText(p.fehler));
       else if (!p.fehler && ansicht !== 'studio') hinweis('Studio: ' + (BEREICHE[p.art === 'bild' && /upscale/.test(p.modell || '') ? 'upscale' : p.art] || { name: 'Job' }).name + ' ready');
@@ -682,7 +895,7 @@ window.api.onStudio((p) => {
   else zeichneStudio();
 });
 function ladeFortschritt(id) {
-  const karte = document.querySelector(`#studio-links .s-modell[data-m="${id}"]`);
+  const karte = document.querySelector(`#studio .s-modell[data-m="${id}"]`);
   if (!karte) return true; // Modell ist in diesem Bereich nicht zu sehen: nichts neu zeichnen
   const s = karte.querySelector('.s-m-laden');
   const l = sz.laden.get('modell:' + id);
@@ -692,7 +905,7 @@ function ladeFortschritt(id) {
   return true;
 }
 // Laufzeit im Fortschritt aktuell halten
-setInterval(() => { const l = ansicht === 'studio' && laufenderAuftrag(); if (l && !l.fertig) aktualisiereLauf(); }, 1000);
+setInterval(() => { if (ansicht === 'studio' && laufende().length) aktualisiereLauf(); }, 1000);
 
 // ---------- Nacht-Warteschlange ----------
 let nachtStand = null;

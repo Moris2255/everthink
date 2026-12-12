@@ -3138,7 +3138,6 @@ $('#up-los').addEventListener('click', () => {
 });
 // erst nach "Restart now": installieren und neu starten
 async function updateInstallieren() {
-  hinweis('Installing the update – Glowline restarts in a moment');
   const s = await window.api.updateJetzt();
   if (s && s.fehler) hinweis(s.fehler);
 }
@@ -3149,7 +3148,6 @@ $('#update-chip').addEventListener('click', async () => {
   if (!updStand || updStand.laedt) return;
   if (updStand.bereit) return updatePopup(updStand, true);
   updateGewollt = true;
-  hinweis('Downloading the update – Glowline asks you before it restarts');
   const s = await window.api.updateLaden();
   if (s && s.fehler) { updateGewollt = false; hinweis(s.fehler); }
 });

@@ -2039,14 +2039,91 @@ async function testLauf(ordner) {
       await js(`zeigeStudio('${b}')`);
       await warte(1500);
       await bild('s-' + b);
-      console.log('BEREICH', b, await js(`[...document.querySelectorAll('.s-modell')].map((m) => m.querySelector('b').textContent + ' [' + (m.querySelector('.s-m-status, .m-knopf') || {}).textContent + ']').join(' | ') + ' | Knopf: ' + (document.querySelector('#studio-los') ? document.querySelector('#studio-los').title || 'bereit' : document.querySelector('.s-einrichten b') && 'EINRICHTEN')`));
+      console.log('BEREICH', b, await js(`[...document.querySelectorAll('.s-modell')].map((m) => m.querySelector('b').textContent + ' [' + (m.classList.contains('da') ? 'ready' : (m.querySelector('.s-m-status, .m-knopf') || {}).textContent) + ']').join(' | ') + ' | Knopf: ' + (document.querySelector('#studio-los') ? document.querySelector('#studio-los').title || 'bereit' : document.querySelector('.s-einrichten b') && 'EINRICHTEN')`));
+    }
+    if (was.includes('galerie') || was.includes('wand')) {
+      // Galerie-Wand: Kacheln, Dock, Grossansicht (blaettern, Esc), Menues ueber dem Knopf, leerer Bereich mit Eingabe in der Mitte
+      await js(`zeigeStudio('bild')`); await warte(1000);
+      await bild('w-wand');
+      const w = JSON.parse(await js(`(() => {
+        const r = document.querySelector('#studio-raster'), k = [...r.querySelectorAll('.s-wk')];
+        const spalten = getComputedStyle(r).gridTemplateColumns.split(' ').length;
+        const dock = [...document.querySelectorAll('#studio-dock button')].map((b) => b.textContent + (b.classList.contains('an') ? '*' : '')).join(',');
+        const e = document.querySelector('#studio-eingabe').getBoundingClientRect();
+        return JSON.stringify({ kacheln: k.length, liste: wandListe().length, spalten, dock, leer: document.querySelector('#studio').classList.contains('leer'), eingabeUnten: Math.round(innerHeight - e.bottom), tabs: getComputedStyle(document.querySelector('#studio-tabs')).display });
+      })()`));
+      console.log('WAND', w.kacheln > 0 && w.kacheln === w.liste && w.spalten >= 3 && /Images\*/.test(w.dock) && w.dock.split(',').length === 5 && !w.leer && w.eingabeUnten < 60 && w.tabs === 'none' ? 'ok' : 'FEHLT', JSON.stringify(w));
+      // hinterstes Bild anklicken: Grossansicht mit genau diesem Bild, Wand bleibt an ihrer Stelle
+      const g = JSON.parse(await js(`(async () => {
+        const wand = document.querySelector('#studio-wand'); wand.scrollTop = wand.scrollHeight; const y = wand.scrollTop;
+        const k = [...document.querySelectorAll('#studio-raster .s-wk')].pop(); k.click();
+        await new Promise((r) => setTimeout(r, 400));
+        const gr = document.querySelector('#studio-gross'), img = gr.querySelector('.s-g-buehne img');
+        const erst = { auf: !gr.classList.contains('versteckt'), richtig: !!img && decodeURIComponent(img.src).endsWith(k.dataset.key.split(String.fromCharCode(92)).pop()), y, yJetzt: wand.scrollTop, knoepfe: [...gr.querySelectorAll('.s-g-aktionen button')].map((b) => b.textContent || b.title).join(',') };
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        await new Promise((r) => setTimeout(r, 200));
+        erst.weiter = sz.auswahl.datei === wandListe()[0];
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await new Promise((r) => setTimeout(r, 200));
+        erst.zu = gr.classList.contains('versteckt') && !sz.auswahl;
+        erst.yNachher = wand.scrollTop;
+        return JSON.stringify(erst);
+      })()`));
+      console.log('GROSS', g.auf && g.richtig && g.weiter && g.zu && Math.abs(g.yNachher - g.y) < 2 && /Animate,Upscale,Send to phone/.test(g.knoepfe) ? 'ok' : 'FEHLT', JSON.stringify(g));
+      await js(`sz.auswahl = { datei: wandListe()[2] }; zeichneGross()`); await warte(600); await bild('w-gross'); await js(`grossZu()`);
+      // Prompt am Ergebnis merken -> "Use prompt" fuellt die Eingabe
+      const up = await js(`(async () => { const d = wandListe()[1]; merkePrompt([d], 'a castle made of glass'); sz.auswahl = { datei: d }; zeichneGross(); const info = document.querySelector('.s-g-info').textContent; [...document.querySelectorAll('.s-g-aktionen button')].find((b) => b.textContent === 'Use prompt').click(); await new Promise((r) => setTimeout(r, 200)); const t = document.querySelector('#studio-text'); const r = info + ' -> ' + t.value + ' fokus=' + (document.activeElement === t) + ' los=' + !document.querySelector('#studio-los').disabled; t.value = ''; t.dispatchEvent(new Event('input')); return r; })()`);
+      console.log('USE PROMPT', /^a castle made of glass -> a castle made of glass fokus=true los=true$/.test(up) ? 'ok' : 'FEHLT', up);
+      // Menues: oeffnen ueber ihrem Knopf, Format waehlen aendert die Pille, Advanced-Schalter laesst das Menue offen
+      const m = JSON.parse(await js(`(async () => {
+        const auf = (key) => { const mn = document.querySelector('.s-menue[data-m="' + key + '"]'); mn.previousElementSibling.click(); return mn; };
+        const aus = {};
+        let mn = auf('format'); await new Promise((r) => setTimeout(r, 300));
+        const k = mn.previousElementSibling.getBoundingClientRect(), r = mn.getBoundingClientRect();
+        aus.ueber = r.bottom <= k.top && r.bottom >= k.top - 16; aus.sichtbar = getComputedStyle(mn).display !== 'none';
+        [...mn.querySelectorAll('button')].find((b) => b.textContent.startsWith('9:16')).click();
+        await new Promise((r) => setTimeout(r, 200));
+        aus.pille = document.querySelector('.s-menue[data-m="format"]').previousElementSibling.textContent;
+        aus.zu = document.querySelector('.s-menue[data-m="format"]').classList.contains('versteckt');
+        sz.felder.bild.format = 1;
+        cfg.studioProfi = false; zeichneStudio();
+        mn = auf('einst'); await new Promise((r) => setTimeout(r, 300));
+        mn.querySelector('.s-profi').click(); await new Promise((r) => setTimeout(r, 300));
+        const neu = document.querySelector('.s-menue[data-m="einst"]');
+        aus.profiOffen = !neu.classList.contains('versteckt'); aus.felder = neu.querySelectorAll('.s-profi-felder input').length;
+        aus.seed = !!neu.querySelector('[data-k="seed"]');
+        cfg.studioProfi = false; window.api.setConfig({ studioProfi: false });
+        mn = auf('modell'); await new Promise((r) => setTimeout(r, 300));
+        aus.modelle = [...document.querySelectorAll('.s-menue[data-m="modell"] .s-modell b')].map((b) => b.textContent).join(',');
+        return JSON.stringify(aus);
+      })()`));
+      await bild('w-modell-menue');
+      await js(`schliesseMenues(); zeichneStudio()`);
+      console.log('MENUES', m.ueber && m.sichtbar && m.pille === '9:16' && m.zu && m.profiOffen && m.felder >= 4 && m.seed && m.modelle.includes('FLUX') ? 'ok' : 'FEHLT', JSON.stringify(m));
+      // laufender (gespielter) Auftrag: Kachel mit Ring vorne, Fortschritt ohne Neubau
+      await js(`sz.auftraege.set('auftrag:wand', { vorgang: 'auftrag:wand', art: 'bild', text: 'Generating', prozent: 10, prompt: 'a red balloon', start: Date.now() }); zeichneStudio(); document.querySelector('#studio-raster').firstChild.merker = 1`);
+      for (const pr of [35, 60]) { win.webContents.send('studio', { vorgang: 'auftrag:wand', art: 'bild', text: 'Generating', prozent: pr }); await warte(350); }
+      await bild('w-lauf');
+      console.log('WAND LAUF', await js(`(() => { const k = document.querySelector('#studio-raster').firstChild; return (k.merker === 1 && k.classList.contains('lauf') && /60/.test(k.querySelector('small').textContent) && !!k.querySelector('.m-knopf') ? 'ok' : 'FEHLT') + ' ' + k.querySelector('small').textContent + ' ' + k.querySelector('p').textContent; })()`));
+      await js(`sz.auftraege.delete('auftrag:wand'); zeichneStudio()`);
+      // leerer Bereich: Ueberschrift + Eingabe in der Mitte
+      const leerB = await js(`['video', 'stimme', 'upscale', 'bild'].find((b) => !wandListe(b).length && !laufende(b).length) || ''`);
+      if (leerB) {
+        await js(`zeigeStudio('${leerB}')`); await warte(900);
+        await bild('w-leer-' + leerB);
+        console.log('LEER', await js(`(() => { const e = document.querySelector('#studio-eingabe').getBoundingClientRect(), t = document.querySelector('#studio-leer-titel'); const mitte = Math.abs((e.top + e.bottom) / 2 - innerHeight / 2) < innerHeight * 0.15; return (document.querySelector('#studio').classList.contains('leer') && mitte && t.offsetHeight > 0 ? 'ok ' : 'FEHLT ') + '${leerB}: ' + t.textContent + ' | ' + document.querySelector('#studio-text').placeholder; })()`));
+      } else console.log('LEER', 'kein leerer Bereich');
+      // Dock wechselt den Bereich; Film zeigt wieder die alte Ansicht mit Reitern
+      await js(`[...document.querySelectorAll('#studio-dock button')].find((b) => b.dataset.bereich === 'film').click()`); await warte(800);
+      console.log('DOCK FILM', await js(`sz.bereich + ' wand=' + document.querySelector('#studio').classList.contains('wand') + ' tabs=' + getComputedStyle(document.querySelector('#studio-tabs')).display + ' eingabe=' + getComputedStyle(document.querySelector('#studio-eingabe')).display`));
+      await js(`zeigeStudio('bild')`); await warte(600);
     }
     console.log('MENUE', await js(`(document.querySelector('#tool-chip').click(), [...document.querySelectorAll('#tools [data-studio] b')].map((x) => x.textContent).join(' | '))`));
     await warte(600);
     await bild('s-menue');
     await js(`schliesseMenues()`);
     if (process.env.GLOWLINE_TEST_MODELL) {
-      await js(`zeigeStudio('bild'); setzeChatModell(${JSON.stringify(process.env.GLOWLINE_TEST_MODELL)}); sz.felder.bild.prompt = 'ein Leuchtturm im Sturm bei Nacht'; zeichneStudio(); document.querySelector('.s-verbessern').click()`);
+      await js(`zeigeStudio('bild'); setzeChatModell(${JSON.stringify(process.env.GLOWLINE_TEST_MODELL)}); sz.felder.bild.prompt = 'ein Leuchtturm im Sturm bei Nacht'; zeichneStudio(); document.querySelector('.s-besser').click()`);
       for (let i = 0; i < 120 && (await js('!!sz.verbessern')); i++) await warte(500);
       console.log('VERBESSERT', (await js('sz.felder.bild.prompt')).slice(0, 300));
       await bild('s-verbessert');
@@ -2062,7 +2139,7 @@ async function testLauf(ordner) {
       await bild('s-bild-fertig');
       // gleich nochmal: Motor ist jetzt warm
       const t1 = Date.now();
-      await js(`starte()`);
+      await js(`sz.felder.bild.prompt = 'A lighthouse on a cliff in a storm at night, huge waves, dramatic light beam, cinematic photo'; starte()`);
       console.log('BILD2', JSON.stringify(await warteAuftrag(300)), Math.round((Date.now() - t1) / 1000) + 's');
     }
     if (was.includes('upscale')) {
@@ -2099,20 +2176,9 @@ async function testLauf(ordner) {
       console.log('MENUE2', await js(`[...document.querySelectorAll('#tools > button')].filter((b) => getComputedStyle(b).display !== 'none').map((b) => b.querySelector('b').textContent).join(' | ')`));
       await js(`schliesseMenues()`);
       // gespielter laufender Auftrag: Verbessern-Knopf gesperrt, danach wieder frei
-      console.log('VERBESSERN', await js(`(() => { zeigeStudio('bild'); sz.auftraege.set('auftrag:test', { vorgang: 'auftrag:test', fertig: false }); zeichneStudio(); const a = document.querySelector('.s-verbessern').disabled; sz.auftraege.get('auftrag:test').fertig = true; zeichneStudio(); return 'laeuft=' + a + ' danach=' + document.querySelector('.s-verbessern').disabled; })()`));
+      console.log('VERBESSERN', await js(`(() => { zeigeStudio('bild'); sz.auftraege.set('auftrag:test', { vorgang: 'auftrag:test', fertig: false }); zeichneStudio(); const a = document.querySelector('.s-besser').disabled; sz.auftraege.get('auftrag:test').fertig = true; zeichneStudio(); return 'laeuft=' + a + ' danach=' + document.querySelector('.s-besser').disabled; })()`));
     }
-    if (was.includes('format')) {
-      // Klick neben die Format-Knoepfe darf das Format nicht aendern
-      await js(`zeigeStudio('bild')`);
-      await warte(1200);
-      console.log('FORMAT', await js(`(() => { sz.felder.bild.format = 1; zeichneStudio(); const box = document.querySelector('.s-formate'); const r = box.getBoundingClientRect(); const ziel = document.elementFromPoint(r.right + 30, r.top + r.height / 2); ziel.click(); box.parentElement.click(); const z = [...document.querySelectorAll('.s-feld')].map((x) => x.tagName.toLowerCase() + ':' + x.firstChild.textContent).join(' '); return 'format=' + sz.felder.bild.format + ' | ' + z; })()`));
-    }
-    if (was.includes('mitte')) {
-      // viele Bilder in der Galerie: die rechte Seite darf nicht breiter als das Fenster werden, das Bild bleibt mittig
-      await js(`zeigeStudio('bild')`); await warte(1200);
-      await js(`sz.auswahl = { datei: sz.galerie.find((g) => /\.png$/.test(g.datei)).datei }; zeichneStudio()`); await warte(1000); await bild('s-mitte');
-      console.log('STUDIO MITTE', await js(`(() => { const r = document.querySelector('#studio-rechts').getBoundingClientRect(), b = document.querySelector('.s-buehne').getBoundingClientRect(), i = document.querySelector('.s-buehne > img').getBoundingClientRect(), g = document.querySelector('.s-galerie'); return (r.right <= innerWidth && Math.abs((i.left + i.right) / 2 - (b.left + b.right) / 2) < 3 ? 'ok' : 'FEHLT') + ' rechts=' + Math.round(r.right) + '/' + innerWidth + ' galerie=' + g.children.length + ' scrollt=' + (g.scrollWidth > g.clientWidth); })()`));
-    }
+    // 'format' und 'mitte' gab es fuer die alte Zwei-Spalten-Ansicht – jetzt im Test 'wand'
     if (was.includes('gehirn')) {
       // Obsidian-Vault: Cowork-Kontext, MCP-Werkzeuge ohne Nachfrage, Sicherung, nichts ausserhalb des Vaults
       const vault = path.join(process.env.GLOWLINE_TEST, 'Glowline Brain');
@@ -3710,7 +3776,7 @@ async function testLauf(ordner) {
       await js(`zeigeTerminal()`);
       require('fs').writeFileSync(require('path').join(process.env.GLOWLINE_TEST, 'knopfcheck.json'), JSON.stringify(alle, null, 1));
       // erlaubt anders: Umschalter-Innenknoepfe, Karten, Listenzeilen, Ampel, schmale Titelleiste, Text-Links, Pfeile in Chips, Textfelder
-      const ERLAUBT = /in (#studio-tabs|#cw-umschalter|\.anzahl-knoepfe|\.chat-modi|\.kette-modi|\.s-formate|#p-tabs|\.bib-tabs|\.sa-wahlen|#ampel|#titel|\.ae-punkt|\.s-galerie|\.apps-raster|\.cli-karte|#ziele)$|^button\.(k-link|kette-mehr)|^textarea/;
+      const ERLAUBT = /in (#studio-tabs|#cw-umschalter|\.anzahl-knoepfe|\.chat-modi|\.kette-modi|\.s-formate|#p-tabs|\.bib-tabs|\.sa-wahlen|#ampel|#titel|\.ae-punkt|#studio-raster|#studio-dock|\.apps-raster|\.cli-karte|#ziele)$|^button\.(k-link|kette-mehr)|^textarea/;
       const MODERN = await js(`document.documentElement.classList.contains('modern')`); // Modern: Pillen 36, Classic: 30 / 8 rund
       const falsch = new Map();
       for (const s of alle) for (const e of s.raus) if (!(MODERN ? e.h === (/klein\b/.test(e.n) ? 28 : 36) && (e.rund === '999px' || (e.tag === 'INPUT' && e.rund === '12px')) : e.h === (/klein\b/.test(e.n) ? 26 : 30) && e.rund === '8px') && !ERLAUBT.test(e.n)) falsch.set(e.n + ' h' + e.h + ' r' + e.rund, s.wo);
@@ -4098,16 +4164,16 @@ async function testLauf(ordner) {
       const lo = await js(`(async () => {
         const d = ${JSON.stringify(testDatei)};
         sz.auswahl = { datei: d }; zeichneStudio();
-        [...document.querySelectorAll('.s-buehne .m-knopf')].find((b) => b.textContent === 'Delete').click();
+        document.querySelector('#studio-gross .s-g-weg').click();
         await new Promise((r) => setTimeout(r, 400));
         const h = document.querySelector('#hinweis'), text = h.textContent, undo = !!h.querySelector('.hinweis-aktion');
         h.querySelector('.hinweis-aktion').click();
         await new Promise((r) => setTimeout(r, 600));
-        return { text, undo, auswahl: !!sz.auswahl && sz.auswahl.datei === d };
+        return { text, undo, auswahl: document.querySelector('#studio-gross').classList.contains('versteckt') && !sz.auswahl };
       })()`);
       const zurueck = fs.existsSync(testDatei);
       // zweites Mal ohne Undo: nach 8,5 s im Papierkorb, nicht mehr im Ordner
-      await js(`(async () => { sz.auswahl = { datei: ${JSON.stringify(testDatei)} }; zeichneStudio(); [...document.querySelectorAll('.s-buehne .m-knopf')].find((b) => b.textContent === 'Delete').click(); })()`);
+      await js(`(async () => { sz.auswahl = { datei: ${JSON.stringify(testDatei)} }; zeichneStudio(); document.querySelector('#studio-gross .s-g-weg').click(); })()`);
       await warte(600);
       const sofortWeg = !fs.existsSync(testDatei);
       await warte(9000);
@@ -4116,9 +4182,9 @@ async function testLauf(ordner) {
       // Laengen-Regler im Video-Bereich: Download-Fortschritt darf ihn nicht neu bauen
       await js(`zeigeStudio('video')`);
       await warte(1200);
-      await js(`document.querySelector('#studio-links input[type=range]').merker = 1`);
+      await js(`document.querySelector('#studio-reihe .kreis').merker = 1`);
       for (const pr of [14, 15, 16]) { win.webContents.send('studio', { vorgang: 'modell:z-image', prozent: pr }); await warte(300); }
-      console.log('REGLER', await js(`document.querySelector('#studio-links input[type=range]').merker === 1 ? 'bleibt' : 'NEU GEBAUT'`));
+      console.log('REGLER', await js(`document.querySelector('#studio-reihe .kreis').merker === 1 ? 'bleibt' : 'NEU GEBAUT'`));
       win.webContents.send('studio', { vorgang: 'modell:z-image', fertig: true, fehler: 'cancelled' });
       await warte(500);
     }
@@ -4126,7 +4192,7 @@ async function testLauf(ordner) {
       // Cancel braucht zwei Klicks (gespielter Auftrag, nichts laeuft wirklich)
       await js(`zeigeStudio('bild')`);
       await warte(1200);
-      console.log('STANDARD', await js(`document.querySelector('.s-formate .an').textContent`));
+      console.log('STANDARD', await js(`document.querySelector('.s-menue[data-m="format"]').previousElementSibling.textContent`));
       await js(`window.__abgebrochen = []; const alt = window.api.studioAbbrechen; window.api.studioAbbrechen = (v) => window.__abgebrochen.push(v); window.__altAbbrechen = alt; sz.auftraege.set('auftrag:spiel', { vorgang: 'auftrag:spiel', art: 'bild', text: 'Generating', prozent: 30, start: Date.now() }); sz.auswahl = { vorgang: 'auftrag:spiel' }; zeichneStudio()`).catch((e) => console.log('ERR', e.message));
       const klick = () => js(`(() => { const b = document.querySelector('.s-lauf .m-knopf'); b.click(); return b.textContent + '/' + window.__abgebrochen.length; })()`);
       const k1 = await klick();
@@ -4267,11 +4333,11 @@ async function testLauf(ordner) {
       console.log('VUP QUELLE', v && v.datei.split(/[\\/]/).pop());
       await js(`zeigeStudio('video'); sz.auswahl = { datei: ${JSON.stringify(v ? v.datei : '')} }; zeichneStudio()`);
       await warte(1200);
-      console.log('VUP KNOEPFE', await js(`[...document.querySelectorAll('.s-aktionen button')].map((b) => b.textContent).join(',')`));
-      await js(`[...document.querySelectorAll('.s-aktionen button')].find((b) => b.textContent === 'Upscale →').click()`);
+      console.log('VUP KNOEPFE', await js(`[...document.querySelectorAll('.s-g-aktionen button')].map((b) => b.textContent || b.title).join(',')`));
+      await js(`[...document.querySelectorAll('.s-g-aktionen button')].find((b) => b.textContent === 'Upscale').click()`);
       await warte(1200);
       await bild('v-upscale-feld');
-      console.log('VUP FELD', await js(`document.querySelector('.s-datei video') ? 'video da' : 'kein video'`), await js(`(document.querySelector('#studio-los') || {}).textContent`));
+      console.log('VUP FELD', await js(`document.querySelector('.s-datei video') ? 'video da' : 'kein video'`), await js(`(document.querySelector('#studio-los') || {}).dataset.text`));
       const t0 = Date.now();
       const r = await studio.auftrag({ id: 'vup' + Date.now(), modell: 'esrgan-x4', bildDatei: v.datei }, vramFrei);
       console.log('VUP ERGEBNIS', JSON.stringify(r), ((Date.now() - t0) / 1000).toFixed(0) + 's');
@@ -5534,7 +5600,7 @@ async function testLauf(ordner) {
       await js(`window.api.kontoSetzen('higgsfield', 'testid:testsecret')`);
       await js(`zeigeStudio('video')`);
       await warte(1500);
-      console.log('HIGGS KARTEN', await js(`[...document.querySelectorAll('#studio-links .s-modell')].map((k) => k.querySelector('b').textContent + ': ' + (k.querySelector('.s-m-status, .m-knopf') || {}).textContent).join(' | ')`));
+      console.log('HIGGS KARTEN', await js(`[...document.querySelectorAll('#studio .s-modell')].map((k) => k.querySelector('b').textContent + ': ' + (k.querySelector('.s-m-status, .m-knopf') || {}).textContent).join(' | ')`));
       const lauf = async (modell, prompt, mitBild, sek) => {
         await js(`sz.felder.video.modell = '${modell}'; sz.felder.video.prompt = ${JSON.stringify(prompt)}; sz.felder.video.bild = ${mitBild ? `sz.galerie.find((g) => /png$/.test(g.datei)).datei` : 'null'}; sz.felder.video.sekunden = ${sek}; sz.felder.video.format = 1; zeichneStudio(); starte()`);
         await warte(300);
@@ -5542,7 +5608,7 @@ async function testLauf(ordner) {
         const r = await warteAuftrag(90);
         return `gpu=${gpu.gpu} alle=${gpu.auftraege} -> ` + JSON.stringify({ e: r.e, d: r.d && r.d[0].split(/[\\/]/).slice(-2).join('/'), t: r.t });
       };
-      console.log('HIGGS UI', await js(`(() => { sz.felder.video.modell = 'hf-wan3'; zeichneStudio(); const r = document.querySelector('#studio-links input[type=range]'); return [document.querySelector('#studio-los').textContent, 'range ' + r.min + '-' + r.max, 'avoid=' + !!document.querySelector('[data-k=negativ]'), 'ton=' + !!document.querySelector('.s-erlaubt input'), 'verbessern=' + !document.querySelector('.s-verbessern').disabled].join(' | '); })()`));
+      console.log('HIGGS UI', await js(`(() => { sz.felder.video.modell = 'hf-wan3'; zeichneStudio(); const r = [...document.querySelectorAll('.s-menue[data-m="laenge"] button')].map((b) => parseInt(b.textContent)); return [document.querySelector('#studio-los').title, 'range ' + r[0] + '-' + r[r.length - 1], 'avoid=' + !!document.querySelector('[data-k=negativ]'), 'ton=' + !!document.querySelector('.s-erlaubt input'), 'verbessern=' + !document.querySelector('.s-besser').disabled].join(' | '); })()`));
       await bild('s-higgs-felder');
       console.log('HIGGS T2V', await lauf('hf-wan3', 'A fox in the snow', false, 20));
       await bild('s-higgs-fertig');
@@ -5561,18 +5627,18 @@ async function testLauf(ordner) {
       await js(`window.api.kontoSetzen('higgsfield', '')`);
       await js(`ladeStudio()`);
       await warte(1500);
-      console.log('HIGGS OHNE KEY', await js(`[...document.querySelectorAll('#studio-links .s-modell')].map((k) => k.querySelector('b').textContent + ': ' + (k.querySelector('.s-m-status, .m-knopf') || {}).textContent).join(' | ') + ' | gewaehlt=' + aktivesModell('video').id`));
+      console.log('HIGGS OHNE KEY', await js(`[...document.querySelectorAll('#studio .s-modell')].map((k) => k.querySelector('b').textContent + ': ' + (k.querySelector('.s-m-status, .m-knopf') || {}).textContent).join(' | ') + ' | gewaehlt=' + aktivesModell('video').id`));
     }
     if (was.includes('vorschau')) {
       // waehrend ein (gespielter) Auftrag laeuft, ein fertiges Bild ansehen: die Vorschau darf nicht neu gebaut werden
       await js(`zeigeStudio('bild')`);
       await warte(1200);
-      await js(`sz.auftraege.set('auftrag:spiel2', { vorgang: 'auftrag:spiel2', art: 'bild', text: 'Generating', prozent: 10, start: Date.now() }); sz.auswahl = { datei: sz.galerie.find((g) => /png$/.test(g.datei)).datei }; zeichneStudio(); document.querySelector('#studio-rechts .s-buehne img').merker = 1`);
+      await js(`sz.auftraege.set('auftrag:spiel2', { vorgang: 'auftrag:spiel2', art: 'bild', text: 'Generating', prozent: 10, start: Date.now() }); sz.auswahl = { datei: sz.galerie.find((g) => /png$/.test(g.datei)).datei }; zeichneStudio(); document.querySelector('#studio-gross .s-g-buehne img').merker = 1`);
       for (const pr of [20, 30, 40]) { win.webContents.send('studio', { vorgang: 'auftrag:spiel2', art: 'bild', text: 'Generating', prozent: pr }); await warte(300); }
-      console.log('VORSCHAU', await js(`(() => { const i = document.querySelector('#studio-rechts .s-buehne img'); const t = document.querySelector('#studio-rechts .s-kachel.lauf span'); return (i && i.merker === 1 ? 'bleibt' : 'NEU GEBAUT') + ' kachel=' + (t && t.textContent); })()`));
+      console.log('VORSCHAU', await js(`(() => { const i = document.querySelector('#studio-gross .s-g-buehne img'); const t = document.querySelector('#studio-raster .s-wk.lauf small'); return (i && i.merker === 1 ? 'bleibt' : 'NEU GEBAUT') + ' kachel=' + (t && t.textContent); })()`));
       win.webContents.send('studio', { vorgang: 'auftrag:spiel3', art: 'bild', text: 'Waiting', wartet: true });
       await warte(400);
-      console.log('NEUE KACHEL', await js(`document.querySelectorAll('#studio-rechts .s-kachel.lauf').length`));
+      console.log('NEUE KACHEL', await js(`document.querySelectorAll('#studio-raster .s-wk.lauf').length`));
       await js(`sz.auftraege.delete('auftrag:spiel2'); sz.auftraege.delete('auftrag:spiel3'); sz.auswahl = null; zeichneStudio()`);
     }
     if (was.includes('navi')) {
@@ -5610,11 +5676,12 @@ async function testLauf(ordner) {
       // gespielter Download: Karte zeigt Fortschritt, Eingabefelder werden dabei nicht neu gebaut
       await js(`zeigeStudio('bild')`);
       await warte(1200);
-      await js(`sz.laden.set('modell:z-image', { prozent: 0 }); zeichneStudio(); document.querySelector('#studio-links textarea').merker = 1`);
+      await js(`sz.st.modelle['z-image'].da = false; sz.laden.set('modell:z-image', { prozent: 0 }); zeichneStudio(); document.querySelector('.s-menue[data-m="modell"]').previousElementSibling.click(); document.querySelector('#studio-reihe .kreis').merker = 1`);
       for (const pr of [10, 42]) { win.webContents.send('studio', { vorgang: 'modell:z-image', prozent: pr }); await warte(400); }
-      console.log('LADEN', await js(`JSON.stringify({ balken: document.querySelector('.s-modell[data-m="z-image"] .s-balken i').style.width, text: document.querySelector('.s-modell[data-m="z-image"] .s-m-laden small').textContent, feldBleibt: document.querySelector('#studio-links textarea').merker === 1 })`));
+      console.log('LADEN', await js(`JSON.stringify({ balken: document.querySelector('.s-modell[data-m="z-image"] .s-balken i').style.width, text: document.querySelector('.s-modell[data-m="z-image"] .s-m-laden small').textContent, feldBleibt: document.querySelector('#studio-reihe .kreis').merker === 1 })`));
       await bild('s-laden');
       win.webContents.send('studio', { vorgang: 'modell:z-image', fertig: true, fehler: 'cancelled' });
+      await js(`sz.st.modelle['z-image'].da = true; schliesseMenues(); zeichneStudio()`);
       await warte(800);
     }
     if (was.includes('abbruch')) {
@@ -5629,7 +5696,7 @@ async function testLauf(ordner) {
       console.log('ABBRUCH-START', JSON.stringify(await warteAuftrag(30)), (Date.now() - t0) + 'ms');
       await warte(800);
       await bild('s-abbruch-start');
-      await js(`starte()`);
+      await js(`sz.felder.video.prompt = 'A paper boat on a rainy street, close-up'; starte()`);
       for (let i = 0; i < 600 && !(await js('(laufenderAuftrag() || {}).prozent > 0')); i++) await warte(500);
       const t1 = Date.now();
       await js(`document.querySelector('.s-lauf .m-knopf').click(); document.querySelector('.s-lauf .m-knopf').click()`);

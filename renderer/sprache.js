@@ -7,8 +7,9 @@ const HZ_TEST = new URLSearchParams(location.search).has('test');
 // Wohin der Text geht
 const DIKTAT_ZIELE = {
   chat: { art: 'feld', feld: () => $('#chat-text') },
+  studio: { art: 'feld', feld: () => $('#studio-text') },
 };
-function zielHier() { return ansicht === 'chat' ? 'chat' : null; }
+function zielHier() { return ansicht === 'chat' ? 'chat' : ansicht === 'studio' && $('#studio').classList.contains('wand') && !$('#studio-text').readOnly ? 'studio' : null; }
 // Aufnahmen per gehaltener Leertaste (gl und die Terminal-Tabs im Fenster): das Loslassen beendet, Text geht zurueck an den Aufrufer
 const halteModus = (id) => id === 'gl' || id === 'term';
 
@@ -139,7 +140,7 @@ function einfuegen(a, text) {
 
 // Strg+Shift+Leertaste in Cowork (Esc bricht ab)
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey && e.shiftKey && (e.code === 'Space' || e.key === ' ') && (ansicht === 'chat' || hz.aufnahme)) { e.preventDefault(); e.stopPropagation(); diktat(hz.aufnahme ? hz.aufnahme.id : null); }
+  if (e.ctrlKey && e.shiftKey && (e.code === 'Space' || e.key === ' ') && (ansicht === 'chat' || zielHier() || hz.aufnahme)) { e.preventDefault(); e.stopPropagation(); diktat(hz.aufnahme ? hz.aufnahme.id : null); }
   else if (e.key === 'Escape' && hz.aufnahme) { aufnahmeStopp(true); hinweis('Recording cancelled'); }
 }, true);
 

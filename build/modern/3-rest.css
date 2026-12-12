@@ -37,4 +37,3 @@ html.modern .ein-fenster { border-radius: var(--r-l); }
 html.modern #update-pop { border-radius: var(--r-l); }
 
 /* Knöpfe, deren alte Regel eine eigene Ecke setzt: auch Pille */
-html.modern #studio-ordner { border-radius: var(--r-pille); padding: 0 var(--a-4); }
