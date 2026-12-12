@@ -1,6 +1,6 @@
 /* ========== Design "Modern" ==========
    Erzeugt von build/modern-block.js – NICHT von Hand ändern.
-   Hand-Teile: build/modern/*.css · Raster: 597 Regeln aus style.css auf das Größen-System gerundet.
+   Hand-Teile: build/modern/*.css · Raster: 619 Regeln aus style.css auf das Größen-System gerundet.
    Schrift 11/13/15/20/28 · Ecken 8/12/16/Pille · Abstände 2/4/8/12/16/24/32 */
 
 /* ---------- 0-system.css ---------- */
@@ -353,11 +353,35 @@ html.modern .s-profi-info { font-size: 11px; }
 html.modern .s-profi-felder { gap: 4px 8px; }
 html.modern .cowork-seite { padding: 16px 24px 24px; }
 html.modern .cowork-info { font-size: 13px; }
-html.modern #auto-rollen { gap: 4px; }
-html.modern #auto-rollen .rolle { gap: 16px; padding: 8px 12px 8px 16px; font-size: 13px; }
-html.modern #auto-rollen .rolle-kopf { gap: 2px; }
-html.modern #auto-rollen .rolle-kopf b { font-size: 15px; }
-html.modern #auto-rollen .rolle-kopf small { font-size: 13px; }
+html.modern .cowork-seite #auto-rollen { padding: 16px 0 32px; }
+html.modern .cw-seitenkopf { gap: 16px; }
+html.modern .cw-seitenkopf h1 { font: 600 28px/1.2 var(--sans); }
+html.modern .cw-seitenkopf p { font-size: 13px; }
+html.modern .cw-pc { gap: 8px; padding: 0 12px; border-radius: 999px; font-size: 11px; }
+html.modern .cw-abschnitt { gap: 8px; padding: 0 4px; font-size: 13px; }
+html.modern .cw-abschnitt small { font-size: 11px; }
+html.modern .cw-liste { border-radius: 16px; }
+html.modern .cw-zeile { gap: 12px; padding: 12px; }
+html.modern .cw-ikon { border-radius: 12px; }
+html.modern .cw-kopf { gap: 4px; }
+html.modern .cw-kopf b { font-size: 15px; }
+html.modern .cw-kopf small { font-size: 11px; }
+html.modern .cw-wahl > span { padding: 4px 0; }
+html.modern .cw-marke { padding: 0 8px; border-radius: 999px; font: 500 11px var(--sans); }
+html.modern #auto-rollen .cw-name { padding: 0 8px; border-radius: 12px; font: 500 15px var(--sans); }
+html.modern .cw-zeile.cw-neu b { font-size: 13px; }
+html.modern .cw-kacheln { gap: 12px; }
+html.modern .cw-kachel { padding: 16px; border-radius: 16px; }
+html.modern .cw-kachel-text { gap: 4px; }
+html.modern .cw-kachel-text small { font-size: 13px; }
+html.modern .cw-kachel-text b { font-size: 20px; }
+html.modern .cw-welle { gap: 4px; padding: 0 16px 32px; }
+html.modern .cw-welle i { border-radius: 999px; }
+html.modern #cw-menue { padding: 4px; border-radius: 16px; }
+html.modern #cw-menue > button { gap: 8px; padding: 0 12px; border-radius: 999px; font: 13px var(--sans); }
+html.modern #cw-menue > button > span { padding: 4px 0; }
+html.modern #cw-menue > button > small { font-size: 11px; }
+html.modern #cw-menue .m-gruppe { padding: 8px 12px 4px; font: 600 11px var(--sans); }
 html.modern .rollen-pc { font-size: 13px; }
 html.modern .rollen-titel { font-size: 11px; text-transform: none; letter-spacing: 0; }
 html.modern .rollen-titel small { font-size: 13px; }
@@ -607,8 +631,6 @@ html.modern .kp-info { font-size: 11px; }
 html.modern .kp-ultra { gap: 4px; border-radius: 8px; font-size: 13px; }
 html.modern .datei-frage { gap: 8px; }
 html.modern .hinweis-aktion { padding: 0; font: 600 13px var(--sans); }
-html.modern .meine-zeile { gap: 8px; }
-html.modern .meine-zeile input[type="text"] { padding: 0 8px; border-radius: var(--k-rund); font: 13px var(--sans); }
 html.modern :is(#chat-modus-menue, .s-menue) .mm-schalter { gap: 12px; padding: 0 12px; border-radius: 12px; }
 html.modern :is(#chat-modus-menue, .s-menue) .mm-schalter > span { gap: 2px; font-size: 13px; }
 html.modern :is(#chat-modus-menue, .s-menue) .mm-schalter > span small { font-size: 11px; }
@@ -904,6 +926,64 @@ html.modern #chat-anhang img { border-radius: var(--r-m); }
 html.modern .n-medien :is(img, video) { border-radius: var(--r-l); border-color: transparent; }
 html.modern :is(#chat-modus-menue, #chat-zugriff-menue, .s-menue) > button { border-radius: var(--r-l); }
 html.modern #cw-werkzeug span { font-size: var(--s-2); }
+
+/* ---------- 6-seiten.css ---------- */
+/* Settings komplett im Cowork-Look (12.12.): grosser Titel + ein Satz, eine Spalte (760), Zeilen mit Symbol-Kachel,
+   kurze Unterzeile (lange Erklaerung im Tooltip), An/Aus als Schalter. Nur Rastergroessen. */
+html.modern .einst-seite { padding: var(--a-4) var(--a-6) var(--a-6); }
+html.modern .einst-seite > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+html.modern .einst-seite > .cw-seitenkopf { margin-bottom: var(--a-2); }
+html.modern .einst-seite .m-gruppe { font: 600 var(--s-2) var(--sans); color: var(--leise); margin: var(--a-6) auto var(--a-3); padding: 0 var(--a-1); }
+html.modern .einst-karte { border-radius: var(--r-l); background: #1f1f21; margin-bottom: 0; --linie: #2a2a2c; }
+html.modern .einst-zeile { position: relative; min-height: 60px; gap: var(--a-3); padding: var(--a-3); }
+html.modern .einst-zeile + .einst-zeile { border-top: 0; }
+html.modern .einst-zeile + .einst-zeile::before { content: ''; position: absolute; left: var(--a-3); right: 0; top: 0; height: 1px; background: var(--linie); }
+html.modern .einst-zeile.mit-ikon + .einst-zeile::before, html.modern .einst-zeile + .einst-zeile.mit-ikon::before { left: 60px; }
+html.modern .einst-text { gap: var(--a-1); }
+html.modern .einst-text b { font-size: var(--s-3); font-weight: 500; }
+html.modern .einst-text small { font-size: var(--s-1); color: var(--leise); -webkit-line-clamp: 1; line-height: 1.4; }
+html.modern .einst-zeile select { width: 200px; }
+html.modern .einst-zeile .schalter { margin-right: var(--a-1); }
+html.modern .einst-karte .einst-liste { min-height: var(--h-l); padding: var(--a-1) var(--a-3); }
+html.modern .einst-karte .einst-liste span { font-size: var(--s-2); font-weight: 500; }
+html.modern .einst-seite .tools-fuss { border-top: 0; padding: var(--a-3) var(--a-1) 0; }
+html.modern .einst-notizen { padding: var(--a-3) var(--a-4) var(--a-4); }
+
+/* Apps: gleiche Spalte, Abschnitte wie in Cowork, Karten rund */
+html.modern #bib-apps-inhalt .apps-teil { margin: var(--a-6) auto var(--a-3); padding: 0 var(--a-1); gap: var(--a-2); align-items: center; }
+html.modern #bib-apps-inhalt .apps-teil b { font: 600 var(--s-2) var(--sans); text-transform: none; letter-spacing: 0; color: var(--leise); }
+html.modern #bib-apps-inhalt .apps-teil small { font-size: var(--s-1); color: var(--sehrleise); }
+html.modern #bib-apps-inhalt .apps-raster { grid-template-columns: repeat(2, 1fr); gap: var(--a-3); margin-bottom: 0; }
+html.modern #bib-apps-inhalt .app-karte { border-radius: var(--r-l); padding: var(--a-4); gap: var(--a-2); min-height: 148px; }
+html.modern #bib-apps-inhalt .app-karte-kopf b { font-size: var(--s-3); font-weight: 600; }
+html.modern #bib-apps-inhalt .app-karte p { font-size: var(--s-2); color: var(--leise); line-height: 1.5; margin: 0; }
+html.modern #bib-apps-inhalt .app-karte small { font-size: var(--s-1); color: var(--sehrleise); }
+html.modern #bib-apps-inhalt .app-karte-reihe { margin-top: auto; }
+html.modern #bib-apps-inhalt .app-karte-neu { align-items: center; justify-content: center; border: 1px dashed #3a3a3a; background: transparent; }
+
+/* Accounts: Listen wie in Cowork, Schluessel-Feld klappt erst auf Knopfdruck auf */
+html.modern #konten-liste.konten-seite { padding: var(--a-4) var(--a-6) var(--a-6); }
+html.modern .konten-seite > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+html.modern .konten-seite .cw-abschnitt { margin: var(--a-6) auto var(--a-3); }
+html.modern .konten-seite .konto { display: flex; grid-template-columns: none; border: 0; border-radius: 0; background: transparent; padding: var(--a-3); gap: var(--a-3); }
+html.modern .konten-seite .k-buchstabe { font: 600 var(--s-2) var(--sans); color: var(--leise); }
+html.modern .konten-seite .k-text b { font-size: var(--s-3); font-weight: 500; }
+html.modern .konten-seite .k-text small { font-size: var(--s-1); color: var(--leise); }
+html.modern .konten-seite .k-status.cw-marke { font: 500 var(--s-1) var(--sans); }
+html.modern .konten-seite .k-aktion { gap: var(--a-2); padding: 0 var(--a-3) var(--a-3) 60px; min-height: 0; }
+html.modern .konten-seite .k-aktion::before { display: none; }
+html.modern .konten-seite .k-aktion input { flex: 1; height: var(--h-m); border-radius: var(--r-pille); padding: 0 var(--a-4); font: var(--s-2) var(--mono); }
+html.modern .konten-seite .kette-kopf { border: 0; border-radius: var(--r-l) var(--r-l) 0 0; background: #1f1f21; padding: var(--a-3); gap: var(--a-3); --bg3: #2c2c2e; --f-4: #38383a; }
+html.modern .konten-seite .kette-kopf:last-child, html.modern .konten-seite .kette-kopf:has(+ .cw-abschnitt) { border-radius: var(--r-l); }
+html.modern .konten-seite .kette-kopf .k-text b { font-size: var(--s-3); font-weight: 500; }
+html.modern .konten-seite .kette-kopf .k-text small { font-size: var(--s-1); color: var(--leise); }
+html.modern .konten-seite .kette-liste { background: #1f1f21; border-radius: 0 0 var(--r-l) var(--r-l); padding: 0 0 var(--a-2); --bg3: #2c2c2e; --f-4: #38383a; }
+html.modern .konten-seite .kette-liste ~ * { margin-top: 0; }
+html.modern .konten-fuss { margin: var(--a-4) auto 0; padding: 0 var(--a-1); font-size: var(--s-1); color: var(--sehrleise); }
+
+/* My models, Download, Downloads: gleicher Seitenkopf oben */
+html.modern .bib-seite > .seite-kopf { padding: var(--a-4) var(--a-5) var(--a-2); margin: 0; }
+html .bib-seite > .seite-kopf { flex: none; }
 
 /* ---------- Icons Settings ---------- */
 html.modern .bib-tabs button[data-tab="allgemein"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h10M18 7h2M14 5v4M4 17h2M10 17h10M6 15v4'/%3E%3C/svg%3E"); }

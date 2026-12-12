@@ -289,7 +289,7 @@ function hoerenMenueZeile(zeile) {
     t.addEventListener('click', () => { cfg.leertasteSprechen = !an(); window.api.setConfig({ leertasteSprechen: cfg.leertasteSprechen }); zeige(); });
     zeige();
   }
-  zeile('Voice input', m ? m.name + ' · finds the language itself · hold Space in any terminal tab to talk' : 'Not set up – talk instead of typing, runs on your PC', t, k);
+  zeile('Voice input', m ? [m.name + ' · hold Space to talk', m.name + ' · finds the language itself · hold Space in any terminal tab to talk'] : ['Talk instead of typing', 'Not set up – talk instead of typing, runs on your PC'], t, k);
 }
 
 // Eintrag im Downloads-Tab

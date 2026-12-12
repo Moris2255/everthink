@@ -879,29 +879,82 @@ let geheimOffen = false, tabZaehler = 0, tabZeit = 0; // 10× Tab auf Settings �
 // Einstellungs-Seiten im grossen Fenster (Seitenleiste: General, Agents & tools, Glowline Brain)
 const EINST_SEITEN = { allgemein: 'General', agenten: 'Agents & tools', clis: 'CLIs', system: 'System' };
 const EINST_INFO = {
-  allgemein: 'How Glowline starts, how its window looks and closes, the bubble and voice input.',
-  system: 'How bright Glowline is, which version you have, what changed in it and where to update.',
-  agenten: 'Where the agents work, what they remember, the Glowline Brain and what the tool menu shows.',
-  clis: 'How each coding tool looks in its Glowline tab. Themes only apply inside Glowline – your own settings in the tools stay as they are.',
+  allgemein: 'How Glowline starts and how its window looks.',
+  system: 'Look, version and updates.',
+  agenten: 'Where agents work and what they remember.',
+  clis: 'How each coding tool looks in Glowline.',
 };
+// Settings im Cowork-Look: grosser Titel + ein Satz, Zeilen mit Symbol-Kachel, kurze Unterzeile (lange Erklaerung im Tooltip)
+function seitenKopf(titel, satz, ...rechts) {
+  const k = elem('div', 'cw-seitenkopf');
+  const t = elem('div');
+  t.append(elem('h1', null, titel), elem('p', null, satz));
+  k.append(t, ...rechts.filter(Boolean));
+  return k;
+}
+const EINST_IKON = {
+  'Open at start': '<path d="M6 4l13 8-13 8z"/>',
+  'Window size': '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  'Close button (X)': '<path d="M18 6L6 18M6 6l12 12"/>',
+  'Window buttons': '<circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18" cy="12" r="2"/>',
+  'Button order': '<path d="M7 16l-4-4 4-4M17 8l4 4-4 4M3 12h18"/>',
+  'Full-screen button': '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+  'Window transparency': '<path d="M12 2.7l5.7 5.6a8 8 0 1 1-11.4 0z"/>',
+  'Bubble outside Glowline': '<path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.8A8.4 8.4 0 1 1 21 11.5z"/>',
+  'Bubble design': '<rect x="3" y="3" width="18" height="7" rx="3.5"/><rect x="7" y="14" width="10" height="7" rx="3.5"/>',
+  'Voice input': '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/>',
+  'Design': '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 21V9"/>',
+  'Brightness': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  'Updates': '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  'Glowline': '<circle cx="12" cy="12" r="9"/><path d="M12 8v.5M12 11v5"/>',
+  'Working folder': '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  'Working memory': '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h5"/>',
+  'Agents work together': '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+  'Context for LM Studio models': '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  'Compact while idle': '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+  'Let Claude use Glowline': '<path d="M4 3l7 17 2.5-7.5L21 10z"/>',
+  'Glowline Brain': '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
+};
+function einstIkon(titel) {
+  const p = EINST_IKON[titel] || (/^Glowline \d/.test(titel) ? EINST_IKON.Glowline : '');
+  if (!p) return null;
+  const i = elem('div', 'cw-ikon');
+  i.innerHTML = '<svg viewBox="0 0 24 24">' + p + '</svg>';
+  return i;
+}
 function zeichneEinstellungen() {
   const teil = EINST_SEITEN[bibTab] ? bibTab : 'allgemein';
   const box = $('#einst-inhalt');
   const oben = box.dataset.teil === teil ? box.scrollTop : 0;
   box.dataset.teil = teil;
   box.innerHTML = '';
-  box.appendChild(elem('p', 'cowork-info', EINST_INFO[teil]));
-  // Jede Gruppe ist eine Karte, darin Zeilen: links Name + kurze Erklaerung, rechts der Regler
+  box.appendChild(seitenKopf(EINST_SEITEN[teil], EINST_INFO[teil]));
+  // Jede Gruppe ist eine Karte, darin Zeilen: Symbol, Name + kurze Unterzeile (lang = Tooltip), rechts der Regler
   let karte = null;
   const gruppe = (t) => { box.appendChild(elem('div', 'm-gruppe', t)); karte = box.appendChild(elem('div', 'einst-karte')); return karte; };
   const zeile = (titel, unter, ...rechts) => {
     const z = elem('div', 'einst-zeile');
     const l = elem('div', 'einst-text');
     l.append(elem('b', null, titel));
-    if (unter) { const u = elem('small', null, unter); u.title = unter; l.append(u); }
+    const [kurz, lang] = Array.isArray(unter) ? unter : [unter, unter];
+    if (kurz) { const u = elem('small', null, kurz); u.title = lang || kurz; l.append(u); }
+    const ik = einstIkon(titel);
+    if (ik) { z.classList.add('mit-ikon'); z.append(ik); }
     z.append(l, ...rechts.filter(Boolean));
     karte.appendChild(z);
     return z;
+  };
+  // An/Aus: ein Schalter statt Drop-down (Werte wie vorher in cfg)
+  const anAus = (schluessel, an, aus, istAn, info, nachher) => {
+    const sw = elem('label', 'schalter'), cb = elem('input');
+    cb.type = 'checkbox'; cb.checked = istAn;
+    cb.addEventListener('change', () => {
+      const v = cb.checked ? an : aus;
+      cfg[schluessel] = v; window.api.setConfig({ [schluessel]: v }); hinweis(info(cb.checked));
+      if (nachher) nachher(v);
+    });
+    sw.append(cb, elem('span'));
+    return sw;
   };
   const auswahl = (schluessel, optionen, jetzt, info, nachher) => {
     const w = elem('select');
@@ -917,31 +970,31 @@ function zeichneEinstellungen() {
 
   if (teil === 'allgemein') {
     gruppe('Start');
-    zeile('Open at start', 'What Glowline shows when it starts', auswahl('startMit', START_WAHL, cfg.startMit || '', (n) => 'On start: ' + n));
-    zeile('Window size', 'Window size at start · F11 switches full screen', auswahl('startFenster', [['vollbild', 'Full screen'], ['gross', 'Maximized'], ['normal', 'Window'], ['minimiert', 'Minimized']],
+    zeile('Open at start', 'What you see first', auswahl('startMit', START_WAHL, cfg.startMit || '', (n) => 'On start: ' + n));
+    zeile('Window size', 'F11 switches full screen', auswahl('startFenster', [['vollbild', 'Full screen'], ['gross', 'Maximized'], ['normal', 'Window'], ['minimiert', 'Minimized']],
       ['vollbild', 'gross', 'normal', 'minimiert'].includes(cfg.startFenster) ? cfg.startFenster : cfg.startVollbild === false ? 'gross' : 'vollbild',
       (n) => 'Glowline starts: ' + n + ' (F11 switches full screen)'));
-    zeile('Close button (X)', 'What happens when you close the window', auswahl('beimSchliessen', [['beenden', 'Quit'], ['minimieren', 'Minimize'], ['tray', 'Keep running in tray']], cfg.beimSchliessen || 'beenden',
+    zeile('Close button (X)', 'When you close the window', auswahl('beimSchliessen', [['beenden', 'Quit'], ['minimieren', 'Minimize'], ['tray', 'Keep running in tray']], cfg.beimSchliessen || 'beenden',
       (n) => 'Close button: ' + n));
     // Aussehen des Fensters: eigene Gruppe (vorher alles unter "Start")
     gruppe('Window');
-    zeile('Window buttons', 'Colored dots top left or top right, or the normal Windows buttons. Switching to or from the Windows buttons needs a restart of Glowline',
+    zeile('Window buttons', ['Colored dots or Windows buttons', 'Colored dots top left or top right, or the normal Windows buttons. Switching to or from the Windows buttons needs a restart of Glowline'],
       auswahl('ampelSeite', [['links', 'Dots top left'], ['rechts', 'Dots top right'], ['windows', 'Windows buttons']], ['rechts', 'windows'].includes(cfg.ampelSeite) ? cfg.ampelSeite : 'links',
         (n) => 'Window buttons: ' + n.toLowerCase() + ((n === 'Windows buttons') !== document.body.classList.contains('win-knoepfe') && (n === 'Windows buttons' || document.body.classList.contains('win-knoepfe')) ? ' – restart Glowline to switch' : ''),
         (v) => { ampelSeite(v); zeichneEinstellungen(); })).classList.add('einst-ampelseite');
     if (cfg.ampelSeite !== 'windows') {
-      zeile('Button order', 'Order of the dots from left to right – use the arrows or drag them. Minimize and maximize can be hidden, close always stays', ampelEditor()).classList.add('einst-ampelreihe');
+      zeile('Button order', ['Drag them or use the arrows', 'Order of the dots from left to right – use the arrows or drag them. Minimize and maximize can be hidden, close always stays'], ampelEditor()).classList.add('einst-ampelreihe');
     }
-    zeile('Full-screen button', 'Keep the mouse on the green button and a blue fourth button pops out for full screen. Off: green only maximizes, F11 still switches full screen',
-      auswahl('vollbildPunkt', [['an', 'On'], ['aus', 'Off']], cfg.vollbildPunkt === 'aus' ? 'aus' : 'an',
-        (n) => n === 'On' ? 'Keep the mouse on green to get the full-screen button' : 'No full-screen button – F11 still works', (v) => vierterPunktAn(v !== 'aus'))).classList.add('einst-vollbildpunkt');
-    zeile('Window transparency', 'Let the desktop shine through. Clear keeps it sharp (needs one restart after turning it on), Blurred is the frosted look of Windows',
+    zeile('Full-screen button', ['Hold the mouse on green', 'Keep the mouse on the green button and a blue fourth button pops out for full screen. Off: green only maximizes, F11 still switches full screen'],
+      anAus('vollbildPunkt', 'an', 'aus', cfg.vollbildPunkt !== 'aus',
+        (an) => an ? 'Keep the mouse on green to get the full-screen button' : 'No full-screen button – F11 still works', (v) => vierterPunktAn(v !== 'aus'))).classList.add('einst-vollbildpunkt');
+    zeile('Window transparency', ['Let the desktop shine through', 'Let the desktop shine through. Clear keeps it sharp (needs one restart after turning it on), Blurred is the frosted look of Windows'],
       durchsichtRegler()).classList.add('einst-durchsicht');
 
     gruppe('Bubble');
-    zeile('Bubble outside Glowline', 'When you’re in another app, a small drop at the top of the screen shows what the agent is doing – and asks you when it needs your OK',
+    zeile('Bubble outside Glowline', ['Shows what agents do while you’re away', 'When you’re in another app, a small drop at the top of the screen shows what the agent is doing – and asks you when it needs your OK'],
       auswahl('blase', [['immer', 'Always'], ['fragen', 'Questions and done'], ['nurfragen', 'Only questions'], ['aus', 'Off']], cfg.blase || 'immer', (n) => 'Bubble: ' + n));
-    zeile('Bubble design', 'Island grows out of the top edge of the screen · Drop falls down from the top and floats', blaseStile());
+    zeile('Bubble design', ['Island or Drop', 'Island grows out of the top edge of the screen · Drop falls down from the top and floats'], blaseStile());
 
 
     gruppe('Voice');
@@ -951,15 +1004,15 @@ function zeichneEinstellungen() {
 
   if (teil === 'system') {
     gruppe('Display');
-    zeile('Design', 'Modern: rounder, calmer, one set of sizes for everything · Classic: the original Glowline look',
+    zeile('Design', ['Modern or the original look', 'Modern: rounder, calmer, one set of sizes for everything · Classic: the original Glowline look'],
       auswahl('design', [['modern', 'Modern'], ['classic', 'Classic']], cfg.design === 'classic' ? 'classic' : 'modern', (n) => 'Design: ' + n,
         (v) => { designAnwenden(v); zeichneEinstellungen(); })).classList.add('einst-design');
-    zeile('Brightness', 'Makes the whole Glowline window brighter or darker – only Glowline, your screen stays as it is', helligkeitRegler()).classList.add('einst-helligkeit');
+    zeile('Brightness', ['Only Glowline, not your screen', 'Makes the whole Glowline window brighter or darker – only Glowline, your screen stays as it is'], helligkeitRegler()).classList.add('einst-helligkeit');
 
     gruppe('Version & updates');
-    zeile('Updates', 'Automatic: downloads in the background – Glowline always asks before it restarts',
-      auswahl('updates', [['auto', 'Automatic'], ['fragen', 'Just tell me'], ['aus', 'Off']], cfg.updates || 'auto',
-        (n) => 'Updates: ' + n + (n === 'Automatic' ? ' – downloads in the background, asks before installing' : '')));
+    zeile('Updates', [cfg.updates === 'sofort' ? 'Restarts by itself when nothing runs' : 'Asks before it restarts', 'Automatic: downloads in the background and asks before it restarts. Right away: restarts by itself as soon as no agent is working'],
+      auswahl('updates', [['auto', 'Automatic'], ['sofort', 'Right away'], ['fragen', 'Just tell me'], ['aus', 'Off']], cfg.updates || 'auto',
+        (n) => 'Updates: ' + n + (n === 'Automatic' ? ' – downloads in the background, asks before installing' : n === 'Right away' ? ' – restarts by itself when nothing is running' : ''), () => zeichneEinstellungen()));
     const v = updStand ? updStand.version : '…';
     const neuText = updStand && updStand.neu ? (updStand.bereit ? `${updStand.neu} is downloaded and ready` : `${updStand.neu} is available`) : 'You have the newest version';
     const updK = knopf('Check now', 'Look for a new Glowline version on GitHub', async () => {
@@ -1068,28 +1121,28 @@ function zeichneEinstellungen() {
         + (geStand.text ? '\n\nNote:\n' + geStand.text : '');
     }
     // Bridge: Agents sehen sich gegenseitig, schicken sich Nachrichten und lesen den Bildschirm der anderen (bruecke.js)
-    zeile('Agents work together', 'Bridge: agents you started side by side can see each other, send each other messages and read each other’s screen – e.g. one writes code and asks another for a review',
-      auswahl('bruecke', [['an', 'On'], ['aus', 'Off']], cfg.bruecke === 'aus' ? 'aus' : 'an',
-        (n) => n === 'On' ? 'Agents can talk to each other (new sessions)' : 'Bridge off – agents don’t see each other (new sessions)')).classList.add('einst-bruecke');
+    zeile('Agents work together', ['They see and message each other', 'Bridge: agents you started side by side can see each other, send each other messages and read each other’s screen – e.g. one writes code and asks another for a review'],
+      anAus('bruecke', 'an', 'aus', cfg.bruecke !== 'aus',
+        (n) => n ? 'Agents can talk to each other (new sessions)' : 'Bridge off – agents don’t see each other (new sessions)')).classList.add('einst-bruecke');
 
     // Kontext fuer LM-Studio-Modelle: Glowline laedt sie mit dieser Stufe (passt sie nicht in den Speicher, eine kleiner).
     // Ab 64k mit Zwischenstufen (Stufe + Haelfte): mehr Kontext kostet auf kleinen Grafikkarten Tempo
     const LM_STUFEN = [32768, 65536, 98304, 131072, 196608, 262144];
-    zeile('Context for LM Studio models', 'How much an LM Studio model can keep in mind at once – more needs more memory. Glowline reloads the model with this size; if it doesn’t fit, it takes the next smaller one',
+    zeile('Context for LM Studio models', ['More context needs more memory', 'How much an LM Studio model can keep in mind at once – more needs more memory. Glowline reloads the model with this size; if it doesn’t fit, it takes the next smaller one'],
       auswahl('lmKontext', LM_STUFEN.map((k) => [String(k), kurz(k)]), LM_STUFEN.includes(+cfg.lmKontext) ? String(cfg.lmKontext) : '131072',
         (n) => `LM Studio models get ${n} context – reloading now, new Claude Code sessions use it`)).classList.add('einst-lmkontext');
     // Zusammenfassen im Leerlauf: Glowline schickt /compact, wenn ein Claude-Code-Agent fertig ist und der Kontext fast voll
-    zeile('Compact while idle', 'When a Claude Code agent is done and its context is nearly full, Glowline summarizes it right away – so your next message doesn’t wait for it',
-      auswahl('leerlaufCompact', [['an', 'On'], ['aus', 'Off']], [false, 'aus'].includes(cfg.leerlaufCompact) ? 'aus' : 'an',
-        (n) => n === 'On' ? 'Idle agents get compacted before you need them' : 'Agents compact only when they have to')).classList.add('einst-leerlauf');
+    zeile('Compact while idle', ['Summarizes full agents before you need them', 'When a Claude Code agent is done and its context is nearly full, Glowline summarizes it right away – so your next message doesn’t wait for it'],
+      anAus('leerlaufCompact', 'an', 'aus', ![false, 'aus'].includes(cfg.leerlaufCompact),
+        (n) => n ? 'Idle agents get compacted before you need them' : 'Agents compact only when they have to')).classList.add('einst-leerlauf');
 
     // Glowline steuern (MCP): Claude darf das Fenster sehen und bedienen – aus, bis man es einschaltet
     {
-      const z = zeile('Let Claude use Glowline', 'Claude (or another agent) can see this window, read the terminal, click, hover and type – through a local MCP server only this PC can reach. Copy the command and run it once in a terminal to connect Claude Code',
-        auswahl('steuerung', [['aus', 'Off'], ['an', 'On']], cfg.steuerung === 'an' ? 'an' : 'aus',
-          (n) => n === 'On' ? 'Claude can use Glowline now – copy the command to connect it' : 'Claude can no longer use Glowline', () => zeichneEinstellungen()));
+      const z = zeile('Let Claude use Glowline', ['Claude can see and click this window', 'Claude (or another agent) can see this window, read the terminal, click, hover and type – through a local MCP server only this PC can reach. Copy the command and run it once in a terminal to connect Claude Code'],
+        anAus('steuerung', 'an', 'aus', cfg.steuerung === 'an',
+          (n) => n ? 'Claude can use Glowline now – copy the command to connect it' : 'Claude can no longer use Glowline', () => zeichneEinstellungen()));
       z.classList.add('einst-steuerung');
-      if (cfg.steuerung === 'an') z.appendChild(knopf('Copy command', 'claude mcp add … – run it once, then start a new Claude Code session', async () => {
+      if (cfg.steuerung === 'an') z.lastChild.before(knopf('Copy command', 'claude mcp add … – run it once, then start a new Claude Code session', async () => {
         const i = await window.api.steuerungInfo();
         if (!i) return;
         window.api.clipWrite ? window.api.clipWrite(i.befehl) : navigator.clipboard.writeText(i.befehl);
@@ -1101,19 +1154,20 @@ function zeichneEinstellungen() {
     {
       const g = gehirnStand;
       const an = !!(g && g.aktiv);
-      const w = elem('select');
-      for (const [id, name] of [['an', 'On'], ['aus', 'Off']]) { const o = elem('option', null, name); o.value = id; w.appendChild(o); }
-      w.value = g ? (an ? 'an' : 'aus') : cfg.obsidian === 'aus' ? 'aus' : 'an';
-      w.addEventListener('change', async () => {
-        gehirnStand = await window.api.gehirnSetzen(w.value === 'an');
-        cfg.obsidian = w.value === 'an' ? 'glowline' : 'aus';
+      const w = elem('label', 'schalter'), cb = elem('input');
+      cb.type = 'checkbox';
+      cb.checked = g ? an : cfg.obsidian !== 'aus';
+      w.append(cb, elem('span'));
+      cb.addEventListener('change', async () => {
+        gehirnStand = await window.api.gehirnSetzen(cb.checked);
+        cfg.obsidian = cb.checked ? 'glowline' : 'aus';
         gehirnPruefen();
         zeigeObsidian();
         hinweis(gehirnStand.aktiv ? 'Glowline Brain on – Cowork uses fitting notes, agents can read and write it (new sessions)' : 'Glowline Brain off');
         zeichneEinstellungen();
       });
       const o = g ? g.obsidian : null;
-      let unter = 'Long-term notes in Obsidian – Cowork uses fitting notes, agents can read and write them';
+      let unter = 'Long-term notes in Obsidian';
       let titel = '';
       if (an) {
         const obs = !o ? '' : o.laeuft ? ` · installing Obsidian… ${o.prozent || 0}%` : o.installiert ? '' : o.fehler ? ' · Obsidian install failed' : ' · Obsidian not installed';
@@ -1239,7 +1293,8 @@ function zeichneClis(box) {
       const z = elem('div', 'einst-zeile');
       const l = elem('div', 'einst-text');
       l.append(elem('b', null, titel));
-      if (unter) { const u = elem('small', null, unter); u.title = unter; l.append(u); }
+      const [kurz, lang] = Array.isArray(unter) ? unter : [unter, unter];
+      if (kurz) { const u = elem('small', null, kurz); u.title = lang || kurz; l.append(u); }
       z.append(l, ...rechts.filter(Boolean));
       inhalt.appendChild(z);
       return z;
@@ -1247,7 +1302,7 @@ function zeichneClis(box) {
     const eigen = [['', 'Keep my own']];
     if (id === 'glowline') {
       const d = cliDesigns.gl[v.design] ? v.design : 'glowline';
-      zeile('Design', cliDesigns.gl[d].info + ' · switches right away, also with /theme in Glowline Code',
+      zeile('Design', [cliDesigns.gl[d].info, cliDesigns.gl[d].info + ' · switches right away, also with /theme in Glowline Code'],
         auswahlCli('glowline', 'design', Object.entries(cliDesigns.gl).map(([k2, x]) => [k2, x.name]), d, (n) => 'Glowline Code: ' + n + ' design'));
       const z = elem('div', 'cli-v-rahmen');
       z.appendChild(cliVorschau(cliDesigns.gl[d]));
@@ -1296,7 +1351,7 @@ function zeichneClis(box) {
       zeichneEinstellungen();
     });
     bs.append(bh, elem('span'));
-    const bz = zeile('Bubble', 'When you’re in another app, a drop at the top of the screen shows what ' + name + ' is doing and asks when it needs your OK'
+    const bz = zeile('Bubble', ['Shows what ' + name + ' does while you’re away', 'When you’re in another app, a drop at the top of the screen shows what ' + name + ' is doing and asks when it needs your OK']
       + (cfg.blase === 'aus' ? ' · turned off for all tools under General' : ''), bs);
     bz.classList.add('blase-zeile');
   }
@@ -1569,7 +1624,7 @@ async function appsStartseite() {
   if (nr !== appsSeiteNr) return;
   appsL = l;
   seiteLeer((box) => {
-    box.append(elem('p', 'cowork-info', 'Local web tools that run on your PC and open right inside Glowline. Pin the ones you use to the tool menu.'));
+    box.append(seitenKopf('Apps', 'Web tools that run on your PC, right inside Glowline.'));
     const teil = (titel, info) => {
       const k = elem('div', 'apps-teil'); k.append(elem('b', null, titel)); if (info) k.append(elem('small', null, info));
       const r = elem('div', 'apps-raster'); box.append(k, r); return r;
@@ -1611,7 +1666,7 @@ async function appsStartseite() {
       r.append(k);
       return k;
     };
-    const empf = teil('Recommended', 'popular projects that Glowline users and the Glowline team use a lot');
+    const empf = teil('Recommended', 'popular picks');
     for (const e of APPS_EMPFOHLEN) {
       const eigen = e.art !== 'artex' && appsL.find((a) => istEmpfehlung(e, a));
       const marke = elem('span', 'app-marke');
@@ -1622,7 +1677,7 @@ async function appsStartseite() {
       else if (eigen && !eigen.updateDa) { marke.textContent = 'added'; marke.classList.add('an'); }
     }
     // Add-ons: keine eigene Oberflaeche, sondern Befehle fuer die Agents im aktuellen Arbeitsordner
-    const addons = teil('Add-ons', 'extras for your coding agents, set up in your working folder' + (ordner ? ' (' + kurzPfad(ordner, 32) + ')' : ''));
+    const addons = teil('Add-ons', 'for your coding agents' + (ordner ? ' · ' + kurzPfad(ordner, 32) : ''));
     {
       const marke = elem('span', 'app-marke' + (spec.da ? ' an' : ''), spec.da ? 'set up' : 'not set up');
       marke.title = ordner ? (spec.da ? 'Set up in ' : 'Not set up in ') + ordner + (spec.da && spec.integrationen.length ? '\nfor: ' + spec.integrationen.join(', ') : '') : 'No working folder chosen yet';
@@ -1631,7 +1686,7 @@ async function appsStartseite() {
         los: (ev) => spec.da ? speckitAnleitung() : speckitEinrichten(ordner, ev.currentTarget),
         weg: spec.da ? { name: 'Spec Kit', titel: 'Remove Spec Kit from this folder – your specs stay', los: () => speckitEntfernen(ordner) } : null });
     }
-    const meine = teil('My apps', 'your own projects from a GitHub link – at your own risk');
+    const meine = teil('My apps', 'from a GitHub link, at your own risk');
     for (const a of appsL) {
       if (APPS_EMPFOHLEN.some((e) => istEmpfehlung(e, a))) continue;
       karte(meine, { name: a.name, quelle: a.quelle, knopf: 'Open', attr: ['app', a.id], los: () => appAnzeigen(a.id), pin: a.id, app: a, weg: a });

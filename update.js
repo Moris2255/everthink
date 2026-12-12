@@ -1,5 +1,6 @@
 // Auto-Update: neue Version auf GitHub finden, Installer laden, Pruefsumme (sha256) checken, still installieren.
-// cfg.updates: 'auto' = im Hintergrund laden, beim Beenden installieren (oder sofort per Knopf) | 'fragen' = nur melden | 'aus'
+// cfg.updates: 'auto' = im Hintergrund laden, beim Beenden installieren (oder sofort per Knopf) | 'sofort' = laden und neu starten,
+// sobald nichts laeuft (fuer den Entwickler: kein Klick mehr) | 'fragen' = nur melden | 'aus'
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -17,6 +18,7 @@ function init(hilfen) {
   setTimeout(() => automatisch(), 15000); // nicht gleich beim Start, erst wenn alles laeuft
   timer = setInterval(() => automatisch(), 6 * 3600 * 1000);
   setTimeout(blickSchleife, 20000);
+  setTimeout(aufraeumen, 90000); // der Installer vom letzten Update ist direkt nach dem Neustart oft noch gesperrt
 }
 
 // Bei "Automatic": alle 15 s ein schneller Blick, ob es eine neue Version gibt (Fenster zu/minimiert: alle 2 min).
@@ -25,7 +27,7 @@ function init(hilfen) {
 const SEITE = 'https://github.com/Moris2255/glowline/releases/latest';
 let blickTag = null, blickApi = 0;
 async function blick() {
-  if (modus() !== 'auto' || st.laedt || st.bereit) return;
+  if (!['auto', 'sofort'].includes(modus()) || st.laedt || st.bereit) return;
   const r = await fetch(SEITE, { method: 'HEAD', redirect: 'manual', headers: { 'user-agent': 'Glowline' }, signal: AbortSignal.timeout(8000) });
   const m = /\/tag\/(v?\d+\.\d+\.\d+)$/.exec(r.headers.get('location') || '');
   if (!m || m[1] === blickTag) return;
@@ -41,7 +43,7 @@ async function blickSchleife() {
   try { await blick(); blickFehler = 0; } catch { blickFehler = Math.min(blickFehler + 1, 6); }
   const sichtbar = !d.sichtbar || d.sichtbar();
   // offline/Fehler: langsamer werden (30 s, 60 s … bis 15 min), sobald es klappt wieder 15 s
-  const ms = blickFehler ? Math.min(15000 * 2 ** blickFehler, 900000) : sichtbar ? 15000 : 120000;
+  const ms = blickFehler ? Math.min(15000 * 2 ** blickFehler, 900000) : sichtbar || modus() === 'sofort' ? 15000 : 120000;
   setTimeout(blickSchleife, ms);
 }
 
@@ -61,7 +63,7 @@ function aufraeumen() {
 
 const stand = () => ({ version: d.version, modus: modus(), ...st });
 const melde = () => d.sende('update', stand());
-const modus = () => (['auto', 'fragen', 'aus'].includes(d.cfg().updates) ? d.cfg().updates : 'auto');
+const modus = () => (['auto', 'sofort', 'fragen', 'aus'].includes(d.cfg().updates) ? d.cfg().updates : 'auto');
 
 // 4.5.10 > 4.5.9
 function neuer(a, b) {
@@ -74,7 +76,21 @@ function neuer(a, b) {
 async function automatisch() {
   if (modus() === 'aus') return;
   await pruefen().catch(() => {});
-  if (st.neu && modus() === 'auto' && !st.bereit && !st.laedt) laden().catch(() => {});
+  if (st.neu && ['auto', 'sofort'].includes(modus()) && !st.bereit && !st.laedt) await laden().catch(() => {});
+  if (st.bereit && modus() === 'sofort') gleichInstallieren();
+}
+
+// 'sofort': fertig geladen → neu starten, sobald kein Agent arbeitet, nichts getippt wird und das Studio frei ist
+let wartet = null;
+function gleichInstallieren() {
+  if (wartet) return;
+  const versuch = () => {
+    wartet = null;
+    if (modus() !== 'sofort' || !st.bereit) return;
+    if (d.ruhig && !d.ruhig()) { wartet = setTimeout(versuch, 10000); return; }
+    if (installieren(true) && !d.test) d.beenden();
+  };
+  versuch();
 }
 
 async function pruefen() {
@@ -197,7 +213,7 @@ async function jetzt() {
 
 // beim Beenden: fertig geladenes Update (nur bei "auto") noch schnell still installieren
 function beimBeenden() {
-  if (modus() === 'auto' && st.bereit) installieren(false);
+  if (['auto', 'sofort'].includes(modus()) && st.bereit) installieren(false);
 }
 
-module.exports = { notizen, init, stand, pruefen, laden, abbrechen, jetzt, beimBeenden, neuer, aufraeumen, punkte };
+module.exports = { notizen, init, stand, pruefen, laden, abbrechen, jetzt, beimBeenden, neuer, aufraeumen, punkte, automatisch };

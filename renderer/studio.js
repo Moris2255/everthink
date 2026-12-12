@@ -100,14 +100,17 @@ async function zeigeStudio(bereich) {
   umschalterZeigen('studio');
   zeichneStudio();
   zeichneLeiste();
-  await ladeStudio();
+  await ladeStudio(true);
 }
 window.zeigeStudio = zeigeStudio;
 
-async function ladeStudio() {
+// beimOeffnen: die Wand wird zuerst mit der alten Liste gezeichnet – was inzwischen woanders entstanden ist
+// (z. B. ein Bild aus Cowork), soll beim Reinkommen nicht als „neu“ aufploppen, nur Ergebnisse waehrend man zusieht
+async function ladeStudio(beimOeffnen) {
   const [st, gal] = await Promise.all([window.api.studio().catch(() => null), window.api.studioGalerie().catch(() => [])]);
   sz.st = st;
   sz.galerie = gal;
+  if (beimOeffnen) wandBereich = null;
   if (ansicht === 'studio') zeichneStudio();
 }
 

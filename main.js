@@ -2228,10 +2228,10 @@ async function testLauf(ordner) {
       await js(`zeigeWorkspace('auto'); { const v = chat.verlaeufe[chat.modus] || (chat.verlaeufe[chat.modus] = []); v.length = 0; v.push({ role: 'user', content: 'Python Benachrichtigung?' }, { role: 'assistant', content: '# Benachrichtigungen\\n\\nNimm winotify.', modell: 'test', frage: 'Python Benachrichtigung?', notizen: [{ rel: 'Wissen/Python unter Windows.md', titel: 'Python unter Windows' }] }); } zeichneChat()`);
       await warte(800); await bild('gehirn-chat');
       const chips = await js(`[...document.querySelectorAll('.n-notizen button')].map((b) => b.textContent).join(',')`);
-      await js(`[...document.querySelectorAll('.n-fuss button')].find((b) => b.textContent === 'Save to Obsidian').click()`);
+      await js(`[...document.querySelectorAll('.n-fuss button')].find((b) => /^Save to Obsidian/.test(b.title)).click()`);
       await warte(800);
       const gesp = fs.existsSync(path.join(vault, 'Saved answers', 'Benachrichtigungen.md')) && /source: Glowline/.test(fs.readFileSync(path.join(vault, 'Saved answers', 'Benachrichtigungen.md'), 'utf8'));
-      console.log('GEHIRN FENSTER', chips === 'Python unter Windows' && gesp && (await js(`[...document.querySelectorAll('.n-fuss button')].some((b) => b.textContent === '✓ In Obsidian')`)) ? 'ok' : 'FEHLT chips=' + chips + ' gespeichert=' + gesp);
+      console.log('GEHIRN FENSTER', chips === 'Python unter Windows' && gesp && (await js(`[...document.querySelectorAll('.n-fuss button')].some((b) => /^In Obsidian/.test(b.title))`)) ? 'ok' : 'FEHLT chips=' + chips + ' gespeichert=' + gesp);
       // Obsidian-Knopf in der Leiste gibt es nicht mehr (An/Aus unter ⚙ Settings)
       console.log('GEHIRN SCHALTER', (await js(`!document.querySelector('#obsidian-chip')`)) ? 'ok' : 'FEHLT Knopf noch da');
       cfg.obsidian = 'aus';
@@ -3556,7 +3556,7 @@ async function testLauf(ordner) {
       const toolOk = codex.eff === 'MinLowMedHighXHigh' && codex.name === 'Effort · Codex' && codex.ultra && oc;
       // Settings: Schalter "Compact while idle"
       await js(`oeffneEinstellungen('agenten')`); await warte(600);
-      const einst = await js(`!!document.querySelector('.einst-leerlauf select') && document.querySelector('.einst-leerlauf select').value`);
+      const einst = await js(`!!document.querySelector('.einst-leerlauf input') && (document.querySelector('.einst-leerlauf input').checked ? 'an' : 'aus')`);
       await js(`schliesseBib()`);
       Object.assign(cfg, { effort: alt.effort, ultracode: alt.ultracode, autocompact: alt.autocompact, lmKontext: alt.lmKontext, leerlaufCompact: alt.leer });
       await js(`Object.assign(cfg, ${JSON.stringify({ effort: alt.effort, ultracode: alt.ultracode, autocompact: alt.autocompact, lmKontext: alt.lmKontext })}); 1`);
@@ -4271,7 +4271,7 @@ async function testLauf(ordner) {
       await js(`oeffneBib('cowork')`);
       await warte(2500);
       await bild('cw-modelle');
-      console.log('CW ROLLEN', await js(`[...document.querySelectorAll('#auto-rollen .rolle')].map((r) => r.querySelector('b').textContent + '=' + r.querySelector('select').selectedOptions[0].textContent).join(' | ')`));
+      console.log('CW ROLLEN', await js(`[...document.querySelectorAll('#auto-rollen [data-rolle]')].map((r) => r.querySelector('b').textContent + '=' + r.querySelector('.cw-wahl').textContent).join(' | ')`));
       console.log('CW GENANNT', await js(`['frag gemma: was ist 2+2', 'ask kat-coder to fix this', 'mach das mit dem Bild', 'mit python', 'hallo'].map((t) => t + ' -> ' + (genanntesModell(t) || '-')).join(' | ')`));
       await js(`schliesseBib(); setzeChatModell(${JSON.stringify(process.env.GLOWLINE_TEST_MODELL || 'lfm3:1.7b')})`);
       await warte(500);
@@ -4299,7 +4299,7 @@ async function testLauf(ordner) {
       await js(`oeffneBib('cowork')`);
       await warte(3500);
       await bild('cw-empfehlung');
-      console.log('CW EMPF', await js(`document.querySelector('.rollen-pc') ? document.querySelector('.rollen-pc').textContent : '-'`), '||', await js(`[...document.querySelectorAll('#auto-rollen .rolle')].map((r) => r.querySelector('b').textContent + ': ' + ((r.querySelector('.rolle-empf') || {}).textContent || '-') + ' ' + ((r.querySelector('.rolle-empf-name') || {}).textContent || '')).join(' | ')`));
+      console.log('CW EMPF', await js(`document.querySelector('.rollen-pc') ? document.querySelector('.rollen-pc').title : '-'`), '||', await js(`[...document.querySelectorAll('#auto-rollen [data-rolle]')].map((r) => (r.querySelector('.cw-wahl').click(), r.querySelector('b').textContent + ': ' + [...document.querySelectorAll('#cw-menue button')].filter((b) => /Best for your PC|Download/.test(b.textContent)).map((b) => b.textContent).join(', '))).join(' | ')`));
     }
     if (was.includes('profi')) {
       // Advanced-Modus: Schalter, Felder je Bereich, Werte landen im Auftrag (Auftrag wird nur abgefangen)
@@ -5773,10 +5773,10 @@ async function testLauf(ordner) {
     console.log('ORDNER ZEILE', await js(`document.querySelector('#einst .einst-pfad').textContent + ' | Knopf ' + [...document.querySelectorAll('#einst .anp-knopf')].map((b) => b.textContent).join(',')`));
     // Gehirn aus und wieder an: an startet die Obsidian-Installation, wenn Obsidian fehlt
     await js(`zeigeTab('agenten')`); await warte(600);
-    await js(`(() => { const s = document.querySelector('#einst .einst-gehirn select'); s.value = 'aus'; s.dispatchEvent(new Event('change')); })()`);
+    await js(`(() => { const s = document.querySelector('#einst .einst-gehirn input[type=checkbox]'); s.checked = false; s.dispatchEvent(new Event('change')); })()`);
     await warte(800);
     console.log('GEHIRN AUS', cfg.obsidian, gehirn.aktiv() === null ? 'ok' : 'FEHLT');
-    await js(`(() => { const s = document.querySelector('#einst .einst-gehirn select'); s.value = 'an'; s.dispatchEvent(new Event('change')); })()`);
+    await js(`(() => { const s = document.querySelector('#einst .einst-gehirn input[type=checkbox]'); s.checked = true; s.dispatchEvent(new Event('change')); })()`);
     await warte(4000);
     console.log('GEHIRN AN', cfg.obsidian, gehirn.aktiv() ? 'ok' : 'FEHLT', JSON.stringify(gehirn.obsidianStand()));
     await bild('e3-gehirn');
@@ -5799,6 +5799,38 @@ async function testLauf(ordner) {
     app.quit();
     return;
   }
+  if (process.env.GLOWLINE_TEST_NUR === 'seiten') {
+    // jede Settings-Seite fotografieren, von oben bis unten (GLOWLINE_TEST_SEITEN=allgemein,system … grenzt ein)
+    const nur = (process.env.GLOWLINE_TEST_SEITEN || 'allgemein,agenten,clis,apps,system,meine,laden,downloads,konten').split(',');
+    for (const t of nur) {
+      await js(`oeffneBib('${t}')`); await warte(2500);
+      const hoch = await js(`(() => { const s = [...document.querySelectorAll('#bib .bib-scroll, #bib .einst-scroll, #bib [class*="scroll"]')].find((e) => e.offsetParent && e.scrollHeight > e.clientHeight + 4); return s ? [s.scrollHeight, s.clientHeight] : [0, 0]; })()`);
+      const n = hoch[1] ? Math.min(6, Math.ceil(hoch[0] / hoch[1])) : 1;
+      for (let i = 0; i < n; i++) {
+        await js(`(() => { const s = [...document.querySelectorAll('#bib .bib-scroll, #bib .einst-scroll, #bib [class*="scroll"]')].find((e) => e.offsetParent && e.scrollHeight > e.clientHeight + 4); if (s) s.scrollTop = ${i} * s.clientHeight * .9; })()`);
+        await warte(500); await bild('s-' + t + '-' + i);
+      }
+      if (t === 'konten') { await js(`kontoOffen = 'openrouter'; zeichneKonten()`); await warte(1200); await bild('s-konten-auf'); }
+      console.log('SEITE', t, n);
+    }
+    app.quit();
+    return;
+  }
+  if (process.env.GLOWLINE_TEST_NUR === 'cweinst') {
+    // Settings → Cowork neu (ruhige Liste + Studio-Kacheln): Fotos, Menue direkt am Knopf, gekuerzte Modellnamen, nur Rasterhoehen
+    await js(`cfg.coworkModelle = [{ name: 'Qwen-4', id: 'lmstudio,qwen4-35b-a3b' }, { name: 'Qwen-4 Uncensored', id: 'lmstudio,qwen4-35b-a3b-uncensored' }, { name: 'Reasoning', id: 'ollama,gemma-4-12B-coder-fable5-composer2.5-v1-uncensored-heretic' }]; oeffneBib('cowork')`); await warte(3500);
+    await bild('cw1-oben');
+    console.log('KURZ', await js(`['ollama,gemma-4-12B-coder-fable5-composer2.5-v1-uncensored-heretic', 'ollama,qwen3-coder-abliterated:30b', 'ollama,lfm3:1.7b', 'lmstudio,qwen4-35b-a3b', 'lmstudio,qwen4-35b-a3b-uncensored', 'ollama,gpt-oss:20b', 'ollama,deepseek-r1:8b', 'hf.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF:Q4_K_M', 'ollama,qwen3-vl:8b'].map((i) => { const k = kurzModell(i); return k.n + (k.unz ? ' [U]' : ''); }).join(' | ')`));
+    console.log('ZEILEN', await js(`[...document.querySelectorAll('#auto-rollen .cw-zeile')].map((z) => z.querySelector('input') ? z.querySelector('input').value + '=' + z.querySelector('.cw-wahl').textContent : z.querySelector('b').textContent + (z.querySelector('.cw-wahl') ? '=' + z.querySelector('.cw-wahl').textContent : '')).join(' | ')`));
+    await js(`document.querySelector('[data-rolle="denker"] .cw-wahl').click()`); await warte(600); await bild('cw2-menue');
+    console.log('MENUE', await js(`(() => { const m = document.querySelector('#cw-menue'), k = document.querySelector('[data-rolle="denker"] .cw-wahl').getBoundingClientRect(), r = m.getBoundingClientRect(); return 'mitte ' + Math.round((r.left + r.width / 2) - (k.left + k.width / 2)) + ' abstand ' + Math.round(r.top > k.bottom ? r.top - k.bottom : k.top - r.bottom) + ' eintraege ' + m.querySelectorAll('button').length + ' sichtbar ' + !m.classList.contains('versteckt'); })()`));
+    console.log('HOEHEN', await js(`[...document.querySelectorAll('#auto-rollen button, #auto-rollen input, #cw-menue button')].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().height) + (Math.round(e.getBoundingClientRect().height) % 4 || ![28, 36, 44].includes(Math.round(e.getBoundingClientRect().height)) ? '=' + e.tagName + '.' + e.className + ':' + e.textContent.slice(0, 12) : '')).filter((h, i, a) => a.indexOf(h) === i).sort().join(',')`));
+    await js(`schliesseMenues(); document.querySelector('.cowork-seite').scrollTop = 99999`); await warte(900); await bild('cw3-unten');
+    await js(`document.querySelector('.cw-kachel').click()`); await warte(600); await bild('cw4-kachelmenue');
+    console.log('KACHELN', await js(`[...document.querySelectorAll('.cw-kachel')].map((k) => k.dataset.studio + ':' + (k.querySelector('.cw-bild') ? k.querySelector('.cw-bild').tagName : 'welle') + ':' + k.querySelector('b').textContent).join(' | ')`));
+    app.quit();
+    return;
+  }
   if (process.env.GLOWLINE_TEST_NUR === 'agenten') {
     // Subagents in Cowork: Erkennung, Einstellungen (Models → Cowork), ein echter Lauf mit einem kleinen lokalen Modell
     const klein = process.env.GLOWLINE_TEST_MODELL || 'ollama,lfm3:1.7b';
@@ -5808,7 +5840,7 @@ async function testLauf(ordner) {
     await js(`cfg.subagenten = ${JSON.stringify(cfg.subagenten)}; oeffneBib('cowork')`);
     await warte(3500);
     await bild('g1-einstellungen');
-    console.log('ZEILEN', await js(`[...document.querySelectorAll('#auto-rollen [data-subagent]')].map((z) => z.querySelector('b').textContent + ' = ' + z.querySelector('select').selectedOptions[0].textContent).join(' | ') + ' | Anzahl ' + [...document.querySelectorAll('.anzahl-knoepfe button')].map((b) => b.textContent + (b.classList.contains('an') ? '*' : '')).join(' ')`));
+    console.log('ZEILEN', await js(`[...document.querySelectorAll('#auto-rollen [data-subagent]')].map((z) => z.querySelector('b').textContent + ' = ' + z.querySelector('.cw-wahl').textContent).join(' | ') + ' | Anzahl ' + [...document.querySelectorAll('.anzahl-knoepfe button')].map((b) => b.textContent + (b.classList.contains('an') ? '*' : '')).join(' ')`));
     await js(`document.querySelector('.anzahl-knoepfe button[data-anzahl="3"]').click()`);
     await warte(1500);
     console.log('ANZAHL 3', cfg.subagenten.anzahl, await js(`[...document.querySelectorAll('.anzahl-knoepfe button.an')].map((b) => b.textContent).join()`));
@@ -5940,7 +5972,7 @@ async function testLauf(ordner) {
     })())`));
     console.log('ABSTAENDE', ab.reihe.split(',').every((x) => x === '4' || +x > 40) && ab.ablage.split(',').every((x) => x === '4') && ab.eingabeRand === '9,9,9,9' && ab.kopf === '0,0' && ab.ablageUnter === 12 && ab.titelUeber === 56 && ab.eingabeY === 426 ? 'ok' : 'FEHLT', JSON.stringify(ab));
     console.log('PFEIL', /^none \/ matrix\(-1, .*\) \/ none \/ matrix\(-1, .*\) \/ none$/.test(pf) ? 'ok' : 'FEHLT', pf);
-    const stile = await js(`(() => { const t = document.createElement('div'); t.innerHTML = '<div class="meine-zeile"></div><button class="hinweis-aktion"></button>'; document.body.append(t); const r = getComputedStyle(t.firstChild).display + '|' + getComputedStyle(t.lastChild).textDecorationLine; t.remove(); return r; })()`);
+    const stile = await js(`(() => { const t = document.createElement('div'); t.innerHTML = '<div class="cw-zeile meine-zeile"></div><button class="hinweis-aktion"></button>'; document.body.append(t); const r = getComputedStyle(t.firstChild).display + '|' + getComputedStyle(t.lastChild).textDecorationLine; t.remove(); return r; })()`);
     console.log('STILE DA', stile === 'flex|underline' ? 'ok' : 'FEHLT ' + stile);
     const titel = new Set();
     for (let i = 0; i < 6; i++) titel.add(await js(`(() => { leerTitel = null; zeichneChat(); return document.querySelector('.chat-leer h1').textContent; })()`));
@@ -6233,6 +6265,13 @@ if (!process.env.GLOWLINE_TEST && !app.requestSingleInstanceLock()) {
       ordner: process.env.GLOWLINE_TEST ? path.join(process.env.GLOWLINE_TEST, 'update') : path.join(app.getPath('userData'), 'update'),
       beenden: () => { wirklichBeenden = true; app.quit(); }, vorNeustart: merkeFensterFuerUpdate,
       sichtbar: () => !!win && !win.isDestroyed() && win.isVisible() && !win.isMinimized(),
+      // Updates „Right away“: erst neu starten, wenn kein Agent arbeitet/fragt, 30 s nichts getippt und das Studio frei ist
+      ruhig: () => {
+        const j = Date.now(), tabs = new Set([...blase.tabs.keys(), ...aktivitaet.keys()]);
+        for (const t of tabs) { if (agentZustand(t).art !== 'ruhe') return false; if (j - ((aktivitaet.get(t) || {}).ein || 0) < 30000) return false; }
+        const b = studio.beschaeftigt();
+        return !b.auftraege && !b.gpu && !b.laden;
+      },
     });
     hoeren.init({
       cfg: () => cfg, sende, ladeDatei: studio.ladeDatei, test: !!process.env.GLOWLINE_TEST,

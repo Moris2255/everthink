@@ -135,12 +135,6 @@ const mitMedien = () => chat.modus === 'auto' || chat.modus === 'chat';
 // Wie Cowork antwortet (Knopf links im Eingabefeld): '' = Auto, sonst immer diese Rolle. "Always think" = denker.
 Object.defineProperty(chat, 'immerDenken', { get: () => chat.rolle === 'denker', set: (v) => { if (v) chat.rolle = 'denker'; else if (chat.rolle === 'denker') chat.rolle = ''; } });
 const ROLLE_NAME = { schnell: 'Fast', coder: 'Code', denker: 'Reasoning', sehen: 'Vision' };
-const ROLLE_INFO = {
-  schnell: 'Small talk, quick questions – and it sorts every message and writes Studio prompts',
-  coder: 'Programming questions, code, error messages',
-  denker: 'Maths, planning, weighing options – thinks before answering',
-  sehen: 'Questions about an attached image',
-};
 
 // Verlaeufe ueberstehen einen Neustart (nur auf diesem PC, im Glowline-Profil)
 const SPEICHER = 'glowline-chats';
@@ -461,153 +455,223 @@ function zeichneFest() {
   m.insertAdjacentHTML('beforeend', PFEIL_AB);
 }
 
-// Modellfenster → Cowork: welches Modell wofuer, jede Rolle umstellbar
+// ---------------- Settings → Cowork: ruhige Liste (Entwurf entwuerfe/settings-a.html, Variante 1) ----------------
+// Jede Rolle = eine Zeile mit Symbol, Name, kurzem Satz und dem Modell als Pille; Studio = Bild-Kacheln.
+// Lange Modellnamen werden gekuerzt ("gemma-4-12B-coder-fable5-…-uncensored-heretic" -> "Gemma 4 Coder 12B" + Marke Uncensored),
+// der volle Name steht im Tooltip. Gewaehlt wird ueber ein Menue direkt am Knopf (#cw-menue).
+const CW_IKON = {
+  schnell: MODI_ANTWORT[1].i, coder: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>', denker: MODI_ANTWORT[3].i,
+  sehen: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  stern: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  leute: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/>',
+  krone: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', zu: IKON.zu,
+  chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  bild: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+  video: '<rect x="3" y="5" width="13" height="14" rx="3"/><path d="M16 10l5-3v10l-5-3"/>',
+  upscale: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="8.5" y="8.5" width="7" height="7" rx="1.5"/>',
+  stimme: '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/>',
+  studio: '<path d="M14 4l6 6-9 9H5v-6z"/><path d="M11 7l6 6"/>',
+};
+const cwSvg = (n) => `<svg viewBox="0 0 24 24">${CW_IKON[n]}</svg>`;
+const ROLLE_SATZ = { schnell: 'Small talk and quick answers', coder: 'Code and error messages', denker: 'Thinks before it answers', sehen: 'Questions about an image' };
+
+// Modellname kurz: Familie (+ Versionsnummer), hoechstens 2 Woerter (Coder, VL …), Groesse; Ballast (Quant, v1, fable5 …) faellt weg
+const KURZ_WEG = /^(instruct|it|chat|hf|gguf|latest|base|qat|gptq|awq|exl2|mlx|i1|ud|f16|bf16|f32|q\d\w*|v\d+(\.\d+)?|a\d+(\.\d+)?b|\d+(\.\d+)?)$/;
+function kurzModell(id) {
+  if (!id) return { n: '', unz: false };
+  const voll = modellAnzeige(id);
+  if (/\s/.test(voll) || !/[-_:]/.test(voll)) return { n: voll, unz: /uncensor|abliterat|heretic/i.test(voll) };
+  const t = voll.split(/[-_:]+/).filter(Boolean);
+  const gross = (w) => (/^(lfm|gpt|glm|vl|oss|moe|qwq|smol)\d*(\.\d+)?$/i.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1));
+  let n = gross(t[0]), i = 1, groesse = '', unz = false;
+  const worte = [];
+  if (/^\d+(\.\d+)?$/.test(t[1] || '')) { n += ' ' + t[1]; i = 2; }
+  for (; i < t.length; i++) {
+    const l = t[i].toLowerCase();
+    if (/^(abliterated|uncensored|heretic|unc)$/.test(l)) unz = true;
+    else if (/^\d+(\.\d+)?[bm]$/.test(l)) { if (!groesse) groesse = l.toUpperCase(); }
+    else if (KURZ_WEG.test(l)) continue;
+    else if (/^[a-z]{2,}$/.test(l) && worte.length < 2) worte.push(gross(l));
+    else if (/^[a-z]\d{1,2}$/.test(l) && worte.length < 2) worte.push(l.toUpperCase());
+  }
+  return { n: [n, ...worte, groesse].join(' '), unz };
+}
+const cwMarke = (text, art) => elem('i', 'cw-marke' + (art ? ' ' + art : ''), text);
+
+// Ein Menue fuer die ganze Seite, immer direkt am Knopf (darunter, passt es nicht: darueber)
+function cwMenue(knopf, eintraege) {
+  let m = $('#cw-menue');
+  if (!m) { m = elem('div', 'menue versteckt'); m.id = 'cw-menue'; m.addEventListener('mousedown', (e) => e.stopPropagation()); document.body.appendChild(m); }
+  const offen = !m.classList.contains('versteckt') && m._knopf === knopf;
+  for (const x of document.querySelectorAll('.menue')) x.classList.add('versteckt');
+  for (const k of document.querySelectorAll('.cw-wahl.offen, .cw-kachel.offen')) k.classList.remove('offen');
+  if (offen) return;
+  m.innerHTML = '';
+  for (const e of eintraege) {
+    if (e.gruppe) { m.appendChild(elem('div', 'm-gruppe', e.gruppe)); continue; }
+    const b = elem('button', e.an ? 'aktuell' : '');
+    b.insertAdjacentHTML('beforeend', e.an ? `<svg class="mm-haken" viewBox="0 0 24 24">${HAKEN}</svg>` : e.ikon ? `<svg viewBox="0 0 24 24">${e.ikon}</svg>` : '<i class="mm-platz"></i>');
+    b.append(elem('span', null, e.text));
+    if (e.unz) b.append(cwMarke('Uncensored'));
+    if (e.empf) b.append(cwMarke('Best for your PC', 'empf'));
+    if (e.info) b.append(elem('small', null, e.info));
+    if (e.titel) b.title = e.titel;
+    b.disabled = !!e.aus;
+    b.addEventListener('click', () => { m.classList.add('versteckt'); knopf.classList.remove('offen'); e.tun(); });
+    m.appendChild(b);
+  }
+  m._knopf = knopf;
+  m.classList.remove('versteckt');
+  knopf.classList.add('offen');
+  const k = knopf.getBoundingClientRect();
+  m.style.left = Math.round(Math.max(16, Math.min(k.left + k.width / 2 - m.offsetWidth / 2, innerWidth - 16 - m.offsetWidth))) + 'px';
+  const unten = innerHeight - k.bottom - 16 >= m.offsetHeight + 8;
+  m.style.top = Math.round(unten ? k.bottom + 8 : Math.max(16, k.top - 8 - m.offsetHeight)) + 'px';
+  m.style.transformOrigin = unten ? 'top center' : 'bottom center';
+}
+// Pille mit gekuerztem Modellnamen (+ Marke) und Pfeil; "Auto ·" leiser davor
+function cwWahl(id, autoText, oeffne) {
+  const b = elem('button', 'kreis text an cw-wahl');
+  const k = kurzModell(id);
+  if (autoText != null) b.append(elem('span', k.n ? 'cw-auto' : 'cw-n', k.n ? 'Auto ·' : 'Auto'));
+  if (k.n) b.append(elem('span', 'cw-n', k.n));
+  else if (autoText == null) b.append(elem('span', 'cw-n', 'Choose a model'));
+  if (k.unz) b.append(cwMarke('Uncensored'));
+  b.insertAdjacentHTML('beforeend', PFEIL_AB);
+  b.title = id ? modellAnzeige(id) : autoText || '';
+  b.addEventListener('mousedown', (e) => e.stopPropagation());
+  b.addEventListener('click', () => oeffne(b));
+  return b;
+}
+function cwZeile(ikon, name, satz, rechts) {
+  const z = elem('div', 'cw-zeile');
+  z.insertAdjacentHTML('beforeend', `<span class="cw-ikon">${cwSvg(ikon)}</span>`);
+  const kopf = elem('span', 'cw-kopf');
+  kopf.append(typeof name === 'string' ? elem('b', null, name) : name);
+  if (satz) kopf.append(elem('small', null, satz));
+  z.append(kopf, ...[].concat(rechts || []));
+  return z;
+}
+const cwAbschnitt = (box, titel, extra) => { const t = elem('div', 'cw-abschnitt', titel); if (extra) t.append(elem('small', null, extra)); box.appendChild(t); const l = elem('div', 'cw-liste'); box.appendChild(l); return l; };
+// Modelle fuers Menue: lokal (mit GB) und Cloud-Favoriten, wie im Modell-Menue von Cowork
+function cwModellEintraege(jetzt, waehle, empfId) {
+  const alle = alleModelle().filter((x) => !/^(abo|chatgpt),/.test(x.id) && !/embed/i.test(x.id));
+  const lokal = sortiere(alle.filter((x) => istLokal(x)));
+  const wolke = sortiere(alle.filter((x) => !istLokal(x) && (fav().includes(x.id) || x.id === jetzt)));
+  const raus = [];
+  for (const [name, l] of [['On your PC', lokal], ['Cloud', wolke]]) {
+    if (!l.length) continue;
+    raus.push({ gruppe: name });
+    for (const x of l) { const k = kurzModell(x.id); raus.push({ text: k.n, unz: k.unz, empf: x.id === empfId, info: x.size ? gb(x.size) : '', titel: modellAnzeige(x.id), an: x.id === jetzt, tun: () => waehle(x.id) }); }
+  }
+  if (jetzt && !alle.some((x) => x.id === jetzt)) { const k = kurzModell(jetzt); raus.splice(raus.length ? 1 : 0, 0, { text: k.n, unz: k.unz, an: true, titel: modellAnzeige(jetzt), tun: () => waehle(jetzt) }); }
+  return raus;
+}
+
 let rollenNr = 0;
 async function zeichneAutoRollen(neu) {
   const box = $('#auto-rollen');
   const nr = ++rollenNr;
-  const [r, l, emp, st] = await Promise.all([
+  const [r, l, emp, st, gal] = await Promise.all([
     window.api.autoRollen(neu).catch(() => null),
     liste ? Promise.resolve(liste) : window.api.models().catch(() => null),
     window.api.autoEmpfehlung().catch(() => null),
     window.api.studio().catch(() => null),
+    window.api.studioGalerie().catch(() => []),
   ]);
   if (nr !== rollenNr || !r) return;
   if (l) liste = l;
-  const auswahl = alleModelle().map((m) => m.id).filter((id) => !/^(abo|chatgpt),/.test(id));
   box.innerHTML = '';
-  if (emp) {
-    const pc = elem('div', 'rollen-pc');
-    pc.append('Your PC: ', elem('b', null, emp.pc), emp.stufe ? ' → recommended models: ' : '', emp.stufe ? elem('b', null, emp.stufe) : '');
-    box.appendChild(pc);
+  // Kopf: Titel, ein Satz, rechts das PC-Profil (volle Werte im Tooltip)
+  const kopf = elem('div', 'cw-seitenkopf');
+  const t = elem('div');
+  t.append(elem('h1', null, 'Cowork'), elem('p', null, 'Which model answers what. Auto lets Glowline decide.'));
+  t.title = 'Tip: name a model in your message (e.g. “ask gemma: …”) to use it just for that message.';
+  kopf.appendChild(t);
+  if (emp && emp.stufe) {
+    const pc = elem('span', 'cw-pc rollen-pc');
+    pc.innerHTML = cwSvg('chip');
+    pc.append(elem('span', null, 'Your PC'), elem('b', null, emp.stufe));
+    pc.title = emp.pc + ' → recommended models: ' + emp.stufe;
+    kopf.appendChild(pc);
   }
-  box.appendChild(elem('div', 'rollen-titel', 'Chat'));
+  box.appendChild(kopf);
+
+  const chatListe = cwAbschnitt(box, 'Chat');
   for (const rolle of Object.keys(ROLLE_NAME)) {
     const x = r.rollen[rolle] || { id: '', auto: true };
-    const z = elem('div', 'rolle');
-    const kopf = elem('span', 'rolle-kopf');
-    kopf.append(elem('b', null, ROLLE_NAME[rolle]), elem('small', null, ROLLE_INFO[rolle]));
-    z.appendChild(kopf);
-    const rechts = elem('div', 'rolle-rechts');
-    const s = elem('select');
-    const o = elem('option', null, 'Auto · ' + (x.auto && x.id ? modellAnzeige(x.id) : x.auto ? 'none installed' : '…'));
-    o.value = '';
-    s.appendChild(o);
-    for (const id of new Set([...(x.auto || !x.id ? [] : [x.id]), ...auswahl])) {
-      const e = elem('option', null, modellAnzeige(id));
-      e.value = id;
-      s.appendChild(e);
-    }
-    s.value = x.auto ? '' : x.id;
-    s.addEventListener('change', async () => {
-      await window.api.autoSetzen(rolle, s.value);
-      hinweis(ROLLE_NAME[rolle] + ': ' + (s.value ? modellAnzeige(s.value) : 'picked automatically'));
-      zeichneAutoRollen();
-    });
-    z.appendChild(s);
-    // Empfehlung fuer diesen PC: vorhanden -> eintragen, sonst aus der Ollama-Bibliothek laden
     const e = emp && emp.rollen[rolle];
-    if (e) {
-      const aktiv = e.id && x.id === e.id;
-      const key = 'bibliothek|' + e.name;
-      const laedt = downloads.has(key);
-      const k = elem('button', 'rolle-empf' + (aktiv ? ' an' : ''),
-        aktiv ? '✓ Recommended' : laedt ? 'Downloading…' : e.id ? 'Use recommended' : `Use recommended (${e.gb} GB)`);
-      k.title = `Recommended for your PC: ${e.name}` + (e.id ? '' : ` – downloads ${e.gb} GB with Ollama`);
-      k.disabled = aktiv || laedt || (!e.id && !emp.ollama);
-      k.addEventListener('click', async () => {
-        if (e.id) {
-          await window.api.autoSetzen(rolle, e.id);
-          hinweis(ROLLE_NAME[rolle] + ': ' + modellAnzeige(e.id));
-          zeichneAutoRollen();
-          return;
-        }
-        downloads.set(key, { ziel: 'bibliothek', repo: e.name, quant: '', rolle, status: 'starting…', completed: 0, total: Math.round(e.gb * 2 ** 30) });
-        window.api.download({ key, ziel: 'bibliothek', repo: e.name });
-        hinweis(`Downloading ${e.name} (${e.gb} GB) for ${ROLLE_NAME[rolle]}`);
-        zeichneDownloads();
-        zeichneAutoRollen();
-      });
-      const name = elem('small', 'rolle-empf-name', e.name);
-      rechts.append(k, name);
-    }
-    z.appendChild(rechts);
-    box.appendChild(z);
+    const setze = async (id) => { await window.api.autoSetzen(rolle, id); hinweis(ROLLE_NAME[rolle] + ': ' + (id ? kurzModell(id).n : 'picked automatically')); zeichneAutoRollen(); };
+    const knopf = cwWahl(x.id, x.auto ? 'Auto' : null, (k) => {
+      const eintraege = [{ text: 'Auto', info: x.auto && x.id ? 'now ' + kurzModell(x.id).n : 'Glowline picks', an: x.auto, ikon: IKON.funkeln, tun: () => setze('') }];
+      // Empfehlung fuer diesen PC, die noch fehlt: hier laden (Ollama-Bibliothek)
+      if (e && !e.id) {
+        const key = 'bibliothek|' + e.name, laedt = downloads.has(key);
+        eintraege.push({ gruppe: 'Best for your PC' }, {
+          text: kurzModell(e.name).n, info: laedt ? 'Downloading…' : `Download · ${e.gb} GB`, aus: laedt || !emp.ollama, titel: e.name + ' – downloads with Ollama',
+          ikon: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+          tun: () => {
+            downloads.set(key, { ziel: 'bibliothek', repo: e.name, quant: '', rolle, status: 'starting…', completed: 0, total: Math.round(e.gb * 2 ** 30) });
+            window.api.download({ key, ziel: 'bibliothek', repo: e.name });
+            hinweis(`Downloading ${e.name} (${e.gb} GB) for ${ROLLE_NAME[rolle]}`);
+            zeichneDownloads(); zeichneAutoRollen();
+          },
+        });
+      }
+      cwMenue(k, [...eintraege, ...cwModellEintraege(x.auto ? '' : x.id, setze, e && e.id)]);
+    });
+    const z = cwZeile(rolle, ROLLE_NAME[rolle], ROLLE_SATZ[rolle], knopf);
+    z.dataset.rolle = rolle;
+    chatListe.appendChild(z);
   }
-  meineModelleZeilen(box, auswahl);
-  subagentenZeilen(box, auswahl, r.rollen);
-  if (st) studioStandardZeilen(box, st);
+  meineModelleZeilen(box);
+  subagentenZeilen(box, r.rollen);
+  if (st) studioStandardZeilen(box, st, gal || []);
 }
 
 // Settings → Cowork → My models: bis zu 5 Modelle mit eigenem Namen; nur die stehen dann im Modell-Menue
 const MEINE_MAX = 5;
 const meineModelle = () => (Array.isArray(cfg.coworkModelle) ? cfg.coworkModelle : []).filter((x) => x && x.id).slice(0, MEINE_MAX);
-function meineModelleZeilen(box, auswahl) {
-  const titel = elem('div', 'rollen-titel', 'My models');
-  titel.appendChild(elem('small', null, ' – up to 5 models with your own names. Only these show up in “Pick a model”.'));
-  box.appendChild(titel);
+function meineModelleZeilen(box) {
+  const l = cwAbschnitt(box, 'My models', '· shown in “Pick a model”');
   // jede Aenderung liest die Liste frisch aus cfg (sonst ueberschreibt "Add model" einen eben getippten Namen mit dem alten Stand)
   const jetzt = () => (Array.isArray(cfg.coworkModelle) ? cfg.coworkModelle : []).slice(0, MEINE_MAX).map((x) => ({ ...x }));
   const alle = jetzt();
   const speichern = (neu, zeichneNeu) => { cfg.coworkModelle = neu; window.api.setConfig({ coworkModelle: neu }); zeichneLeiste(); if (zeichneNeu) zeichneAutoRollen(); };
   alle.forEach((x, i) => {
-    const z = elem('div', 'rolle meine-zeile');
-    const name = elem('input');
-    name.type = 'text'; name.placeholder = 'Name, e.g. Fast'; name.value = x.name || ''; name.maxLength = 24;
+    const name = elem('input', 'cw-name');
+    name.type = 'text'; name.placeholder = 'Give it a name'; name.value = x.name || ''; name.maxLength = 24; name.spellcheck = false;
     name.addEventListener('input', () => { const n = jetzt(); if (!n[i]) return; n[i].name = name.value.trim(); speichern(n); });
-    const s = elem('select');
-    const leer = elem('option', null, 'Choose a model…'); leer.value = ''; s.appendChild(leer);
-    for (const id of new Set([...(x.id ? [x.id] : []), ...auswahl])) { const o = elem('option', null, modellAnzeige(id)); o.value = id; s.appendChild(o); }
-    s.value = x.id || '';
-    s.addEventListener('change', () => { const n = jetzt(); if (!n[i]) return; n[i].id = s.value; speichern(n); });
-    const weg = elem('button', 'm-knopf', 'Remove');
-    weg.addEventListener('click', () => speichern(jetzt().filter((_, j) => j !== i), true));
-    z.append(name, s, weg);
-    box.appendChild(z);
+    // Modell waehlen – und ganz unten im selben Menue: Remove (kein eigener Knopf in der Zeile)
+    const knopf = cwWahl(x.id, null, (k) => cwMenue(k, [
+      ...cwModellEintraege(x.id, (id) => { const n = jetzt(); if (!n[i]) return; n[i].id = id; speichern(n, true); }),
+      { gruppe: ' ' },
+      { text: 'Remove from my models', ikon: CW_IKON.zu, tun: () => speichern(jetzt().filter((_, j) => j !== i), true) },
+    ]));
+    const z = cwZeile('stern', name, null, knopf);
+    z.classList.add('meine-zeile');
+    l.appendChild(z);
   });
   if (alle.length < MEINE_MAX) {
-    const dazu = elem('button', 'm-knopf meine-dazu', alle.length ? '+ Add model' : '+ Add your first model');
+    const dazu = cwZeile('plus', alle.length ? 'Add model' : 'Add your first model');
+    dazu.classList.add('cw-neu', 'meine-dazu');
+    dazu.tabIndex = 0;
     dazu.addEventListener('click', () => { const n = jetzt(); if (n.length < MEINE_MAX) speichern([...n, { name: '', id: '' }], true); });
-    box.appendChild(dazu);
+    l.appendChild(dazu);
   }
 }
 
-// Subagents: welches Modell die Agents nehmen, wer aufteilt und zusammenfuegt, wie viele es normalerweise sind
-function subagentenZeilen(box, auswahl, rollen) {
+// Subagents: wie viele, welches Modell die Agents nehmen, wer aufteilt und zusammenfuegt
+function subagentenZeilen(box, rollen) {
   const sa = cfg.subagenten || {};
-  const titel = elem('div', 'rollen-titel', 'Subagents');
-  titel.appendChild(elem('small', null, ' – say “launch 2 subagents and build …” or type /agents 2 …'));
-  box.appendChild(titel);
+  const l = cwAbschnitt(box, 'Subagents');
   const setze = async (patch, text) => {
     cfg.subagenten = { ...(cfg.subagenten || {}), ...patch };
     await window.api.setConfig({ subagenten: cfg.subagenten });
     hinweis(text);
     zeichneAutoRollen();
   };
-  const zeile = (name, info, wahl, autoText, schluessel, rechtsText) => {
-    const z = elem('div', 'rolle');
-    z.dataset.subagent = schluessel;
-    const kopf = elem('span', 'rolle-kopf');
-    kopf.append(elem('b', null, name), elem('small', null, info));
-    const s = elem('select');
-    const o = elem('option', null, autoText);
-    o.value = '';
-    s.appendChild(o);
-    for (const id of new Set([...(sa[schluessel] ? [sa[schluessel]] : []), ...wahl])) {
-      const e = elem('option', null, modellAnzeige(id));
-      e.value = id;
-      s.appendChild(e);
-    }
-    s.value = sa[schluessel] || '';
-    s.addEventListener('change', () => setze({ [schluessel]: s.value }, name + ': ' + (s.value ? modellAnzeige(s.value) : 'picked automatically')));
-    const rechts = elem('div', 'rolle-rechts');
-    rechts.appendChild(rechtsText);
-    z.append(kopf, s, rechts);
-    box.appendChild(z);
-  };
-  // Anzahl als kleine Knopfleiste 1–4
-  const leiste = elem('div', 'agenten-anzahl');
-  leiste.appendChild(elem('small', null, 'Agents by default'));
   const knoepfe = elem('div', 'anzahl-knoepfe');
   for (const k of [1, 2, 3, 4]) {
     const b = elem('button', (sa.anzahl || 2) === k ? 'an' : null, String(k));
@@ -615,63 +679,89 @@ function subagentenZeilen(box, auswahl, rollen) {
     b.addEventListener('click', () => setze({ anzahl: k }, `Subagents: ${k} by default`));
     knoepfe.appendChild(b);
   }
-  leiste.appendChild(knoepfe);
-  zeile('Agents', 'The model every subagent works with', auswahl,
-    'Auto · per part (' + [rollen.coder, rollen.denker].map((x) => (x && x.id ? modellAnzeige(x.id) : '–')).filter((v, i, a) => a.indexOf(v) === i).join(' / ') + ')', 'modell', leiste);
-  const lokal = elem('small', 'rolle-empf-name', 'Local models take turns, cloud models run at the same time');
-  zeile('Lead', 'Splits the task and merges the results', auswahl,
-    'Auto · ' + (rollen.denker && rollen.denker.id ? modellAnzeige(rollen.denker.id) : 'Reasoning model'), 'leiter', lokal);
+  const anz = cwZeile('leute', 'Agents', 'How many work at once – or say “launch 3 subagents …”', knoepfe);
+  anz.title = 'Say “launch 2 subagents and build …” or type /agents 2 …';
+  l.appendChild(anz);
+  const modellZeile = (ikon, name, satz, schluessel, autoId, autoTitel) => {
+    const id = sa[schluessel] || '';
+    const k = cwWahl(id || autoId, id ? null : autoTitel, (kn) => cwMenue(kn, [
+      { text: 'Auto', info: autoTitel, an: !id, ikon: IKON.funkeln, tun: () => setze({ [schluessel]: '' }, name + ': picked automatically') },
+      ...cwModellEintraege(id, (neu) => setze({ [schluessel]: neu }, name + ': ' + kurzModell(neu).n)),
+    ]));
+    const z = cwZeile(ikon, name, satz, k);
+    z.dataset.subagent = schluessel;
+    l.appendChild(z);
+  };
+  const teile = [rollen.coder, rollen.denker].map((x) => (x && x.id ? kurzModell(x.id).n : '')).filter((v, i, a) => v && a.indexOf(v) === i);
+  modellZeile('coder', 'Agent model', 'The model every subagent works with', 'modell', '', 'per part' + (teile.length ? ': ' + teile.join(' / ') : ''));
+  modellZeile('krone', 'Lead', 'Splits the task and merges the results', 'leiter', rollen.denker && rollen.denker.id || '', 'the Reasoning model');
 }
 
-// Studio-Standardmodelle: was Cowork (und das Studio beim Oeffnen) fuer Bilder, Videos, Upscale und Stimme nimmt
-const STUDIO_ROLLE = { bild: ['Images', '“draw a cat”, logos, photos'], video: ['Video', '“make a video of …”, animate an image'], upscale: ['Upscale', 'make an image or video sharper'], stimme: ['Voice', '“read this out”, voice-overs'] };
+// Studio-Standardmodelle als Bild-Kacheln: Bild/Video/Upscale zeigen die letzte eigene Arbeit, Stimme eine Klangwelle
+const STUDIO_ROLLE = { bild: 'Images', video: 'Video', upscale: 'Upscale', stimme: 'Voice' };
 function studioAuto(st, art) {
   const bereit = Object.values(st.modelle).filter((m) => m.art === art && m.da && !m.wolke);
   return (art === 'bild' && bereit.find((m) => m.id === 'z-image')) || bereit[0] || null;
 }
-function studioStandardZeilen(box, st) {
-  const titel = elem('div', 'rollen-titel', 'Studio');
-  titel.appendChild(elem('small', null, st.eingerichtet ? ' – used when you ask Cowork for an image, video or voice, and picked first in Studio' : ' – set up the Studio once to make images, videos and voices'));
-  box.appendChild(titel);
+function cwHintergrund(art, gal) {
+  const dateien = gal.map((g) => g.datei);
+  const istVideo = (d) => /\.(mp4|webm)$/i.test(d), istBild = (d) => /\.(png|jpe?g|webp)$/i.test(d), istUp = (d) => /[\\/]upscale[\\/]/i.test(d);
+  const f = art === 'bild' ? dateien.find((d) => istBild(d) && !istUp(d))
+    : art === 'video' ? dateien.find(istVideo)
+      : art === 'upscale' ? dateien.find((d) => istUp(d) && istBild(d)) || dateien.filter((d) => istBild(d) && !istUp(d))[1] || dateien.find(istBild) : null;
+  if (art === 'stimme' || !f) {
+    // Klangwelle statt Foto (passt zu Stimme) – auch Platzhalter, solange es noch keine Bilder gibt
+    const w = elem('div', 'cw-welle');
+    const hoehen = [18, 34, 52, 70, 44, 86, 60, 96, 72, 48, 80, 58, 90, 40, 66, 28, 50, 76, 36, 22, 44, 62, 30, 16];
+    w.innerHTML = hoehen.map((h, i) => `<i style="height:${h}%;animation-delay:${(i * 0.09).toFixed(2)}s"></i>`).join('');
+    return w;
+  }
+  if (istVideo(f)) { const v = elem('video', 'cw-bild'); v.src = 'glowline://datei/?f=' + encodeURIComponent(f) + '#t=1'; v.muted = true; v.preload = 'metadata'; v.playsInline = true; return v; }
+  const i = elem('img', 'cw-bild'); i.src = 'glowline://datei/?f=' + encodeURIComponent(f); i.loading = 'lazy'; i.alt = ''; return i;
+}
+function studioStandardZeilen(box, st, gal) {
+  box.appendChild(elem('div', 'cw-abschnitt', 'Studio'));
+  const raster = elem('div', 'cw-kacheln');
+  box.appendChild(raster);
   const std = cfg.studioStandard || {};
-  for (const [art, [name, info]] of Object.entries(STUDIO_ROLLE)) {
+  for (const [art, name] of Object.entries(STUDIO_ROLLE)) {
     const modelle = Object.values(st.modelle).filter((m) => m.art === art);
     if (!modelle.length) continue;
-    const z = elem('div', 'rolle');
-    z.dataset.studio = art;
-    const kopf = elem('span', 'rolle-kopf');
-    kopf.append(elem('b', null, name), elem('small', null, info));
-    z.appendChild(kopf);
-    const s = elem('select');
     const auto = studioAuto(st, art);
-    const o = elem('option', null, 'Auto · ' + (auto ? auto.name : 'nothing downloaded'));
-    o.value = '';
-    s.appendChild(o);
-    for (const m of modelle) {
-      const e = elem('option', null, m.name + (m.wolke ? (m.da ? ' · cloud, paid' : ' · needs a key') : m.da ? '' : ' · not downloaded'));
-      e.value = m.id;
-      e.disabled = !m.da;
-      s.appendChild(e);
-    }
     const jetzt = modelle.find((m) => m.id === std[art] && m.da);
-    s.value = jetzt ? jetzt.id : '';
-    s.addEventListener('change', async () => {
-      cfg.studioStandard = { ...(cfg.studioStandard || {}), [art]: s.value };
+    const k = elem('div', 'cw-kachel');
+    k.dataset.studio = art;
+    k.tabIndex = 0;
+    k.appendChild(cwHintergrund(art, gal));
+    k.insertAdjacentHTML('beforeend', `<span class="cw-ikon">${cwSvg(art)}</span>`);
+    const unten = elem('div', 'cw-kachel-text');
+    const modellText = !st.eingerichtet ? (st.fern ? 'Set up on your PC' : 'Set up Studio') : (jetzt || auto) ? (jetzt || auto).name : 'Nothing downloaded';
+    unten.append(elem('small', null, name + (jetzt || !st.eingerichtet ? '' : ' · Auto')), elem('b', null, modellText));
+    k.appendChild(unten);
+    k.title = (jetzt || auto || modelle[0]).info || '';
+    const oeffneStudio = () => { schliesseBib(); zeigeStudio(art); };
+    const setze = async (id) => {
+      cfg.studioStandard = { ...(cfg.studioStandard || {}), [art]: id };
       await window.api.setConfig({ studioStandard: cfg.studioStandard });
       if (sz.felder[art] && 'modell' in sz.felder[art]) sz.felder[art].modell = '';
-      const m = modelle.find((x) => x.id === s.value);
+      const m = modelle.find((x) => x.id === id);
       hinweis(name + ': ' + (m ? m.name + (m.wolke ? ' (cloud – costs money per use)' : '') : 'picked automatically'));
       zeichneAutoRollen();
+    };
+    k.addEventListener('mousedown', (e) => e.stopPropagation());
+    k.addEventListener('click', () => {
+      if (!st.eingerichtet) return oeffneStudio();
+      const fehlen = modelle.filter((m) => !m.da && !m.wolke).length;
+      cwMenue(k, [
+        { text: 'Auto', info: auto ? auto.name : 'nothing downloaded', an: !jetzt, ikon: IKON.funkeln, tun: () => setze('') },
+        { gruppe: 'Models' },
+        ...modelle.map((m) => ({ text: m.name, info: m.wolke ? (m.da ? 'Cloud, paid' : 'Needs a key') : m.da ? '' : 'Not downloaded', aus: !m.da, an: jetzt && jetzt.id === m.id, titel: m.info || '', tun: () => setze(m.id) })),
+        { gruppe: ' ' },
+        { text: fehlen && !st.fern ? `Get more models (${fehlen})` : 'Open in Studio', ikon: CW_IKON.studio, tun: oeffneStudio },
+      ]);
     });
-    z.appendChild(s);
-    const rechts = elem('div', 'rolle-rechts');
-    const fehlen = modelle.filter((m) => !m.da && !m.wolke).length;
-    const k = elem('button', 'rolle-empf', !st.eingerichtet ? (st.fern ? 'Set up on your PC' : 'Set up Studio') : fehlen && !st.fern ? `Get models (${fehlen})` : 'Open in Studio');
-    k.title = !st.eingerichtet ? 'Opens the Studio – click “Set up” there' : fehlen ? 'Opens Studio, where you can download more models' : 'Opens this part of the Studio';
-    k.addEventListener('click', () => { schliesseBib(); zeigeStudio(art); });
-    rechts.append(k, elem('small', 'rolle-empf-name', (jetzt || auto || modelle[0]).info || ''));
-    z.appendChild(rechts);
-    box.appendChild(z);
+    k.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); k.click(); } });
+    raster.appendChild(k);
   }
 }
 
@@ -1346,12 +1436,15 @@ async function zeichneKette(box) {
   if (!k) return;
   ketteStand = k;
   const an = k.modus !== 'aus';
-  gruppe(box, 'Cloud chain');
+  { const g = elem('div', 'cw-abschnitt', 'Cloud chain'); g.append(elem('small', null, 'free models, one after another')); box.appendChild(g); }
   const kopf = elem('div', 'kette-kopf');
   const t = elem('div', 'k-text');
-  t.append(elem('b', null, 'Free cloud models, one after another'),
-    elem('small', null, 'When one provider hits its limit, the next one gets the same request with the whole conversation. Pick “Cloud chain” as the model in any tab.'));
-  kopf.append(t, ketteModusKnoepfe(k.modus));
+  const ik = elem('div', 'cw-ikon');
+  ik.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
+  const u = elem('small', null, 'When one hits its limit, the next one takes over');
+  u.title = 'When one provider hits its limit, the next one gets the same request with the whole conversation. Pick “Cloud chain” as the model in any tab.';
+  t.append(elem('b', null, 'Free cloud models'), u);
+  kopf.append(ik, t, ketteModusKnoepfe(k.modus));
   box.appendChild(kopf);
   if (!an) return;
   const liste2 = elem('div', 'kette-liste');
@@ -1490,68 +1583,91 @@ async function zeichneKetteMini(neuHolen) {
   }
 }
 
+// Settings → Accounts im Cowork-Look: Abos und API-Schluessel als ruhige Listen. Das Feld fuer den Schluessel
+// klappt erst auf, wenn man „Add key“ / „Change“ drueckt – vorher nur Name, wofuer, Stand.
+let kontoOffen = '';
 async function zeichneKonten() {
   const box = $('#konten-liste');
   const st = await window.api.konten().catch(() => ({}));
   box.innerHTML = '';
+  box.classList.add('konten-seite');
+  box.appendChild(seitenKopf('Accounts', 'Your logins and API keys – keys stay encrypted on this PC.'));
   await zeichneKette(box);
-  gruppe(box, 'Subscriptions – use your own login');
+  const liste = (titel, info) => {
+    const k = elem('div', 'cw-abschnitt', titel);
+    if (info) k.append(elem('small', null, info));
+    box.append(k);
+    return box.appendChild(elem('div', 'cw-liste konten-karte'));
+  };
+  const zeile = (l, buchstabe, name, unter, ...rechts) => {
+    const z = elem('div', 'cw-zeile konto');
+    const i = elem('div', 'cw-ikon k-buchstabe', buchstabe);
+    const t = elem('div', 'cw-kopf k-text');
+    t.append(elem('b', null, name), elem('small', null, unter));
+    z.append(i, t, ...rechts.filter(Boolean));
+    l.appendChild(z);
+    return z;
+  };
+  const abosL = liste('Subscriptions', 'your own login');
   const abos = [
-    { id: 'abo', name: 'Claude subscription', wo: 'Claude Code (Pro / Max)', tool: 'claude', model: 'abo,sonnet', an: st.abo && st.abo.angemeldet },
-    { id: 'chatgpt', name: 'ChatGPT account', wo: 'Codex (Plus / Pro)', tool: 'codex', model: 'chatgpt,standard', an: st.chatgpt && st.chatgpt.angemeldet },
+    { id: 'abo', name: 'Claude subscription', wo: 'Claude Code · Pro / Max', b: 'C', tool: 'claude', model: 'abo,sonnet', an: st.abo && st.abo.angemeldet },
+    { id: 'chatgpt', name: 'ChatGPT account', wo: 'Codex · Plus / Pro', b: 'G', tool: 'codex', model: 'chatgpt,standard', an: st.chatgpt && st.chatgpt.angemeldet },
   ];
   for (const a of abos) {
-    const z = elem('div', 'konto');
-    const t = elem('div', 'k-text');
-    t.append(elem('b', null, a.name), elem('small', null, `Works in ${a.wo}. ${a.an ? 'You are logged in.' : 'Not logged in yet.'}`));
-    const s = elem('span', 'k-status' + (a.an ? ' an' : ''), a.an ? '✓ connected' : '–');
-    const b = elem('button', 'm-knopf', a.an ? 'Use in ' + WERKZEUG_NAME[a.tool] : 'Log in');
+    const s = elem('i', 'cw-marke k-status' + (a.an ? ' empf an' : ''), a.an ? 'Connected' : 'Not logged in');
+    const b = elem('button', 'kreis text an', a.an ? 'Open ' + WERKZEUG_NAME[a.tool] : 'Log in');
+    b.title = a.an ? 'Start ' + WERKZEUG_NAME[a.tool] + ' with this account' : WERKZEUG_NAME[a.tool] + ' will ask you to log in';
     b.addEventListener('click', () => {
       schliesseBib();
       zeigeTerminal();
       starteSitzung({ tool: a.tool, model: a.model });
       if (!a.an) hinweis(`${WERKZEUG_NAME[a.tool]} will ask you to log in`);
     });
-    z.append(t, s, b);
-    box.appendChild(z);
+    zeile(abosL, a.b, a.name, a.wo, s, b);
   }
-  gruppe(box, 'API keys – pay per use, encrypted on this PC');
+  const keysL = liste('API keys', 'pay per use');
   for (const k of KONTEN) {
     const info = st[k.id] || {};
-    const z = elem('div', 'konto');
-    const t = elem('div', 'k-text');
-    t.append(elem('b', null, k.name), elem('small', null, k.wo));
-    const s = elem('span', 'k-status' + (info.gesetzt ? ' an' : ''), info.gesetzt ? '✓ ••••' + info.ende : '–');
+    const offen = kontoOffen === k.id;
+    const s = info.gesetzt ? elem('i', 'cw-marke empf k-status an', '••••' + info.ende) : elem('i', 'k-status versteckt');
+    const auf = elem('button', 'kreis text an', offen ? 'Cancel' : info.gesetzt ? 'Change' : 'Add key');
+    auf.addEventListener('click', () => { kontoOffen = offen ? '' : k.id; zeichneKonten(); });
+    const z = zeile(keysL, k.name.replace(/^x/, 'X')[0].toUpperCase(), k.name, k.wo, s, auf);
+    z.dataset.konto = k.id;
+    if (!offen) continue;
+    // aufgeklappt: Feld + Speichern (+ Entfernen) + wo es den Schluessel gibt
     const eingabe = elem('input');
     eingabe.type = 'password';
-    eingabe.placeholder = info.gesetzt ? 'Replace key…' : 'Paste key…';
+    eingabe.placeholder = info.gesetzt ? 'Paste a new key' : 'Paste your ' + k.name + ' key';
     eingabe.spellcheck = false;
-    const speichern = elem('button', 'm-knopf', 'Save');
+    const speichern = elem('button', 'kreis text an', 'Save');
     const fertig = async (wert) => {
       try {
         await window.api.kontoSetzen(k.id, wert);
         hinweis(wert ? k.name + ' key saved' : k.name + ' key removed');
         liste = await window.api.models();
       } catch (e) { hinweis(fehlerText(e)); }
+      kontoOffen = '';
       zeichneKonten();
     };
     speichern.addEventListener('click', () => { if (eingabe.value.trim()) fertig(eingabe.value); });
-    eingabe.addEventListener('keydown', (e) => { if (e.key === 'Enter' && eingabe.value.trim()) fertig(eingabe.value); });
-    const aktion = elem('div', 'k-aktion');
+    eingabe.addEventListener('keydown', (e) => { if (e.key === 'Enter' && eingabe.value.trim()) fertig(eingabe.value); if (e.key === 'Escape') { kontoOffen = ''; zeichneKonten(); } });
+    const aktion = elem('div', 'cw-zeile k-aktion');
     aktion.append(eingabe, speichern);
     if (info.gesetzt) {
-      const weg = elem('button', 'm-knopf', 'Remove');
+      const weg = elem('button', 'kreis text an', 'Remove');
       weg.addEventListener('click', () => {
         if (!weg.classList.contains('sicher')) { weg.classList.add('sicher'); weg.textContent = 'Yes, remove'; return; }
         fertig('');
       });
       aktion.appendChild(weg);
     }
-    const l = elem('button', 'k-link', 'Get a key ↗');
+    const l = elem('button', 'kreis text an k-hol', 'Get a key');
+    l.title = k.link;
     l.addEventListener('click', () => window.api.link(k.link));
     aktion.appendChild(l);
-    z.append(t, s, aktion);
-    box.appendChild(z);
+    z.after(aktion);
+    setTimeout(() => eingabe.focus(), 0);
   }
-  box.appendChild(elem('div', 'm-fuss', 'Keys are encrypted with your Windows login and only sent to their provider. Subscriptions stay inside the official tools, Glowline never reads your login.'));
+  box.appendChild(elem('p', 'konten-fuss', 'Keys are only sent to their provider. Subscriptions stay inside the official tools – Glowline never reads your login.'));
 }
