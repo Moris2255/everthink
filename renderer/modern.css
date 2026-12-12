@@ -1208,7 +1208,7 @@ html.modern #leiste .werte > #update-chip:hover { background: #333; }
 html.modern #update-chip > .punkt, html.modern #update-text { display: none; }
 html.modern #leiste #update-ikon { display: flex; position: static; width: 16px; height: 16px; overflow: visible; }
 html.modern #update-ikon > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-html.modern #update-ikon .up-punkt { position: absolute; top: 0; right: 0; width: var(--a-2); height: var(--a-2); border-radius: 50%; background: #3b8cff; box-shadow: 0 0 0 2px var(--bg2); } /* Badge an der Ecke des Kreises, Pfeil bleibt mittig */
+html.modern #update-ikon .up-punkt { position: absolute; top: 2px; right: 2px; width: var(--a-2); height: var(--a-2); border-radius: 50%; background: #3b8cff; box-shadow: 0 0 0 2px var(--bg2); } /* Badge genau auf dem Kreisrand (45°), Pfeil bleibt mittig */
 html.modern #update-ikon svg.up-ring { transform: rotate(-90deg); }
 html.modern #update-ikon .up-ring circle { fill: none; stroke-width: 2.4; }
 html.modern #update-ikon .up-spur { stroke: color-mix(in srgb, var(--weiss) 22%, transparent); }

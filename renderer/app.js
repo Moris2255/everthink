@@ -3248,7 +3248,8 @@ window.api.onStatus((s) => {
 let updStand = null;
 // Cowork/Studio: kein Pop-up, nur ein kleines Symbol neben dem Zahnrad – Pfeil + blauer Punkt (neue Version),
 // Ring der sich fuellt (laedt), Neustart-Pfeil + blauer Punkt (fertig). Patch Notes stehen in Settings → System.
-const UP_PFEIL = '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>';
+// optisch mittig: die Schale unten ist schwerer als der Pfeil oben, darum sitzt das Symbol 1,2 Einheiten hoeher (Mitte zwischen Umriss und Schwerpunkt)
+const UP_PFEIL = '<svg viewBox="0 0 24 24"><g transform="translate(0 -1.2)"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></g></svg>';
 const UP_NEU = '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
 const UP_UMFANG = 2 * Math.PI * 8;
 // Symbol fuer Cowork/Studio-Kopf UND den runden Update-Knopf in der Leiste (Modern)

@@ -3645,6 +3645,32 @@ async function testLauf(ordner) {
           const m = (a, b) => Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2) <= 0.6 && Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) <= 0.6;
           return [u.width === z.width && u.height === z.height, Math.round(z.left - u.right), u.top === z.top, m(i, u), m(g, z)].join('/'); })()`));
       }
+      // Pixel-Messung: Symbol im Update-Knopf (und zum Vergleich im Zahnrad) – Umriss-Mitte UND optischer Schwerpunkt
+      // der hellen Pixel muessen in der Kreismitte liegen (blauer Punkt zaehlt nicht mit)
+      const mitteMessen = async (sel) => {
+        win.webContents.invalidate(); await warte(300); const img = win.letztesBild; if (!img) return null;
+        const r = JSON.parse(await js(`JSON.stringify((() => { const b = $('${sel}').getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, iw: innerWidth }; })())`));
+        const gr = img.getSize(), k = gr.width / r.iw, bm = img.toBitmap(), X0 = Math.floor(r.x * k) - 2, Y0 = Math.floor(r.y * k) - 2, W = Math.ceil(r.w * k) + 4, H = Math.ceil(r.h * k) + 4;
+        // der Kreis selbst aus den Pixeln (Kreisflaeche #2a2a2a ist heller als die Leiste #171717)
+        let kx0 = 1e9, kx1 = -1, ky0 = 1e9, ky1 = -1;
+        for (let y = Y0; y < Y0 + H; y++) for (let x = X0; x < X0 + W; x++) { const i = (y * gr.width + x) * 4; if ((bm[i] + bm[i + 1] + bm[i + 2]) / 3 >= 33 && bm[i] - bm[i + 2] <= 40) { kx0 = Math.min(kx0, x); kx1 = Math.max(kx1, x + 1); ky0 = Math.min(ky0, y); ky1 = Math.max(ky1, y + 1); } }
+        const x0 = kx0, y0 = ky0, w = kx1 - kx0, h = ky1 - ky0;
+        let sw = 0, sx = 0, sy = 0, minX = 1e9, maxX = -1, minY = 1e9, maxY = -1;
+        for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+          const i = (y * gr.width + x) * 4, B = bm[i], G = bm[i + 1], R = bm[i + 2];
+          if (B - R > 40) continue; // blauer Badge-Punkt
+          const hell = (R + G + B) / 3 - 60; if (hell <= 20) continue;
+          sw += hell; sx += hell * (x - x0 + 0.5); sy += hell * (y - y0 + 0.5);
+          if (hell > 90) { minX = Math.min(minX, x - x0); maxX = Math.max(maxX, x - x0 + 1); minY = Math.min(minY, y - y0); maxY = Math.max(maxY, y - y0 + 1); }
+        }
+        const r1 = (v) => Math.round(v / k * 10) / 10;
+        return { schwer: [r1(sx / sw - w / 2), r1(sy / sw - h / 2)], umriss: [r1((minX + maxX) / 2 - w / 2), r1((minY + maxY) / 2 - h / 2)] };
+      };
+      const upMitte = {};
+      for (const art of ['neu', 'bereit']) { await js(`$('#update-chip').classList.remove('versteckt'); upIkon($('#update-ikon'), '${art}', 0); 1`); upMitte[art] = await mitteMessen('#update-chip'); }
+      upMitte.zahnrad = await mitteMessen('#einst-chip');
+      const upMOk = ['neu', 'bereit'].every((a) => upMitte[a] && upMitte[a].schwer.every((v) => Math.abs(v) <= 1.25) && upMitte[a].umriss.every((v) => Math.abs(v) <= 1.25));
+      console.log('UPDATE SYMBOL MITTIG', upMOk ? 'ok' : 'FEHLT', JSON.stringify(upMitte));
       await js(`$('#update-chip').classList.add('versteckt'); 1`);
       console.log('UPDATE RUND', upd.every((x) => x === 'true/4/true/true/true') ? 'ok' : 'FEHLT', upd.join(' '));
       // die drei Fenster ueber der Leiste (Werkzeuge mit Logos, Modelle, Context)
