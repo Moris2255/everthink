@@ -22,7 +22,8 @@ const WERKZEUG_IKON = {
   copilot: IKON_LOGO('M23.922 16.997C23.061 18.492 18.063 22.02 12 22.02 5.937 22.02.939 18.492.078 16.997A.641.641 0 0 1 0 16.741v-2.869a.883.883 0 0 1 .053-.22c.372-.935 1.347-2.292 2.605-2.656.167-.429.414-1.055.644-1.517a10.098 10.098 0 0 1-.052-1.086c0-1.331.282-2.499 1.132-3.368.397-.406.89-.717 1.474-.952C7.255 2.937 9.248 1.98 11.978 1.98c2.731 0 4.767.957 6.166 2.093.584.235 1.077.546 1.474.952.85.869 1.132 2.037 1.132 3.368 0 .368-.014.733-.052 1.086.23.462.477 1.088.644 1.517 1.258.364 2.233 1.721 2.605 2.656a.841.841 0 0 1 .053.22v2.869a.641.641 0 0 1-.078.256Zm-11.75-5.992h-.344a4.359 4.359 0 0 1-.355.508c-.77.947-1.918 1.492-3.508 1.492-1.725 0-2.989-.359-3.782-1.259a2.137 2.137 0 0 1-.085-.104L4 11.746v6.585c1.435.779 4.514 2.179 8 2.179 3.486 0 6.565-1.4 8-2.179v-6.585l-.098-.104s-.033.045-.085.104c-.793.9-2.057 1.259-3.782 1.259-1.59 0-2.738-.545-3.508-1.492a4.359 4.359 0 0 1-.355-.508Zm2.328 3.25c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm-5 0c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm3.313-6.185c.136 1.057.403 1.913.878 2.497.442.544 1.134.938 2.344.938 1.573 0 2.292-.337 2.657-.751.384-.435.558-1.15.558-2.361 0-1.14-.243-1.847-.705-2.319-.477-.488-1.319-.862-2.824-1.025-1.487-.161-2.192.138-2.533.529-.269.307-.437.808-.438 1.578v.021c0 .265.021.562.063.893Zm-1.626 0c.042-.331.063-.628.063-.894v-.02c-.001-.77-.169-1.271-.438-1.578-.341-.391-1.046-.69-2.533-.529-1.505.163-2.347.537-2.824 1.025-.462.472-.705 1.179-.705 2.319 0 1.211.175 1.926.558 2.361.365.414 1.084.751 2.657.751 1.21 0 1.902-.394 2.344-.938.475-.584.742-1.44.878-2.497Z', 'currentColor'),
   cline: IKON_LOGO('m23.365 13.556-1.442-2.895V8.994c0-2.764-2.218-5.002-4.954-5.002h-2.464c.178-.367.276-.779.276-1.213A2.77 2.77 0 0 0 12.018 0a2.77 2.77 0 0 0-2.763 2.779c0 .434.098.846.276 1.213H7.067c-2.736 0-4.954 2.238-4.954 5.002v1.667L.64 13.549c-.149.29-.149.636 0 .927l1.472 2.855v1.667C2.113 21.762 4.33 24 7.067 24h9.902c2.736 0 4.954-2.238 4.954-5.002V17.33l1.44-2.865c.143-.286.143-.622.002-.91m-12.854 2.36a2.27 2.27 0 0 1-2.261 2.273 2.27 2.27 0 0 1-2.261-2.273v-4.042A2.27 2.27 0 0 1 8.249 9.6a2.267 2.267 0 0 1 2.262 2.274zm7.285 0a2.27 2.27 0 0 1-2.26 2.273 2.27 2.27 0 0 1-2.262-2.273v-4.042A2.267 2.267 0 0 1 15.535 9.6a2.267 2.267 0 0 1 2.261 2.274z', 'currentColor'),
   opencode: IKON_LOGO('M22 24H2V0h20zM17 4.8H7v14.4h10z', 'currentColor'),
-  glowline: '<img src="logo.png" alt="">',
+  glowline: '<img src="ikons/glowline.png" alt="">',
+  antigravity: '<img src="ikons/antigravity.png" alt="">',
 };
 const TESTMODUS = new URLSearchParams(location.search).has('test');
 
@@ -575,7 +576,22 @@ async function standardModell() {
 // Kurze Meldung: unten rechts ueber der Leiste (buendig mit ihrem Rand), gleitet rein und blendet aus –
 // nicht mehr mitten ueber dem Terminal. Liegt ein Update-/Sprach-Fenster dort, sitzt sie darueber.
 // aktion: { text: 'Undo', tun } = Knopf in der Meldung (z. B. Loeschen rueckgaengig machen)
+// Kopieren nur bei Modell-Antworten: was ausserhalb markiert ist (Oberflaeche, eigene Nachrichten), kommt nicht in die Zwischenablage
+const KOPIEREN_ERLAUBT = '#chat .nachricht.assistant .inhalt, .sa-inhalt, .xterm, input, textarea, [contenteditable="true"]';
+document.addEventListener('copy', (e) => {
+  const a = document.activeElement;
+  if (a && a.closest && a.closest(KOPIEREN_ERLAUBT)) return; // Eingabefeld oder Terminal hat den Fokus
+  const sel = getSelection();
+  if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+  const r = sel.getRangeAt(0), el = (n) => (n && n.nodeType === 1 ? n : n && n.parentElement);
+  const drin = (n) => { const x = el(n); return !!(x && x.closest(KOPIEREN_ERLAUBT)); };
+  if (!drin(r.startContainer) || !drin(r.endContainer) || el(r.startContainer).closest(KOPIEREN_ERLAUBT) !== el(r.endContainer).closest(KOPIEREN_ERLAUBT)) e.preventDefault();
+}, true);
+// Kleine Meldungen unten rechts ("Please drop an image" …): auf Wunsch komplett aus – es erscheint KEINE mehr.
+// Der Text landet nur noch in der Konsole (fuer Fehlersuche), die Aufrufe bleiben, damit nichts anderes bricht.
+const HINWEISE_AUS = true;
 function hinweis(text, ms, aktion) {
+  if (HINWEISE_AUS) { const h = $('#hinweis'); if (h) h.textContent = text; try { console.info('[hinweis]', text); } catch {} return; } // Text bleibt unsichtbar im Element (Tests lesen ihn)
   const h = $('#hinweis');
   h.textContent = text;
   if (aktion) {
@@ -657,6 +673,9 @@ function stufenZeichne(regler, stufenBox, namen, i, klick) {
     s.addEventListener('click', () => klick(j));
     return s;
   }));
+  // Modern: die Stufen sind ein Segment-Umschalter – der helle Zeiger gleitet unter die gewaehlte Stufe
+  const zeiger = () => { const a = stufenBox.querySelector('.an'); if (!a || !a.offsetWidth) return; stufenBox.style.setProperty('--sx', a.offsetLeft + 'px'); stufenBox.style.setProperty('--sw', a.offsetWidth + 'px'); stufenBox.classList.add('bereit'); };
+  zeiger(); requestAnimationFrame(zeiger);
   window.bedienAuffrischen && window.bedienAuffrischen();
 }
 function ploppen(regler) { regler.classList.remove('pop'); void regler.offsetWidth; regler.classList.add('pop'); }

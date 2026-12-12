@@ -54,7 +54,44 @@ html.modern #modelle .m-leer { padding: var(--a-3); font-size: var(--s-2); color
 html.modern #m-alle { margin: var(--a-2) var(--a-3) var(--a-3); background: var(--f-4); }
 html.modern #m-alle:hover { background: #333; }
 
-/* ---------- Context: gleiche Karte, Ultra-Knopf in der Pillenfarbe ---------- */
-html.modern #kontext-pop { padding: var(--a-5) var(--a-5) var(--a-4); }
-html.modern #kontext-pop .kp-ultra:not(.an) { background: var(--f-4); color: var(--weiss); }
-html.modern #kontext-pop .kp-ultra:not(.an):hover { background: #333; }
+/* ---------- Context · Autocompact · Effort: Segment-Umschalter statt Schiebereglern, Ultra Code als Schalter-Zeile ---------- */
+html.modern #kontext-pop { width: 360px; padding: var(--a-4); gap: var(--a-4); }
+html.modern #kontext-pop .kp-reihe { gap: var(--a-2); }
+html.modern #kontext-pop .kp-kopf { padding: 0 var(--a-1); font: 500 var(--s-2) var(--sans); color: var(--weiss); }
+html.modern #kontext-pop .kp-kopf b { font: 500 var(--s-2) var(--sans); color: var(--leise); }
+html.modern #kontext-pop .kp-kopf b.amb { color: #f5b83d; }
+/* der alte Schieberegler bleibt im Dokument (Tastatur, Tests), ist im Modern-Design aber unsichtbar */
+html.modern #kontext-pop .stufen-regler { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+html.modern #kontext-pop .kp-stufen {
+  position: relative; display: flex; height: var(--h-m); margin: 0; padding: var(--a-1); gap: 0;
+  border-radius: var(--r-pille); background: var(--f-4); font: 500 var(--s-1) var(--sans);
+}
+html.modern #kontext-pop .kp-stufen::before {
+  content: ''; position: absolute; top: var(--a-1); bottom: var(--a-1); left: var(--sx, 0); width: var(--sw, 0);
+  border-radius: var(--r-pille); background: #48484a; box-shadow: 0 1px 3px #0006; opacity: 0;
+}
+html.modern #kontext-pop .kp-stufen.bereit::before { opacity: 1; transition: left .22s var(--k-feder, ease), width .22s var(--k-feder, ease), background .2s; }
+html.modern #kontext-pop .kp-stufen span {
+  position: relative; left: auto !important; transform: none; flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 0; border-radius: var(--r-pille); color: var(--leise); cursor: pointer; transition: color .15s;
+}
+html.modern #kontext-pop .kp-stufen span:hover { color: var(--text); background: transparent; }
+html.modern #kontext-pop .kp-stufen span.an { color: var(--weiss); font-weight: 600; }
+html.modern #kontext-pop.ultra #kp-eff-stufen::before { background: #f5b83d; }
+html.modern #kontext-pop.ultra #kp-eff-stufen span.an { color: #1a1305; }
+html.modern #kontext-pop .kp-stand, html.modern #kontext-pop .kp-info { padding: 0 var(--a-1); font: 400 var(--s-1)/1.4 var(--sans); color: var(--leise); }
+html.modern #kontext-pop .kp-stand:empty { display: none; }
+/* Ultra Code: Zeile mit Blitz-Kachel links und Schalter rechts */
+html.modern #kontext-pop .kp-ultra {
+  justify-content: flex-start; gap: var(--a-3); height: auto; min-height: 52px; padding: var(--a-2) var(--a-3) var(--a-2) var(--a-2);
+  border: 0; border-radius: var(--r-l); background: var(--f-4); color: var(--weiss); font: 500 var(--s-2) var(--sans); text-align: left;
+}
+html.modern #kontext-pop .kp-ultra:hover { background: #333; color: var(--weiss); }
+html.modern #kontext-pop .kp-ultra > svg { box-sizing: content-box; width: 16px; height: 16px; padding: 10px; border-radius: var(--r-m); background: #3a3a3c; color: var(--leise); transition: background .3s, color .3s; }
+html.modern #kontext-pop .kp-ultra::after {
+  content: ''; margin-left: auto; width: 36px; height: 20px; flex: none; border-radius: var(--r-pille); position: relative; z-index: 1;
+  background: radial-gradient(circle 8px at 10px 50%, var(--weiss) 7px, transparent 8px), #48484a; transition: background .25s;
+}
+html.modern #kontext-pop .kp-ultra.an, html.modern #kontext-pop .kp-ultra.an:hover { background: var(--f-4); color: var(--weiss); }
+html.modern #kontext-pop .kp-ultra.an > svg { background: #f5b83d; color: #1a1305; }
+html.modern #kontext-pop .kp-ultra.an::after { background: radial-gradient(circle 8px at 26px 50%, #1a1305 7px, transparent 8px), #f5b83d; }

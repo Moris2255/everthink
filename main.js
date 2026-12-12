@@ -3500,7 +3500,7 @@ async function testLauf(ordner) {
         ultra: !$('#kp-ultra').classList.contains('versteckt') && $('#kp-ultra').textContent.trim(), effSicht: !$('#kp-r-eff').classList.contains('versteckt'),
         breite: Math.round($('#kp-ultra').getBoundingClientRect().width), popB: Math.round($('#kontext-pop').getBoundingClientRect().width) })`));
       const aufOk = auf.offen && auf.ctx === '32k64k96k128k192k256k' && auf.ctxW === '128k' && auf.ac === '50%60%70%80%Max' && auf.acW.startsWith('Max')
-        && auf.eff === 'LowMedHighXHighMax' && auf.effW === 'High' && auf.punkte === 16 && auf.hier === 3 && auf.ultra === 'Ultra Code' && auf.effSicht && auf.popB - auf.breite === 50; // 2 × 24 px Innenabstand + 2 px Rand
+        && auf.eff === 'LowMedHighXHighMax' && auf.effW === 'High' && auf.punkte === 16 && auf.hier === 3 && auf.ultra === 'Ultra Code' && auf.effSicht && auf.popB - auf.breite === 34; // 2 × 16 px Innenabstand + 2 px Rand
       await bild('c2-auf');
       // Autocompact 80 %, Effort XHigh
       await js(`$('#kp-ac-stufen span:nth-child(4)').click(); $('#kp-eff-stufen span:nth-child(4)').click(); 1`); await warte(500);
@@ -3514,8 +3514,8 @@ async function testLauf(ordner) {
       if (process.env.GLOWLINE_TEST_WELLE) { await js(`$('#kp-ultra').classList.remove('an'); 1`); await warte(500); for (let i = 0; i < 10; i++) { await js(`$('#kp-ultra').classList.remove('an'); ultraPixel(${[0.03, 0.07, 0.12, 0.18, 0.26, 0.35, 0.45, 0.56, 0.7, 0.85][i]}); 1`); await warte(60); await bild('c2-welle' + i); } await js(`$('#kp-ultra .kp-pixel').replaceChildren(); $('#kp-ultra').classList.add('an'); 1`); }
       await warte(1100);
       const u = JSON.parse(await js(`JSON.stringify({ an: $('#kp-ultra').classList.contains('an'), amb: $('#kp-eff-regler').classList.contains('amb'), effW: $('#kp-w-eff').textContent,
-        farbe: getComputedStyle($('#kp-ultra')).backgroundColor, modern: document.documentElement.classList.contains('modern'), spur: document.documentElement.classList.contains('modern') ? getComputedStyle($('#kp-eff')).getPropertyValue('--fuell').trim() === '#fff' : getComputedStyle($('#kp-eff')).backgroundImage.includes('245, 184, 61'), rand: $('#kontext-pop').classList.contains('ultra'), mini: !!$('#kp-mini .blitz') })`));
-      const ultraOk = pixel > 200 && !await js(`!!document.querySelector('#kp-ultra .kp-pixel canvas')`) && cfg.ultracode === true && u.an && u.amb && u.effW === 'Ultra' && u.farbe === (u.modern ? 'rgb(235, 232, 227)' : 'rgb(245, 184, 61)') && u.spur && u.rand && u.mini;
+        farbe: document.documentElement.classList.contains('modern') ? getComputedStyle($('#kp-ultra'), '::after').backgroundColor : getComputedStyle($('#kp-ultra')).backgroundColor, modern: document.documentElement.classList.contains('modern'), spur: document.documentElement.classList.contains('modern') ? getComputedStyle($('#kp-eff')).getPropertyValue('--fuell').trim() === '#fff' : getComputedStyle($('#kp-eff')).backgroundImage.includes('245, 184, 61'), rand: $('#kontext-pop').classList.contains('ultra'), mini: !!$('#kp-mini .blitz') })`));
+      const ultraOk = pixel > 200 && !await js(`!!document.querySelector('#kp-ultra .kp-pixel canvas')`) && cfg.ultracode === true && u.an && u.amb && u.effW === 'Ultra' && u.farbe === 'rgb(245, 184, 61)' /* Modern: der Schalter rechts wird bernstein */ && u.spur && u.rand && u.mini;
       await bild('c2-ultra');
       // Startoptionen fuer Claude Code (Fenster 256k, Ausgabe 32k -> wirksam 236k; 80 % von 256k = 204,8k -> 86,8 % von 236k)
       const ccEnv = cfg.claude.env;
@@ -3610,7 +3610,19 @@ async function testLauf(ordner) {
       const name = await js(`$('#f-kontext label').textContent`);
       await bild('kp-mitte');
       await js(`schliesseMenues(); 1`);
-      console.log('KONTEXT MITTE', m.length === 6 && m.every((d) => Math.abs(d) <= 1) && name === 'Context' ? 'ok' : 'FEHLT', JSON.stringify({ m, name }));
+      if (await js(`document.documentElement.classList.contains('modern')`)) {
+        // Modern: Segment-Umschalter – 6 gleich breite Stufen, der Zeiger liegt genau unter der gewaehlten (128k), Klick auf 64k schiebt ihn hin
+        await js(`kontextRegler(); 1`); await warte(500);
+        const seg = async () => JSON.parse(await js(`JSON.stringify((() => { const box = $('#kp-stufen'), sp = [...box.querySelectorAll('span')], a = box.querySelector('span.an'), b = box.getBoundingClientRect(), z = getComputedStyle(box, '::before');
+          const ws = sp.map((x) => Math.round(x.getBoundingClientRect().width)); return { n: sp.length, gleich: Math.max(...ws) - Math.min(...ws) <= 1, an: a && a.textContent,
+          lage: a ? Math.abs(parseFloat(z.left) - a.offsetLeft) + Math.abs(parseFloat(z.width) - a.offsetWidth) : 99, regler: $('#kp-regler').getBoundingClientRect().width <= 1, hoch: Math.round(b.height) }; })())`));
+        const vor = await seg();
+        await js(`$('#kp-stufen span:nth-child(2)').click(); 1`); await warte(600);
+        const nach = await seg();
+        await js(`kpSetzen(131072); schliesseMenues(); 1`); await warte(300);
+        const segOk = (x, an) => x.n === 6 && x.gleich && x.an === an && x.lage <= 1 && x.regler && x.hoch === 36;
+        console.log('KONTEXT SEGMENTE', segOk(vor, '128k') && segOk(nach, '64k') ? 'ok' : 'FEHLT', JSON.stringify({ vor, nach }));
+      } else console.log('KONTEXT MITTE', m.length === 6 && m.every((d) => Math.abs(d) <= 1) && name === 'Context' ? 'ok' : 'FEHLT', JSON.stringify({ m, name }));
     }
     if (was.includes('leistebild')) {
       // Fotos der Leiste mit festen Beispielwerten (Claude Code / Codex / PowerShell, Modell, Context halb voll) – Modern und Classic
@@ -3882,9 +3894,10 @@ async function testLauf(ordner) {
       await js(`$('#f-kontext').click()`); await warte(600); await bild('m-classic-kontext'); await js(`$('#kontext-pop').classList.add('versteckt'); cfg.design = 'modern'; designAnwenden('modern')`);
       const lage = JSON.parse(await js(`(async () => { const o = []; for (const [k, m] of [['#tool-chip', '#tools'], ['#modell-chip', '#modelle']]) { schliesseMenues(); $(k).click(); await new Promise((f) => setTimeout(f, 400)); const c = $(k).getBoundingClientRect(), b = $(m).getBoundingClientRect(); o.push({ k, mitte: Math.round((b.left + b.width / 2) - (c.left + c.width / 2)), rand: b.left >= 15 && b.right <= innerWidth - 15, buendig: Math.round(innerWidth - b.right - (innerWidth - $('#einst-chip').getBoundingClientRect().right)), l: Math.round(b.left), r: Math.round(b.right), w: innerWidth, ueber: Math.round(c.top - b.bottom) }); } schliesseMenues(); return JSON.stringify(o); })()`));
       console.log('MENUE UEBER KNOPF', lage.every((l) => l.rand && l.ueber >= 4 && l.ueber <= 12 && (Math.abs(l.mitte) <= 2 || l.k === '#modell-chip' || l.l === 16)) ? 'ok' : 'FEHLT', JSON.stringify(lage));
+      // Meldungen unten rechts sind komplett aus: hinweis() zeigt nichts mehr an
       await js(`zeigeTerminal(); hinweis('Could not start the LM Studio server – open LM Studio → Developer → Start Server', 8000); 1`); await warte(600); await bild('m-hinweis');
-      const hw = JSON.parse(await js(`JSON.stringify((() => { const h = $('#hinweis').getBoundingClientRect(), l = $('#leiste').getBoundingClientRect(); return { rechts: Math.round(innerWidth - h.right), ueber: Math.round(l.top - h.bottom), sicht: getComputedStyle($('#hinweis')).opacity }; })())`));
-      console.log('HINWEIS PLATZ', hw.rechts === 16 && hw.ueber >= 8 && hw.ueber <= 16 && hw.sicht === '1' ? 'ok' : 'FEHLT', JSON.stringify(hw));
+      const hw = await js(`(() => { const h = $('#hinweis'); return h.classList.contains('zeigt') || (!h.classList.contains('versteckt') && h.offsetHeight > 0 && getComputedStyle(h).opacity !== '0') ? 'sichtbar' : 'aus'; })()`);
+      console.log('HINWEISE AUS', hw === 'aus' ? 'ok' : 'FEHLT', hw);
       fs.writeFileSync(path.join(process.env.GLOWLINE_TEST, 'modern.json'), JSON.stringify(ergebnis, null, 1));
       const alleF = ergebnis.reduce((n, s) => n + s.raus.length, 0);
       console.log('MODERN', alleF ? 'FEHLT' : 'ok', alleF + ' Abweichungen auf ' + ergebnis.length + ' Seiten', ergebnis.map((s) => s.wo + ':' + s.raus.length).join(' '));

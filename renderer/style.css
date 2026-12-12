@@ -1652,3 +1652,8 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
   :is(.menue, [id="update-pop"], [id="hoeren-pop"], .sa-pop, [id="chat-befehle"], .bib-fenster, .ein-fenster, [id="bib"], [id="einrichtung"], [id="link"], .ein-karte, .ein-stufe, .hp-karte, .sa-wahl, .ziel, .f-film, .s-kachel, .cli-inhalt, .cli-pfeil, details[open] > *, [id="tools"] > button) { animation: none !important; transform: none !important; }
   :is(.chat-modi, .kette-modi, .s-formate, .anzahl-knoepfe, [id="p-tabs"])::before, .schalter span::after, input[type=range], input[type=range]::-webkit-slider-thumb { transition: none !important; }
 }
+
+/* Kopieren nur bei Modell-Antworten: die Oberflaeche (Knoepfe, Menues, eigene Nachrichten, Studio-Texte) laesst sich nicht markieren,
+   nur der Antworttext der Modelle (Cowork), Eingabefelder, das Terminal und die Live-Ansicht der Agenten */
+#chat, #studio { user-select: none; }
+#chat .nachricht.assistant .inhalt, #chat .nachricht.assistant .inhalt *, input, textarea, [contenteditable="true"], .sa-inhalt, .xterm { user-select: text; }
