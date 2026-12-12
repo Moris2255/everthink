@@ -3248,16 +3248,20 @@ window.api.onStatus((s) => {
 let updStand = null;
 // Cowork/Studio: kein Pop-up, nur ein kleines Symbol neben dem Zahnrad – Pfeil + blauer Punkt (neue Version),
 // Ring der sich fuellt (laedt), Neustart-Pfeil + blauer Punkt (fertig). Patch Notes stehen in Settings → System.
-// optisch mittig: die Schale unten ist schwerer als der Pfeil oben, darum sitzt das Symbol 1,2 Einheiten hoeher (Mitte zwischen Umriss und Schwerpunkt)
-const UP_PFEIL = '<svg viewBox="0 0 24 24"><g transform="translate(0 -1.2)"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></g></svg>';
-const UP_NEU = '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+// Symbole in runden Knoepfen: das SVG ist so gross wie der Kreis (36 px, viewBox 54 Einheiten), das 24er-Symbol sitzt in
+// seiner Mitte. So liegen Kreis und Symbol auf demselben Ursprung und werden beim Zoom (z. B. 115 %) gleich gerundet –
+// ein eigenes 16-px-SVG landet sonst auf halben Pixeln (11,5 px vom Rand) und rutscht beim Zeichnen bis 1 px zur Seite.
+const UP_PFEIL = '<svg class="voll" viewBox="-15 -15 54 54"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>';
+const UP_NEU = '<svg class="voll" viewBox="-15 -15 54 54"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
 const UP_UMFANG = 2 * Math.PI * 8;
 // Symbol fuer Cowork/Studio-Kopf UND den runden Update-Knopf in der Leiste (Modern)
+function vollIkon(svg) { if (svg && !svg.classList.contains('voll')) { svg.setAttribute('viewBox', '-15 -15 54 54'); svg.classList.add('voll'); } }
+vollIkon($('#einst-chip svg')); vollIkon($('#ultra-chip > svg'));
 function upIkon(k, art, p) {
   if (k.dataset.art !== art) {
     k.dataset.art = art;
     k.innerHTML = art === 'laedt'
-      ? `<svg class="up-ring" viewBox="0 0 24 24"><circle class="up-spur" cx="12" cy="12" r="8"/><circle class="up-voll" cx="12" cy="12" r="8" stroke-dasharray="${UP_UMFANG.toFixed(2)}" stroke-dashoffset="${UP_UMFANG.toFixed(2)}"/></svg>`
+      ? `<svg class="up-ring voll" viewBox="-15 -15 54 54"><circle class="up-spur" cx="12" cy="12" r="8"/><circle class="up-voll" cx="12" cy="12" r="8" stroke-dasharray="${UP_UMFANG.toFixed(2)}" stroke-dashoffset="${UP_UMFANG.toFixed(2)}"/></svg>`
       : (art === 'bereit' ? UP_NEU : UP_PFEIL) + '<i class="up-punkt"></i>';
   }
   if (art === 'laedt') k.querySelector('.up-voll').setAttribute('stroke-dashoffset', (UP_UMFANG * (1 - p)).toFixed(2));

@@ -995,6 +995,8 @@ body.link-app #bib-express { display: none !important; }
 #einst-chip { padding: 0 9px; color: var(--leise); }
 #einst-chip:hover, #einst-chip.offen { color: var(--weiss); }
 #einst-chip svg { display: block; }
+/* Symbol-SVG so gross wie der runde Knopf (viewBox 54 = 36 px), Layout bleibt 16 px – siehe vollIkon() */
+svg.voll { width: 36px !important; height: 36px !important; margin: -10px; flex: none; overflow: visible; }
 /* Leiste: keine Modell-Zeile darueber (Name steht im Modell-Knopf), keine Saved costs */
 #leiste .kopfzeile, #f-gespart { display: none !important; }
 /* Symbole, Effort und Pfeil gehoeren zum Modern-Look; das Werkzeug-Logo zeigen beide Designs */
