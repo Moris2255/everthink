@@ -855,7 +855,7 @@ function setzeMenue(neu) {
   if (einstOffen()) zeichneEinstellungen();
 }
 // Was beim Start aufgeht (cfg.startMit) – '' = das zuletzt benutzte Werkzeug
-const START_WAHL = [['', 'Last used'], ['claude', 'Claude Code'], ['codex', 'Codex'], ['opencode', 'OpenCode'], ['antigravity', 'Antigravity'], ['cowork', 'Cowork'], ['studio', 'Studio']];
+const START_WAHL = [['cowork', 'Cowork'], ['studio', 'Studio'], ['claude', 'Claude Code'], ['codex', 'Codex'], ['opencode', 'OpenCode'], ['antigravity', 'Antigravity'], ['', 'Last used']];
 function startAnsicht() {
   const s = cfg.startMit || '';
   if (s === 'cowork') return zeigeWorkspace('auto');

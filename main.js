@@ -47,7 +47,7 @@ const STANDARD = {
   defaultBackend: 'ollama',
   defaultModel: '', // leer = erstes geladenes bzw. verfuegbares Modell
   defaultTool: 'claude',
-  startMit: '', // was beim Start aufgeht: '' = zuletzt benutzt, sonst Werkzeug-ID, 'cowork' oder 'studio'
+  startMit: 'cowork', // was beim Start aufgeht: '' = zuletzt benutzt, sonst Werkzeug-ID, 'cowork' oder 'studio' (Standard seit 8.1.39: Cowork)
   startFenster: '', // wie das Fenster startet: vollbild | gross (maximiert) | normal | minimiert ('' = vollbild, bzw. alt startVollbild)
   updates: 'auto', // auto = im Hintergrund laden + beim Beenden installieren | fragen = nur Bescheid sagen | aus
   beimSchliessen: 'beenden', // X oben rechts: beenden | minimieren | tray (laeuft im Infobereich weiter)
@@ -116,6 +116,8 @@ function ladeConfig() {
   cfgPfad = path.join(app.getPath('userData'), 'config.json');
   let eigen = {};
   try { eigen = JSON.parse(fs.readFileSync(cfgPfad, 'utf8')); } catch {}
+  // 8.1.39: Standard-Start ist Cowork – alte Configs mit '' (dem frueheren Standard) einmal umstellen, danach gilt die eigene Wahl
+  if (!eigen.startMitNeu) { if (!eigen.startMit) eigen.startMit = 'cowork'; eigen.startMitNeu = 1; }
   cfg = mische(STANDARD, eigen);
   speichereConfig();
 }
