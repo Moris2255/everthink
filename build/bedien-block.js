@@ -61,7 +61,7 @@ const block = `
    7 Schalter  8 Haekchen  9 Schieberegler  10 Auswahlkarte  11 Listenzeile  12 Text-Link
    Neue Elemente: m-knopf (Text-Knopf), f-mini (Symbol), s-los (Hauptaktion), .sicher (Gefahr), s-formate (Umschalter),
    label.schalter (Schalter), input[type=checkbox] (Haekchen), input[type=range] (Regler) – dann passen sie automatisch. */
-:root { --k-hoehe: 30px; --k-rund: 8px; --k-abstand: 8px; --k-rand-hover: #3a3836; --k-rand-an: #5a5753; --k-feder: ${FEDER}; }
+:root { --k-hoehe: 30px; --k-klein: 26px; --k-rund: 8px; --k-abstand: 8px; --k-rand-hover: #3a3836; --k-rand-an: #5a5753; --k-feder: ${FEDER}; }
 
 /* ----- 1 Klick-Knopf: 30 px, 8 px rund, gibt beim Druecken kurz nach ----- */
 ${ALLE} {
@@ -102,6 +102,12 @@ ${is(KREIS)}:hover:not(:disabled) { color: var(--text); background: var(--bg3); 
 ${is(KREIS)}:active:not(:disabled) { transform: scale(.94); transition-duration: .05s; }
 ${is(KREIS)}.an { color: var(--text); background: var(--bg3); }
 ${is(KREIS)}.rand { border-color: var(--linie); }
+/* klein: Titelleiste, Kopf von Cowork und die Reihe im Eingabefeld (wie die ChatGPT-App) – 28 hoch (Classic 26), Symbole 16 */
+${is(KREIS)}.klein { height: var(--k-klein); min-width: var(--k-klein); }
+${is(KREIS)}.klein svg { width: 16px; height: 16px; }
+${is(KREIS)}.klein.text { padding: 0 8px; gap: 4px; }
+${is(KREIS)}.klein.text svg { width: 14px; height: 14px; }
+${is(KREIS)} svg.pfeil-ab { width: 12px; height: 12px; margin-left: -2px; stroke-width: 2; opacity: .7; }
 ${is(KREIS)}.haupt { background: var(--weiss); color: var(--bg); }
 ${is(KREIS)}.haupt:hover:not(:disabled) { background: #d9d6d1; color: var(--bg); }
 ${is(KREIS)}.haupt.stopp svg { fill: currentColor; }

@@ -1393,7 +1393,8 @@ ipcMain.handle('tools:check', () => werkzeugeInstalliert());
 ipcMain.handle('konten:status', () => konten.status());
 ipcMain.handle('konten:setzen', (_e, id, wert) => { konten.setzeSchluessel(id, wert); return konten.status(); });
 ipcMain.on('link:oeffnen', (_e, url) => { if (/^https:\/\/[\w.-]+\//.test(String(url))) shell.openExternal(url); });
-ipcMain.on('chat:senden', (_e, a) => chatSenden({ ...a, ordner: null }));
+// Ordner fuer neue Dateien: den aus "Choose folder" (ordnerFuer prueft ihn noch mit erlaubterOrt), sonst Desktop
+ipcMain.on('chat:senden', (_e, a) => chatSenden({ ...a, ordner: typeof a.ordner === 'string' && a.ordner ? a.ordner : null }));
 // Glowline-Gehirn: Stand (an/aus, Ordner, Obsidian da?), Antwort als Notiz speichern, an/aus, Obsidian installieren
 const gehirnStand = () => { const a = gehirn.aktiv(); return { aktiv: a, notizen: a ? gehirn.anzahlNotizen() : 0, obsidian: gehirn.obsidianStand() }; };
 ipcMain.handle('gehirn:vaults', () => gehirnStand());
@@ -3678,7 +3679,7 @@ async function testLauf(ordner) {
       const ERLAUBT = /in (#studio-tabs|#cw-umschalter|\.anzahl-knoepfe|\.chat-modi|\.kette-modi|\.s-formate|#p-tabs|\.bib-tabs|\.sa-wahlen|#ampel|#titel|\.ae-punkt|\.s-galerie|\.apps-raster|\.cli-karte|#ziele)$|^button\.(k-link|kette-mehr)|^textarea/;
       const MODERN = await js(`document.documentElement.classList.contains('modern')`); // Modern: Pillen 36, Classic: 30 / 8 rund
       const falsch = new Map();
-      for (const s of alle) for (const e of s.raus) if (!(MODERN ? e.h === 36 && (e.rund === '999px' || (e.tag === 'INPUT' && e.rund === '12px')) : e.h === 30 && e.rund === '8px') && !ERLAUBT.test(e.n)) falsch.set(e.n + ' h' + e.h + ' r' + e.rund, s.wo);
+      for (const s of alle) for (const e of s.raus) if (!(MODERN ? e.h === (/klein\b/.test(e.n) ? 28 : 36) && (e.rund === '999px' || (e.tag === 'INPUT' && e.rund === '12px')) : e.h === (/klein\b/.test(e.n) ? 26 : 30) && e.rund === '8px') && !ERLAUBT.test(e.n)) falsch.set(e.n + ' h' + e.h + ' r' + e.rund, s.wo);
       console.log('KNOPFCHECK', falsch.size ? 'FEHLT' : 'ok', alle.reduce((n, s) => n + s.raus.length, 0) + ' Elemente auf ' + alle.length + ' Seiten', JSON.stringify([...falsch]));
 
     }
@@ -4154,7 +4155,7 @@ async function testLauf(ordner) {
       await warte(800);
       console.log('CW CHAT', await js(`'modi=' + document.querySelector('#chat-modi').classList.contains('versteckt') + ' rollen=' + document.querySelector('#chat-rollen').classList.contains('versteckt') + ' zahnrad=' + getComputedStyle(document.querySelector('#einst-chip')).display + ' titel=' + document.querySelector('#titel-text').textContent`));
       await bild('cw-chat');
-      await js(`document.querySelector('#chat-ablage-modelle').click()`);
+      await js(`oeffneBib('cowork')`);
       await warte(2500);
       await bild('cw-modelle');
       console.log('CW ROLLEN', await js(`[...document.querySelectorAll('#auto-rollen .rolle')].map((r) => r.querySelector('b').textContent + '=' + r.querySelector('select').selectedOptions[0].textContent).join(' | ')`));
@@ -4182,7 +4183,7 @@ async function testLauf(ordner) {
         console.log('CW BEFEHL', t, '->', await js(`(document.querySelector('#chat-rollen').textContent || '-') + ' | fest=' + chat.fest + ' denken=' + chat.immerDenken + ' ziel=' + chat.ziel + ' | letzte=' + ((verlauf().slice(-1)[0] || {}).content || '').slice(0, 60).split(String.fromCharCode(10)).join(' ')`));
       }
       await bild('cw-status');
-      await js(`document.querySelector('#chat-ablage-modelle').click()`);
+      await js(`oeffneBib('cowork')`);
       await warte(3500);
       await bild('cw-empfehlung');
       console.log('CW EMPF', await js(`document.querySelector('.rollen-pc') ? document.querySelector('.rollen-pc').textContent : '-'`), '||', await js(`[...document.querySelectorAll('#auto-rollen .rolle')].map((r) => r.querySelector('b').textContent + ': ' + ((r.querySelector('.rolle-empf') || {}).textContent || '-') + ' ' + ((r.querySelector('.rolle-empf-name') || {}).textContent || '')).join(' | ')`));
@@ -5730,6 +5731,19 @@ async function testLauf(ordner) {
     await js(`document.querySelectorAll('#chat-modell-menue > button')[1].click(); 1`); await warte(300);
     console.log('FEST', await js(`chat.fest + ' | chip: ' + document.querySelector('#chat-chips').textContent + ' | rechts: ' + document.querySelector('#chat-modell').textContent`));
     await js(`chat.fest = ''; zeichneChat(); 1`);
+    await js(`document.querySelector('#chat-modus').click()`); await warte(500); await bild('c1d-modus');
+    const mm = JSON.parse(await js(`JSON.stringify((() => { const m = document.querySelector('#chat-modus-menue').getBoundingClientRect(), k = document.querySelector('#chat-modus').getBoundingClientRect(); return { unten: m.top > k.bottom, zeilen: document.querySelectorAll('#chat-modus-menue > button').length }; })())`));
+    await js(`document.querySelectorAll('#chat-modus-menue > button')[3].click(); 1`); await warte(300);
+    console.log('MODUSMENUE', mm.unten ? 'unter dem Knopf' : 'UEBER', mm.zeilen, '| nach Klick auf Think:', await js(`chat.rolle + ' | denken=' + chat.immerDenken + ' | chip: ' + document.querySelector('#chat-modus').textContent`));
+    await js(`chat.rolle = ''; zeichneChat(); 1`);
+    await js(`document.querySelector('#cw-werkzeug').click()`); await warte(700); await bild('c1e-werkzeug');
+    console.log('WERKZEUG', await js(`(() => { const t = document.querySelector('#tools'), r = t.getBoundingClientRect(), k = document.querySelector('#cw-werkzeug').getBoundingClientRect(); return (t.classList.contains('versteckt') ? 'ZU' : 'offen') + ' | unter Knopf ' + (Math.round(r.top - k.bottom)) + ' | links ' + Math.round(r.left); })()`));
+    await js(`schliesseMenues(); 1`);
+    await js(`document.querySelector('#chat-modell').click(); 1`); await warte(500);
+    const mk = (JSON.parse(await js(`JSON.stringify((() => { const m = document.querySelector('#chat-modell'); const r = document.querySelector('#chat-modell-menue').getBoundingClientRect(), k = m.getBoundingClientRect(), u = document.querySelector('.chat-unten').getBoundingClientRect(); return { mitte: Math.round((r.left + r.right) / 2 - (k.left + k.right) / 2), rechtsRaus: Math.round(r.right - u.right) }; })())`)));
+    console.log('MODELLMENUE MITTIG', Math.abs(mk.mitte) <= 1 ? 'ok' : 'FEHLT', JSON.stringify(mk));
+    await js(`schliesseMenues(); 1`);
+    console.log('KLEIN', await js(`[...document.querySelectorAll('#chat button, #titel button:not(.ampel)')].filter((b) => b.offsetParent && !b.closest('#cw-umschalter')).map((b) => Math.round(b.getBoundingClientRect().height)).join(',')`));
     await js(`schliesseMenues(); 1`);
     console.log('MASS', await js(`JSON.stringify((() => { const r = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.top*10)/10, Math.round(b.bottom*10)/10, Math.round(b.left), Math.round(b.right)]; };
       const u = document.querySelector('#cw-umschalter'), cs = getComputedStyle(u), vor = getComputedStyle(u, '::before');

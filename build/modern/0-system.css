@@ -19,7 +19,7 @@ html.modern {
   --text: #ebe8e3; --weiss: #f5f3f0; --leise: #8f8b86; --sehrleise: #5e5b57; --akzent: #ebe8e3; --creme: #ebe8e3; --auf-creme: #0e0e0e;
   --sans: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   /* Knopf-System (bedien-block) auf Modern-Maße */
-  --k-hoehe: var(--h-m); --k-rund: var(--r-pille); --k-abstand: var(--a-2); --k-rand-hover: #333; --k-rand-an: #4a4a4a;
+  --k-hoehe: var(--h-m); --k-klein: var(--h-s); --k-rund: var(--r-pille); --k-abstand: var(--a-2); --k-rand-hover: #333; --k-rand-an: #4a4a4a;
   /* Stufenregler: halbe Knopfbreite (app.js setzt Punkte und Beschriftung damit) */
   --kh: 14px;
 }

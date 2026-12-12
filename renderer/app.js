@@ -677,6 +677,7 @@ function kpInfo() {
 // Menue genau ueber seinem Knopf in der Leiste (mittig, am Fensterrand gehalten)
 function menueUeber(menue, chip) {
   const r = chip.getBoundingClientRect();
+  menue.style.top = ''; // kann vom Werkzeug-Knopf in Cowork (Menue darunter) noch gesetzt sein
   if (!r.width || r.top <= 0) { menue.style.left = ''; menue.style.right = ''; menue.style.bottom = ''; return; }
   const b = menue.offsetWidth;
   menue.style.right = 'auto';

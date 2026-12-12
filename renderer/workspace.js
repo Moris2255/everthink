@@ -16,8 +16,16 @@ const IKON = {
 };
 const svgIkon = (n) => `<svg viewBox="0 0 24 24">${IKON[n]}</svg>`;
 // runder Knopf: nur Symbol (Titel als Tooltip) oder Symbol + Text
+// Wie Cowork antwortet: Knopf links im Eingabefeld (wie der Zugriffs-Knopf in der ChatGPT-App)
+const MODI_ANTWORT = [
+  { r: '', t: 'Auto', info: 'Best model for each message', i: IKON.funkeln },
+  { r: 'schnell', t: 'Fast', info: 'Quick, short answers', i: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>' },
+  { r: 'coder', t: 'Code', info: 'Code, files and apps', i: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>' },
+  { r: 'denker', t: 'Think', info: 'Thinks longer – slower, more careful', i: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>' },
+];
+
 function kreisKnopf(ikon, text, titel, tun) {
-  const b = elem('button', 'kreis' + (text ? ' text' : ''));
+  const b = elem('button', 'kreis klein' + (text ? ' text' : ''));
   b.innerHTML = ikon ? svgIkon(ikon) : '';
   if (text) b.appendChild(elem('span', null, text));
   if (titel) { b.title = titel; if (!text) b.setAttribute('aria-label', titel); }
@@ -95,11 +103,13 @@ Answer with the task inside one code block and nothing else.`,
 let gehirnAktiv = null;
 function gehirnPruefen() { window.api.gehirnVaults().then((r) => { gehirnAktiv = r.aktiv; }).catch(() => {}); }
 gehirnPruefen();
-const chat = { modus: 'auto', verlaeufe: {}, laeuft: null, nr: 0, autoModell: '', fest: '', ziel: '', immerDenken: false, ordner: '' }; // fest = Modell, das man ueber die Leiste gewaehlt hat
+const chat = { modus: 'auto', verlaeufe: {}, laeuft: null, nr: 0, autoModell: '', fest: '', ziel: '', immerDenken: false, ordner: '', rolle: '' }; // fest = Modell, das man ueber die Leiste gewaehlt hat
 const verlauf = () => (chat.verlaeufe[chat.modus] = chat.verlaeufe[chat.modus] || []);
 const chatModell = () => cfg.chatModel || cfg.defaultModel || '';
 // Auto und Chat koennen Bilder, Videos, Stimme erzeugen und Bilder angehaengt bekommen
 const mitMedien = () => chat.modus === 'auto' || chat.modus === 'chat';
+// Wie Cowork antwortet (Knopf links im Eingabefeld): '' = Auto, sonst immer diese Rolle. "Always think" = denker.
+Object.defineProperty(chat, 'immerDenken', { get: () => chat.rolle === 'denker', set: (v) => { if (v) chat.rolle = 'denker'; else if (chat.rolle === 'denker') chat.rolle = ''; } });
 const ROLLE_NAME = { schnell: 'Fast', coder: 'Code', denker: 'Reasoning', sehen: 'Vision' };
 const ROLLE_INFO = {
   schnell: 'Small talk, quick questions – and it sorts every message and writes Studio prompts',
@@ -114,7 +124,7 @@ function speichereChats() {
   try {
     const kopie = {};
     for (const [k, v] of Object.entries(chat.verlaeufe)) kopie[k] = v.filter((n) => !n.laeuft).slice(-200);
-    localStorage.setItem(SPEICHER, JSON.stringify({ verlaeufe: kopie, modus: chat.modus, fest: chat.fest, ziel: chat.ziel, immerDenken: chat.immerDenken, ordner: chat.ordner }));
+    localStorage.setItem(SPEICHER, JSON.stringify({ verlaeufe: kopie, modus: chat.modus, fest: chat.fest, ziel: chat.ziel, rolle: chat.rolle, ordner: chat.ordner }));
   } catch {}
 }
 try {
@@ -127,16 +137,16 @@ try {
   // Cowork hat nur noch Auto (alte Chat-/Helfer-Verlaeufe bleiben gespeichert)
   if (g && typeof g.fest === 'string') chat.fest = g.fest;
   if (g && typeof g.ziel === 'string') chat.ziel = g.ziel;
-  if (g) chat.immerDenken = !!g.immerDenken;
+  if (g) chat.rolle = typeof g.rolle === 'string' ? g.rolle : g.immerDenken ? 'denker' : '';
   if (g && typeof g.ordner === 'string') chat.ordner = g.ordner;
 } catch {}
 
 const modiBox = $('#chat-modi');
 $('#chat-einst').addEventListener('click', (e) => { e.stopPropagation(); $('#einst-chip').click(); });
-$('#chat-ablage-modelle').addEventListener('click', () => oeffneBib('cowork'));
 $('#chat-ablage-befehle').addEventListener('click', () => { const t = $('#chat-text'); t.value = '/'; t.focus(); befehlWahl = 0; zeigeBefehle(); });
 // Modell-Menue direkt am Knopf "Pick a model": Auto, die lokalen Modelle (+ Cloud-Favoriten), Modelle verwalten
 const HAKEN = '<path d="M5 12l5 5L20 7"/>';
+const PFEIL_AB = '<svg class="pfeil-ab" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 function zeichneModellMenue() {
   const m = $('#chat-modell-menue');
   m.innerHTML = '';
@@ -149,7 +159,7 @@ function zeichneModellMenue() {
     b.addEventListener('click', () => { m.classList.add('versteckt'); tun(); });
     return m.appendChild(b);
   };
-  zeile(IKON.funkeln, 'Auto', 'picks per message', !chat.fest && !chat.immerDenken, () => befehl('/auto'));
+  zeile(IKON.funkeln, 'Automatic', 'best model for the task', !chat.fest, () => { chat.fest = ''; speichereChats(); zeichneChat(); hinweis('Cowork picks the model again'); });
   if (!liste) { m.appendChild(elem('div', 'm-gruppe', 'Loading models…')); return; }
   const lokal = sortiere(alleModelle().filter((x) => istLokal(x) && !/embed/i.test(x.id)));
   const wolke = sortiere(alleModelle().filter((x) => !istLokal(x) && fav().includes(x.id)));
@@ -158,20 +168,21 @@ function zeichneModellMenue() {
     m.appendChild(elem('div', 'm-gruppe', name));
     for (const x of l) zeile(null, anzeigeName(x.name).name, [x.params, x.size ? gb(x.size) : null].filter(Boolean).join(' · ') || (x.loaded ? 'loaded' : ''), chat.fest === x.id, () => waehleModell(x.id));
   }
-  m.appendChild(elem('div', 'm-trenner'));
-  zeile('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>', 'Manage models', null, false, () => oeffneBib('cowork'));
 }
-// unter den Knopf (rechte Kanten buendig); passt es unten nicht ins Fenster, darueber
-function setzeModellMenue() {
-  const m = $('#chat-modell-menue');
-  const u = $('.chat-unten').getBoundingClientRect(), k = $('#chat-modell').getBoundingClientRect();
-  m.style.right = Math.round(u.right - k.right) + 'px';
-  m.style.left = 'auto';
+// Menue darunter; passt es unten nicht ins Fenster, darueber. art 'mitte': mittig am Knopf (16 px vom Fensterrand),
+// 'links': linke Kante am Knopf (wie das Zugriffs-Menue der ChatGPT-App), nie links aus der Eingabe-Karte heraus
+function setzeMenueAmKnopf(m, knopf, art) {
+  const u = $('.chat-unten').getBoundingClientRect(), k = knopf.getBoundingClientRect();
+  const links = art === 'mitte' ? Math.max(16 - u.left, Math.min(k.left + k.width / 2 - m.offsetWidth / 2 - u.left, window.innerWidth - 16 - m.offsetWidth - u.left))
+    : Math.max(0, Math.min(k.left - u.left, u.width - m.offsetWidth));
+  m.style.left = Math.round(links) + 'px';
+  m.style.right = 'auto';
   const unten = window.innerHeight - k.bottom - 16 >= m.offsetHeight + 8;
   m.style.top = unten ? Math.round(k.bottom - u.top + 8) + 'px' : 'auto';
   m.style.bottom = unten ? 'auto' : Math.round(u.bottom - k.top + 8) + 'px';
-  m.style.transformOrigin = unten ? 'top right' : 'bottom right';
+  m.style.transformOrigin = unten ? 'top center' : 'bottom center';
 }
+const setzeModellMenue = () => setzeMenueAmKnopf($('#chat-modell-menue'), $('#chat-modell'), 'mitte');
 $('#chat-modell').addEventListener('mousedown', (e) => e.stopPropagation());
 $('#chat-modell').addEventListener('click', async () => {
   const m = $('#chat-modell-menue');
@@ -222,7 +233,6 @@ const PLUS = [
   { t: 'Voice', i: '<path d="M5 10v4M9 7v10M13 4v16M17 8v8M21 11v2"/>', befehl: 'voice' },
   null,
   { t: 'Subagents', i: '<circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2a5 5 0 0 1 5 4.8"/>', befehl: 'agents' },
-  { t: 'Always think', i: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>', schalter: () => chat.immerDenken, tun: () => befehl('/thinking') },
 ];
 function zeichnePlus() {
   const m = $('#chat-plus-menue');
@@ -249,10 +259,52 @@ $('#chat-plus').addEventListener('click', () => {
   if (zu) return;
   zeichnePlus();
   m.classList.remove('versteckt');
-  // direkt ueber den Plus-Knopf, linke Kanten buendig
-  const u = $('.chat-unten').getBoundingClientRect(), k = $('#chat-plus').getBoundingClientRect();
-  m.style.left = Math.round(k.left - u.left) + 'px';
-  m.style.bottom = Math.round(u.bottom - k.top + 8) + 'px';
+  setzeMenueAmKnopf(m, $('#chat-plus'));
+});
+
+function zeichneModusMenue() {
+  const m = $('#chat-modus-menue');
+  m.innerHTML = '';
+  m.appendChild(elem('div', 'mm-kopf', 'How should Cowork answer?'));
+  for (const x of MODI_ANTWORT) {
+    const an = chat.rolle === x.r;
+    const b = elem('button', an ? 'aktuell' : '');
+    b.innerHTML = `<svg viewBox="0 0 24 24">${x.i}</svg>`;
+    const t = elem('span');
+    t.append(elem('b', null, x.t), elem('small', null, x.info));
+    b.append(t);
+    if (an) b.insertAdjacentHTML('beforeend', `<svg class="mm-haken" viewBox="0 0 24 24">${HAKEN}</svg>`);
+    b.addEventListener('click', () => {
+      m.classList.add('versteckt');
+      chat.rolle = x.r;
+      chat.fest = ''; // eine Antwort-Art waehlen heisst: Cowork sucht das Modell dafuer aus
+      speichereChats(); zeichneChat();
+    });
+    m.appendChild(b);
+  }
+}
+function oeffneModusMenue(knopf) {
+  const m = $('#chat-modus-menue');
+  const zu = !m.classList.contains('versteckt');
+  for (const x of document.querySelectorAll('.menue')) x.classList.add('versteckt');
+  if (zu) return;
+  zeichneModusMenue();
+  m.classList.remove('versteckt');
+  setzeMenueAmKnopf(m, knopf);
+}
+
+// Oben links: Werkzeug wechseln (Cowork, Claude Code, Codex …) – das Menue der Leiste, hier unter dem Knopf
+$('#cw-werkzeug').addEventListener('mousedown', (e) => e.stopPropagation());
+$('#cw-werkzeug').addEventListener('click', () => {
+  const offen = !$('#tools').classList.contains('versteckt');
+  $('#tool-chip').click();
+  if (offen) return;
+  const t = $('#tools'), k = $('#cw-werkzeug').getBoundingClientRect();
+  t.style.left = Math.round(Math.max(16, k.left)) + 'px';
+  t.style.right = 'auto';
+  t.style.bottom = 'auto';
+  t.style.top = Math.round(k.bottom + 8) + 'px';
+  t.style.transformOrigin = 'top left';
 });
 
 function zeigeWorkspace(modus) {
@@ -308,6 +360,7 @@ function zeichneFest() {
   box.innerHTML = '';
   const chip = (ikon, text, titel, tun, weg) => {
     const b = kreisKnopf(ikon, text, titel, tun);
+    b.classList.add('klein');
     if (weg) {
       b.classList.add('an');
       b.insertAdjacentHTML('beforeend', svgIkon('zu'));
@@ -315,20 +368,25 @@ function zeichneFest() {
     }
     box.appendChild(b);
   };
-  // fest gewaehltes Modell steht nur rechts (zurueck auf Auto im Modell-Menue)
-  if (chat.fest) { /* kein Chip */ } else if (chat.immerDenken) chip(null, 'Always think', 'Every message goes to the reasoning model – click to turn off', null, () => { chat.immerDenken = false; });
-  else chip('funkeln', 'Auto', 'Cowork picks the right model for every message – click for the model settings', () => oeffneBib('cowork'));
+  // links: wie Cowork antwortet (Auto/Fast/Code/Think) – klappt ein Menue auf; dazu das Ziel mit ✕
+  const modus = MODI_ANTWORT.find((x) => x.r === chat.rolle) || MODI_ANTWORT[0];
+  const mk = kreisKnopf(null, null, 'How Cowork answers – ' + modus.info.toLowerCase());
+  mk.id = 'chat-modus';
+  mk.classList.add('klein', 'text');
+  if (chat.rolle) mk.classList.add('an');
+  mk.innerHTML = `<svg viewBox="0 0 24 24">${modus.i}</svg><span>${modus.t}</span>${PFEIL_AB}`;
+  mk.addEventListener('mousedown', (e) => e.stopPropagation());
+  mk.addEventListener('click', () => oeffneModusMenue(mk));
+  box.appendChild(mk);
   if (chat.ziel) chip(null, 'Goal: ' + chat.ziel, 'Every answer stays focused on this goal – click to clear it', null, () => { chat.ziel = ''; });
-  // rechts: welches Modell antwortet (fest gewaehlt oder zuletzt von Auto genommen)
+  // rechts: das Modell (fest gewaehlt = hell, sonst das zuletzt von Cowork gewaehlte, leiser) – klappt das Modell-Menue auf
   const letzte = [...verlauf()].reverse().find((n) => n.role === 'assistant' && n.modell);
   const id = chat.fest || (letzte && letzte.modell) || chat.autoModell || '';
   const m = $('#chat-modell');
   m.innerHTML = '';
-  if (id) {
-    m.append(elem('b', null, modellAnzeige(id)));
-    const rolle = !chat.fest && letzte && letzte.rolle && ROLLE_NAME[letzte.rolle];
-    if (rolle) m.append(elem('span', null, rolle));
-  } else m.append(elem('span', null, 'Pick a model'));
+  if (chat.fest) m.append(elem('b', null, modellAnzeige(chat.fest)));
+  else m.append(elem('span', null, id ? modellAnzeige(id) : 'Automatic'));
+  m.insertAdjacentHTML('beforeend', PFEIL_AB);
 }
 
 // Modellfenster → Cowork: welches Modell wofuer, jede Rolle umstellbar
@@ -520,7 +578,7 @@ function markdown(text) {
   return teile.map((t, i) => {
     if (i % 2) {
       const m = /^([^\n`]*)\n?([\s\S]*)$/.exec(t);
-      return `<div class="code"><div class="code-kopf"><span>${esc(m[1].trim() || 'code')}</span><button class="kreis text code-kopie">${svgIkon('kopie')}<span>Copy</span></button></div><pre>${esc(m[2].replace(/\n$/, ''))}</pre></div>`;
+      return `<div class="code"><div class="code-kopf"><span>${esc(m[1].trim() || 'code')}</span><button class="kreis klein text code-kopie">${svgIkon('kopie')}<span>Copy</span></button></div><pre>${esc(m[2].replace(/\n$/, ''))}</pre></div>`;
     }
     if (i > 0) t = t.replace(/^\n+/, '');
     if (i < teile.length - 1) t = t.replace(/\n+$/, '');
@@ -894,7 +952,7 @@ function befehl(text) {
     case 'help':
       lokaleAntwort('**Commands**\n\n' + BEFEHLE.map((x) => `- \`/${x.n}${x.arg ? ' ' + x.arg : ''}\` – ${x.info}`).join('\n'));
       break;
-    case 'clear': $('#chat-neu').click(); chat.ziel = ''; chat.immerDenken = false; speichereChats(); zeichneChat(); break;
+    case 'clear': $('#chat-neu').click(); chat.ziel = ''; speichereChats(); zeichneChat(); break;
     case 'stop': if (chat.laeuft) window.api.chatStopp(chat.laeuft); else hinweis('Nothing is running'); break;
     case 'retry': {
       const i = v.map((n) => n.role).lastIndexOf('user');
@@ -955,7 +1013,7 @@ function befehl(text) {
       setzeChatModell(id);
       break;
     }
-    case 'auto': chat.fest = ''; chat.immerDenken = false; speichereChats(); zeichneChat(); zeichneLeiste(); hinweis('Cowork picks the model again'); break;
+    case 'auto': chat.fest = ''; chat.rolle = ''; speichereChats(); zeichneChat(); zeichneLeiste(); hinweis('Cowork picks the model again'); break;
     case 'models': oeffneBib('cowork'); break;
   }
   return true;
@@ -1041,7 +1099,7 @@ function sendeChat(vorgabe) {
     medien: mitStudio, anhang, letztesMedium: vorher, erzwinge: vorgabe && vorgabe.erzwinge,
     letzteDatei: letzteDatei(), datei: !!(vorgabe && vorgabe.datei), ordner: chat.ordner || undefined, gehirn: true,
     agenten: (vorgabe && vorgabe.agenten) || 0,
-    auto: istAuto, vorigeRolle: voriges && voriges.rolle, rolle: (vorgabe && vorgabe.rolle) || (chat.immerDenken ? 'denker' : undefined), bildFrage: istAuto ? bildImGespraech(v.slice(0, -2)) : null,
+    auto: istAuto, vorigeRolle: voriges && voriges.rolle, rolle: (vorgabe && vorgabe.rolle) || chat.rolle || undefined, bildFrage: istAuto ? bildImGespraech(v.slice(0, -2)) : null,
   });
   zeichneChat();
 }

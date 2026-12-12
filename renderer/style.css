@@ -85,10 +85,8 @@ body.durchsicht .term .xterm-viewport { background-color: transparent !important
 .durchsicht-zahl { width: 38px; font: 12px var(--mono); color: var(--leise); text-align: right; }
 
 /* ---------- Verlauf: Seitenleiste links mit den Chats aller CLIs ---------- */
-#verlauf-knopf { -webkit-app-region: no-drag; flex: none; width: 26px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: var(--sehrleise); margin-left: 2px; }
-#verlauf-knopf svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.3; }
-#verlauf-knopf:hover { color: var(--text); background: var(--bg3); }
-#verlauf-knopf.an { color: var(--text); }
+/* Titelleiste: Verlauf + neuer Agent sind runde kleine Knoepfe (.kreis.klein, Block "Bedienelemente") */
+:is(#verlauf-knopf, #agent-neu) { -webkit-app-region: no-drag; }
 body.ampel-rechts #verlauf-knopf { order: -1; margin-right: auto; }
 #mitte { flex: 1; display: flex; min-height: 0; }
 #verlauf { flex: none; width: 280px; display: flex; flex-direction: column; gap: 8px; padding: 2px 8px 10px 14px; border-right: 1px solid var(--linie); min-height: 0; }
@@ -368,6 +366,7 @@ details.denken div { max-height: 220px; overflow-y: auto; padding: 8px 0 0 12px;
 #chat-anhang img { display: block; height: 56px; max-width: 96px; object-fit: cover; border-radius: 12px; }
 #chat-anhang button { position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; border-radius: 50%; background: var(--bg2); border: 1px solid var(--linie); font-size: 11px; line-height: 1; color: var(--text); }
 .chat-ablage { display: flex; justify-content: center; gap: 8px; padding-top: 12px; }
+#cw-werkzeug span { font-size: 13px; color: var(--text); }
 .chat-fussnote { padding-top: 8px; font-size: 11px; color: var(--sehrleise); }
 #chat:not(.leer) .chat-ablage, #chat.leer .chat-fussnote { display: none; }
 /* Menues der Eingabe: direkt darueber */
@@ -378,13 +377,20 @@ details.denken div { max-height: 220px; overflow-y: auto; padding: 8px 0 0 12px;
 #chat-befehle button span { margin-left: auto; color: var(--sehrleise); }
 #chat-befehle button.an, #chat-befehle button:hover { background: var(--bg3, rgba(255,255,255,.06)); }
 /* Plus- und Modell-Menue: gleiche Zeilen (36 hoch), Plus ueber dem Knopf, Modell unter dem Knopf (oder darueber, wenn unten kein Platz) */
-:is(#chat-plus-menue, #chat-modell-menue) { position: absolute; width: 240px; padding: 4px; border-radius: 16px; z-index: 6; overflow: visible; }
+:is(#chat-plus-menue, #chat-modell-menue, #chat-modus-menue) { position: absolute; width: 240px; padding: 4px; border-radius: 16px; z-index: 6; overflow: visible; }
+#chat-modus-menue { width: 280px; }
+#chat-modus-menue .mm-kopf { padding: 8px 12px 4px; font-size: 11px; color: var(--sehrleise); }
+#chat-modus-menue > button { height: 44px; padding: 0 12px; align-items: center; }
+#chat-modus-menue > button > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#chat-modus-menue > button > span b { font-weight: 500; }
+#chat-modus-menue > button > span small { font-size: 11px; color: var(--sehrleise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#chat-modus-menue > button.aktuell svg.mm-haken { stroke: var(--weiss); margin-left: auto; }
 #chat-modell-menue { width: 320px; max-height: 360px; overflow-y: auto; scrollbar-width: thin; }
-:is(#chat-plus-menue, #chat-modell-menue) > button { display: flex; align-items: center; gap: 12px; width: 100%; height: 36px; padding: 0 12px; border-radius: var(--k-rund); color: var(--text); font-size: 13px; text-align: left; flex: none; }
-:is(#chat-plus-menue, #chat-modell-menue) > button:hover { background: var(--bg3); }
-:is(#chat-plus-menue, #chat-modell-menue) > button svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--leise); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-:is(#chat-plus-menue, #chat-modell-menue) .m-haken { margin-left: auto; font-style: normal; font-size: 11px; color: var(--leise); }
-:is(#chat-plus-menue, #chat-modell-menue) .m-trenner { height: 1px; background: var(--linie); margin: 4px 12px; }
+:is(#chat-plus-menue, #chat-modell-menue, #chat-modus-menue) > button { display: flex; align-items: center; gap: 12px; width: 100%; height: 36px; padding: 0 12px; border-radius: var(--k-rund); color: var(--text); font-size: 13px; text-align: left; flex: none; }
+:is(#chat-plus-menue, #chat-modell-menue, #chat-modus-menue) > button:hover { background: var(--bg3); }
+:is(#chat-plus-menue, #chat-modell-menue, #chat-modus-menue) > button svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--leise); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+:is(#chat-plus-menue, #chat-modell-menue, #chat-modus-menue) .m-haken { margin-left: auto; font-style: normal; font-size: 11px; color: var(--leise); }
+:is(#chat-plus-menue, #chat-modell-menue, #chat-modus-menue) .m-trenner { height: 1px; background: var(--linie); margin: 4px 12px; }
 #chat-modell-menue > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #chat-modell-menue > button > small { margin-left: auto; flex: none; font-size: 11px; color: var(--sehrleise); }
 #chat-modell-menue > button > .mm-platz { width: 16px; flex: none; }
@@ -1052,9 +1058,6 @@ body.link-app #bib-express { display: none !important; }
 .mk-modus:hover { color: var(--text); border-color: var(--leise); }
 
 /* ---------- Mehrere Agents: Raster aus Terminals (ein Agent = wie bisher, ohne Rahmen und Kopf) ---------- */
-#agent-neu { -webkit-app-region: no-drag; flex: none; width: 26px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: var(--sehrleise); }
-#agent-neu svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-#agent-neu:hover, #agent-neu.an { color: var(--text); background: var(--bg3); }
 body.ampel-rechts #agent-neu { order: -1; margin-right: auto; }
 body.ampel-rechts #verlauf-knopf { margin-right: 0; }
 .term.raster { display: grid; grid-template-columns: repeat(var(--spalten, 1), minmax(0, 1fr)); grid-template-rows: repeat(var(--zeilen, 1), minmax(0, 1fr)); gap: 8px; }
@@ -1225,7 +1228,7 @@ body.durchsicht .raster.mehrere .ag-feld { background: transparent; }
    7 Schalter  8 Haekchen  9 Schieberegler  10 Auswahlkarte  11 Listenzeile  12 Text-Link
    Neue Elemente: m-knopf (Text-Knopf), f-mini (Symbol), s-los (Hauptaktion), .sicher (Gefahr), s-formate (Umschalter),
    label.schalter (Schalter), input[type=checkbox] (Haekchen), input[type=range] (Regler) – dann passen sie automatisch. */
-:root { --k-hoehe: 30px; --k-rund: 8px; --k-abstand: 8px; --k-rand-hover: #3a3836; --k-rand-an: #5a5753; --k-feder: cubic-bezier(.34, 1.56, .64, 1); }
+:root { --k-hoehe: 30px; --k-klein: 26px; --k-rund: 8px; --k-abstand: 8px; --k-rand-hover: #3a3836; --k-rand-an: #5a5753; --k-feder: cubic-bezier(.34, 1.56, .64, 1); }
 
 /* ----- 1 Klick-Knopf: 30 px, 8 px rund, gibt beim Druecken kurz nach ----- */
 :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja) {
@@ -1266,6 +1269,12 @@ body.durchsicht .raster.mehrere .ag-feld { background: transparent; }
 :is(.kreis, [id="chat-mic"]):active:not(:disabled) { transform: scale(.94); transition-duration: .05s; }
 :is(.kreis, [id="chat-mic"]).an { color: var(--text); background: var(--bg3); }
 :is(.kreis, [id="chat-mic"]).rand { border-color: var(--linie); }
+/* klein: Titelleiste, Kopf von Cowork und die Reihe im Eingabefeld (wie die ChatGPT-App) – 28 hoch (Classic 26), Symbole 16 */
+:is(.kreis, [id="chat-mic"]).klein { height: var(--k-klein); min-width: var(--k-klein); }
+:is(.kreis, [id="chat-mic"]).klein svg { width: 16px; height: 16px; }
+:is(.kreis, [id="chat-mic"]).klein.text { padding: 0 8px; gap: 4px; }
+:is(.kreis, [id="chat-mic"]).klein.text svg { width: 14px; height: 14px; }
+:is(.kreis, [id="chat-mic"]) svg.pfeil-ab { width: 12px; height: 12px; margin-left: -2px; stroke-width: 2; opacity: .7; }
 :is(.kreis, [id="chat-mic"]).haupt { background: var(--weiss); color: var(--bg); }
 :is(.kreis, [id="chat-mic"]).haupt:hover:not(:disabled) { background: #d9d6d1; color: var(--bg); }
 :is(.kreis, [id="chat-mic"]).haupt.stopp svg { fill: currentColor; }

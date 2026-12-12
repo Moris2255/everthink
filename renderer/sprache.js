@@ -305,7 +305,7 @@ function hoerenDownloads() {
 
 // Knopf in der Cowork-Eingabe, links neben "Send"
 {
-  const b = micKnopf('chat');
+  const b = micKnopf('chat', 'kreis klein');
   b.id = 'chat-mic';
   $('#chat-los').before(b);
 }
