@@ -984,6 +984,150 @@ html.modern .konten-fuss { margin: var(--a-4) auto 0; padding: 0 var(--a-1); fon
 /* My models, Download, Downloads: gleicher Seitenkopf oben */
 html.modern .bib-seite > .seite-kopf { padding: var(--a-4) var(--a-5) var(--a-2); margin: 0; }
 html .bib-seite > .seite-kopf { flex: none; }
+html.modern .einst-seite > .cw-seitenkopf + .cli-karte { margin-top: var(--a-6); }
+
+/* ---------- 7-einheitlich.css ---------- */
+/* Settings EINHEITLICH (12.12.): jede Seite = gleiche Spalte (760), gleicher Kopf, Abschnitts-Ueberschrift,
+   eine Karte, darin gleiche Zeilen (Kachel 36 · Name 15 · Unterzeile 11 · rechts Bedienung). Stats bleibt. */
+html.modern { --e-karte: #1f1f21; --e-linie: #2a2a2c; --e-kachel: #2c2c2e; --e-spalte: 760px; --e-rand: max(var(--a-6), calc((100% - var(--e-spalte)) / 2)); }
+
+/* ---------- Abschnitts-Ueberschriften: ueberall gleich ---------- */
+html.modern .einst-seite .m-gruppe, html.modern #b-liste .m-gruppe, html.modern .dl-gruppe, html.modern #bib-laden .bib-schritt,
+html.modern #bib-apps-inhalt .apps-teil, html.modern .konten-seite .cw-abschnitt {
+  display: flex; align-items: center; gap: var(--a-2); margin: var(--a-6) 0 var(--a-3); padding: 0 var(--a-1); border: 0; background: none;
+  font: 600 var(--s-2)/1.2 var(--sans); color: var(--leise); text-transform: none; letter-spacing: 0; min-height: 0; height: auto; justify-content: flex-start; text-align: left;
+}
+html.modern .einst-seite .m-gruppe, html.modern .konten-seite .cw-abschnitt, html.modern #bib-apps-inhalt > .apps-teil { margin-left: auto; margin-right: auto; }
+
+/* ---------- Model-Seiten: eine Spalte, die ganze Seite scrollt ---------- */
+html.modern #bib-meine, html.modern #bib-laden, html.modern #bib-dl { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--bg3) transparent; padding: var(--a-4) var(--a-6) var(--a-6); display: grid; grid-template-columns: minmax(0, var(--e-spalte)); justify-content: center; align-content: start; }
+html.modern #bib-meine.versteckt, html.modern #bib-laden.versteckt, html.modern #bib-dl.versteckt { display: none; }
+html.modern #bib-meine > .seite-kopf, html.modern #bib-laden > .seite-kopf, html.modern #bib-dl > .seite-kopf { padding: 0; margin: 0 0 var(--a-2); }
+html.modern #b-liste, html.modern #dl-liste, html.modern #hf-treffer, html.modern #hf-details { overflow: visible; padding: 0; }
+html.modern #bib-meine .bib-leiste, html.modern #bib-laden .bib-leiste { padding: 0; margin: var(--a-5) 0 0; gap: var(--a-2); align-items: center; }
+html.modern #bib-laden .bib-leiste { margin-top: 0; }
+html.modern #b-suche, html.modern #hf-suche { height: var(--h-m); border-radius: var(--r-pille); background: var(--e-karte); border: 0; padding: 0 var(--a-4); font-size: var(--s-2); }
+html.modern #hf-suche { width: 100%; }
+
+/* ---------- Karte aus Zeilen (Models, Treffer, Downloads): erste/letzte Zeile runden ---------- */
+html.modern #b-liste > .m-zeile, html.modern #b-liste > .m-leer, html.modern #hf-treffer > .m-zeile, html.modern #hf-treffer > .m-leer, html.modern #hf-treffer > #hf-details,
+html.modern #dl-liste > .dl-zeile, html.modern #dl-liste > .m-leer, html.modern #ziele > .ziel {
+  background: var(--e-karte); border: 0; border-radius: 0; margin: 0; position: relative;
+}
+html.modern #b-liste > :is(.m-zeile, .m-leer):is(:first-child, .m-gruppe + *), html.modern #hf-treffer > :first-child,
+html.modern #dl-liste > :is(.dl-zeile, .m-leer):is(:first-child, .dl-gruppe + *), html.modern #ziele > :first-child { border-top-left-radius: var(--r-l); border-top-right-radius: var(--r-l); }
+html.modern #b-liste > :is(.m-zeile, .m-leer):is(:last-child, :has(+ .m-gruppe)), html.modern #hf-treffer > :last-child,
+html.modern #dl-liste > :is(.dl-zeile, .m-leer):is(:last-child, :has(+ .dl-gruppe)), html.modern #ziele > :last-child { border-bottom-left-radius: var(--r-l); border-bottom-right-radius: var(--r-l); }
+html.modern #b-liste > .m-zeile + .m-zeile::before, html.modern #hf-treffer > .m-zeile + .m-zeile::before, html.modern #dl-liste > .dl-zeile + .dl-zeile::before,
+html.modern #ziele > .ziel + .ziel::before, html.modern #b-liste > .m-zeile + .m-leer::before {
+  content: ''; position: absolute; left: 60px; right: 0; top: 0; height: 1px; background: var(--e-linie);
+}
+html.modern :is(#b-liste, #dl-liste, #hf-treffer) > .m-leer { display: flex; align-items: center; gap: var(--a-3); min-height: 60px; padding: var(--a-3) var(--a-4); font-size: var(--s-2); color: var(--leise); }
+html.modern :is(#b-liste, #dl-liste, #hf-treffer) > .m-leer span { flex: 1; }
+
+/* Modell-Zeile: Kachel mit Punkt (gruen = geladen), Name ueber Info, rechts Stern + Knopf */
+html.modern #b-liste > .m-zeile, html.modern #hf-treffer > .m-zeile {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; grid-template-areas: 'p n s k' 'p i s k';
+  column-gap: var(--a-3); row-gap: 2px; align-items: center; min-height: 60px; padding: var(--a-3); cursor: pointer;
+}
+html.modern #b-liste > .m-zeile:hover, html.modern #hf-treffer > .m-zeile:hover { background: #242426; }
+html.modern #b-liste > .m-zeile.aktuell, html.modern #hf-treffer > .m-zeile.an { background: #29292b; }
+html.modern #b-liste > .m-zeile > .punkt { grid-area: p; width: 36px; height: 36px; border-radius: var(--r-m); margin: 0; box-shadow: none;
+  background: radial-gradient(circle, #5e5b57 3.5px, transparent 4.5px), var(--e-kachel); }
+html.modern #b-liste > .m-zeile > .punkt.an { background: radial-gradient(circle, #7ee0a1 4px, transparent 5px), var(--e-kachel); }
+html.modern #b-liste > .m-zeile > .m-name, html.modern #hf-treffer > .m-zeile > .m-name { grid-area: n; align-self: end; font: 500 var(--s-3)/1.3 var(--sans); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.modern #b-liste > .m-zeile > .m-info, html.modern #hf-treffer > .m-zeile > .m-info { grid-area: i; align-self: start; font-size: var(--s-1); color: var(--leise); margin: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.modern #b-liste > .m-zeile > .m-stern { grid-area: s; }
+html.modern #b-liste > .m-zeile > .m-knopf { grid-area: k; }
+html.modern #hf-treffer > .m-zeile::after { content: ''; grid-area: p; width: 36px; height: 36px; border-radius: var(--r-m); background: var(--e-kachel); }
+html.modern #hf-treffer > .m-zeile > .m-name { grid-column: 2; }
+
+/* Groessen klappen unter dem gewaehlten Modell auf (wie das Schluessel-Feld bei Accounts) */
+html.modern .bib-zwei { display: block; margin: 0; border: 0; background: none; overflow: visible; }
+html.modern .bib-zwei > #hf-details { display: none; }
+html.modern #hf-treffer { border: 0; }
+html.modern #hf-treffer > #hf-details { padding: 0 var(--a-3) var(--a-3) 60px; display: flex; flex-direction: column; gap: 0; }
+html.modern #hf-details .d-hinweis { font-size: var(--s-1); color: var(--leise); padding: 0 0 var(--a-2); margin: 0; border: 0; }
+html.modern #hf-details .quant { display: flex; align-items: center; gap: var(--a-3); min-height: var(--h-l); padding: 0; border: 0; border-top: 1px solid var(--e-linie); background: none; }
+html.modern #hf-details .quant b { font: 500 var(--s-2) var(--sans); min-width: 80px; }
+html.modern #hf-details .quant .q-groesse { font-size: var(--s-2); color: var(--leise); min-width: 64px; }
+html.modern #hf-details .quant .tag { flex: 1; font-size: var(--s-1); color: var(--sehrleise); }
+html.modern #hf-details .quant .tag.passt { color: #7ee0a1; }
+html.modern #hf-details > .m-leer { padding: var(--a-2) 0; font-size: var(--s-1); color: var(--leise); }
+
+/* Ziele (Ollama / LM Studio / bald mehr): Zeilen in einer Karte, gewaehltes Ziel creme markiert */
+html.modern #ziele { display: flex; flex-direction: column; gap: 0; padding: 0; margin: 0; }
+html.modern #ziele > .ziel { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: 'p n h' 'p i h'; column-gap: var(--a-3); row-gap: 2px;
+  align-items: center; min-height: 60px; min-width: 0; height: auto; padding: var(--a-3); text-align: left; color: var(--text); box-shadow: none; }
+html.modern #ziele > .ziel > .punkt { grid-area: p; width: 36px; height: 36px; border-radius: var(--r-m); margin: 0; background: radial-gradient(circle, #5e5b57 3.5px, transparent 4.5px), var(--e-kachel); }
+html.modern #ziele > .ziel > .punkt.an { background: radial-gradient(circle, #7ee0a1 4px, transparent 5px), var(--e-kachel); }
+html.modern #ziele > .ziel > b { grid-area: n; align-self: end; font: 500 var(--s-3)/1.3 var(--sans); }
+html.modern #ziele > .ziel > small { grid-area: i; align-self: start; font-size: var(--s-1); color: var(--leise); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.modern #ziele > .ziel::after { content: ''; grid-area: h; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #4a4a4a; margin-right: var(--a-1); }
+html.modern #ziele > .ziel.an::after { border: 6px solid var(--creme); }
+html.modern #ziele > .ziel.bald { opacity: 1; color: var(--sehrleise); cursor: default; }
+html.modern #ziele > .ziel.bald b { color: var(--leise); }
+html.modern #ziele > .ziel.bald::after { display: none; }
+html.modern #ziele > .ziel:not(.bald):hover { background: #242426; }
+
+/* Downloads: Zeile mit Pfeil-Kachel, Balken unten */
+html.modern #dl-liste > .dl-zeile { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: 'p t r' 'p b b'; column-gap: var(--a-3); row-gap: var(--a-2); align-items: center; padding: var(--a-3); }
+html.modern #dl-liste > .dl-zeile::after { content: '↓'; grid-area: p; width: 36px; height: 36px; border-radius: var(--r-m); background: var(--e-kachel); display: flex; align-items: center; justify-content: center; color: var(--leise); font-size: var(--s-3); }
+html.modern #dl-liste .dl-text { grid-area: t; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+html.modern #dl-liste .dl-text b { font: 500 var(--s-3) var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.modern #dl-liste .dl-text small { font-size: var(--s-1); color: var(--leise); }
+html.modern #dl-liste .dl-rechts { grid-area: r; display: flex; align-items: center; gap: var(--a-3); font-size: var(--s-1); color: var(--leise); }
+html.modern #dl-liste .dl-balken { grid-area: b; height: 4px; border-radius: 4px; background: #2a2a2c; overflow: hidden; margin: 0; }
+html.modern #dl-liste .dl-balken i { display: block; height: 100%; background: var(--creme); border-radius: 4px; }
+html.modern #bib-meine #bib-downloads, html.modern #bib-downloads { border-top: 0; }
+
+/* ---------- Werkzeugliste (Agents & tools): Kachel, Name, Pfeile, Schalter ---------- */
+html.modern .einst-karte .einst-liste { min-height: 60px; padding: var(--a-3); gap: var(--a-3); cursor: default; }
+html.modern .einst-karte .einst-liste .einst-name { font: 500 var(--s-3) var(--sans); color: var(--text); }
+html.modern #einst .einst-karte .einst-liste button.kreis { flex: none; width: var(--h-s); height: var(--h-s); min-height: 0; min-width: 0; padding: 0; font-size: var(--s-2); }
+html.modern .einst-karte .einst-liste .kreis:disabled { opacity: .3; }
+html.modern .einst-karte .einst-liste .schalter { margin-left: var(--a-2); }
+html.modern .k-buchstabe { font: 600 var(--s-2) var(--sans); color: var(--leise); }
+html.modern .einst-karte .cw-ikon { background: var(--e-kachel); }
+
+/* ---------- CLIs: eine Karte, jede CLI eine Zeile, aufgeklappt eingerueckt ---------- */
+html.modern .einst-seite .cli-liste { padding: 0; overflow: hidden; }
+html.modern .einst-seite .cli-liste .cli-karte { border: 0; border-radius: 0; background: none; margin: 0; position: relative; box-shadow: none; }
+html.modern .einst-seite .cli-liste .cli-karte + .cli-karte::before { content: ''; position: absolute; left: 60px; right: 0; top: 0; height: 1px; background: var(--e-linie); z-index: 1; }
+html.modern .einst-seite .cli-liste .cli-kopf { display: flex; align-items: center; gap: var(--a-3); width: 100%; min-height: 60px; padding: var(--a-3); border: 0; border-radius: 0; background: none; text-align: left; height: auto; }
+html.modern .einst-seite .cli-liste .cli-kopf:hover { background: #242426; }
+html.modern .einst-seite .cli-liste .cli-kopf .einst-text { flex: 1; min-width: 0; }
+html.modern .einst-seite .cli-liste .cli-pfeil { color: var(--leise); font-size: var(--s-4); width: var(--h-s); text-align: center; transition: transform .2s; }
+html.modern .einst-seite .cli-liste .cli-karte.auf .cli-pfeil { transform: rotate(90deg); }
+html.modern .einst-seite .cli-liste .cli-inhalt { padding: 0 0 var(--a-2); margin-left: 48px; border: 0; background: none; }
+html.modern .einst-seite .cli-liste .cli-inhalt .einst-zeile { min-height: 52px; }
+html.modern .einst-seite .cli-liste .cli-v-rahmen { margin: 0 var(--a-3) var(--a-2); }
+html.modern .einst-seite > .cw-seitenkopf + .m-gruppe { margin-top: var(--a-6); }
+
+/* ---------- Apps: Zeilen statt Kacheln ---------- */
+html.modern #bib-apps-inhalt { padding: var(--a-4) var(--a-6) var(--a-6); }
+html.modern #bib-apps-inhalt > * { max-width: var(--e-spalte); margin-left: auto; margin-right: auto; }
+html.modern #bib-apps-inhalt .apps-raster { display: flex; flex-direction: column; gap: 0; background: var(--e-karte); border-radius: var(--r-l); overflow: hidden; }
+html.modern #bib-apps-inhalt .app-karte {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: 'i k r' 'i p r'; column-gap: var(--a-3); row-gap: 2px; align-items: center;
+  min-height: 60px; padding: var(--a-3); border: 0; border-radius: 0; background: none; position: relative; box-shadow: none;
+}
+html.modern #bib-apps-inhalt .app-karte + .app-karte::before { content: ''; position: absolute; left: 60px; right: 0; top: 0; height: 1px; background: var(--e-linie); }
+html.modern #bib-apps-inhalt .app-ikon { grid-area: i; }
+html.modern #bib-apps-inhalt .app-karte-kopf { grid-area: k; align-self: end; display: flex; align-items: center; gap: var(--a-2); min-width: 0; }
+html.modern #bib-apps-inhalt .app-karte-kopf b { font: 500 var(--s-3) var(--sans); }
+html.modern #bib-apps-inhalt .app-karte p { grid-area: p; align-self: start; font-size: var(--s-1); color: var(--leise); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+html.modern #bib-apps-inhalt .app-karte > small { display: none; }
+html.modern #bib-apps-inhalt .app-karte-reihe { grid-area: r; grid-row: 1 / 3; margin: 0; display: flex; align-items: center; gap: var(--a-2); }
+html.modern #bib-apps-inhalt .app-karte-neu { grid-template-areas: 'i k r' 'i p r'; border: 0; background: none; cursor: pointer; text-align: left; height: auto; width: 100%; color: var(--text); }
+html.modern #bib-apps-inhalt .app-karte-neu > b { grid-area: k; align-self: end; font: 500 var(--s-3) var(--sans); }
+html.modern #bib-apps-inhalt .app-karte-neu > small { display: block; grid-area: p; align-self: start; font-size: var(--s-1); color: var(--leise); }
+html.modern #bib-apps-inhalt .app-karte-neu .app-ikon { background: transparent; border: 1px dashed #3a3a3a; color: var(--leise); font-size: var(--s-3); }
+html.modern #bib-apps-inhalt .app-karte-neu:hover { background: #242426; }
+html.modern #bib-apps-inhalt .apps-teil small { font: 400 var(--s-1) var(--sans); color: var(--sehrleise); }
+
+/* ---------- System: Release-Notizen in der gleichen Karte ---------- */
+html.modern .einst-notizen { background: var(--e-karte); border-radius: var(--r-l); padding: var(--a-4); }
 
 /* ---------- Icons Settings ---------- */
 html.modern .bib-tabs button[data-tab="allgemein"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h10M18 7h2M14 5v4M4 17h2M10 17h10M6 15v4'/%3E%3C/svg%3E"); }

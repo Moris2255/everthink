@@ -1082,6 +1082,7 @@ body.link-app #bib-express { display: none !important; }
 .einst-karte .einst-liste { min-height: 44px; padding: 7px 16px; gap: 10px; cursor: pointer; }
 .einst-karte .einst-liste span { flex: 1; font-size: 13.5px; }
 .einst-karte .einst-liste:hover { background: var(--bg3); }
+.einst-karte .einst-liste .einst-text span { flex: none; }
 @media (max-width: 900px) { .einst-zeile select { width: 160px; } }
 /* Settings → CLIs: aufklappbare Karten je CLI */
 .cli-karte { border: 1px solid var(--linie); border-radius: 10px; overflow: hidden; margin-bottom: 10px; background: var(--bg); }

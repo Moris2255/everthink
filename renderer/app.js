@@ -1181,25 +1181,28 @@ function zeichneEinstellungen() {
       if (titel) z.querySelector('small').title = titel;
     }
 
-    gruppe('Tool menu – show, hide and sort');
+    gruppe('Tool menu');
     const r = menueReihenfolge();
     const aus = new Set((cfg.menue && cfg.menue.aus) || []);
+    const istModern = document.documentElement.classList.contains('modern'); // Classic: Pfeile wie alle Knoepfe 30 px
     r.forEach((id, i) => {
-      const z = elem('label', 'einst-zeile einst-liste');
+      const z = elem('div', 'einst-zeile einst-liste mit-ikon');
       const ch = elem('input');
       ch.type = 'checkbox';
       ch.checked = !aus.has(id);
       ch.addEventListener('change', () => setzeMenue({ aus: ch.checked ? [...aus].filter((x) => x !== id) : [...aus, id] }));
       const schieb = (d) => { const n = [...r]; [n[i], n[i + d]] = [n[i + d], n[i]]; setzeMenue({ reihenfolge: n }); };
-      const hoch = elem('button', null, '↑');
+      const hoch = elem('button', istModern ? 'kreis klein' : null, '↑');
       hoch.title = 'Move up';
       hoch.disabled = i === 0;
       hoch.addEventListener('click', (e) => { e.preventDefault(); schieb(-1); });
-      const runter = elem('button', null, '↓');
+      const runter = elem('button', istModern ? 'kreis klein' : null, '↓');
       runter.title = 'Move down';
       runter.disabled = i === r.length - 1;
       runter.addEventListener('click', (e) => { e.preventDefault(); schieb(1); });
-      z.append(ch, elem('span', null, MENUE_NAME[id]), hoch, runter);
+      const sw = elem('label', 'schalter'); sw.append(ch, elem('span'));
+      const t = elem('div', 'einst-text'); t.append(elem('span', 'einst-name', MENUE_NAME[id]), elem('small', null, ch.checked ? 'In the tool menu' : 'Hidden'));
+      z.append(elem('div', 'cw-ikon k-buchstabe', MENUE_NAME[id][0]), t, hoch, runter, sw);
       karte.appendChild(z);
     });
     const fuss = elem('div', 'm-fuss tools-fuss');
@@ -1272,8 +1275,10 @@ function zeichneClis(box) {
     w.addEventListener('change', () => { setzeCli(id, { [schluessel]: w.value }); hinweis(info(optionen.find((x) => x[0] === w.value)[1], w.value)); zeichneEinstellungen(); });
     return w;
   };
+  const abschnitt = elem('div', 'm-gruppe'); abschnitt.textContent = 'Coding tools'; box.appendChild(abschnitt);
+  const liste = box.appendChild(elem('div', 'einst-karte cli-liste'));
   for (const [id, name, von] of CLI_LISTE) {
-    const k = box.appendChild(elem('div', 'cli-karte'));
+    const k = liste.appendChild(elem('div', 'cli-karte'));
     k.dataset.cli = id;
     const auf = cliAuf.has(id);
     k.classList.toggle('auf', auf);
@@ -1284,7 +1289,7 @@ function zeichneClis(box) {
       : cliDesigns.themes[id] ? themeName(id) + (id === 'claude' && v.lokal ? ' · local tweak on' : '') : 'its own look') + (v.blase === false ? ' · no bubble' : '')
       + (v.modus && modusName(v.modus) ? ' · ' + modusName(v.modus).toLowerCase() : '');
     t.append(elem('b', null, name), elem('small', null, von + ' · ' + zus));
-    kopf.append(t, elem('span', 'cli-pfeil', '›'));
+    kopf.append(elem('div', 'cw-ikon k-buchstabe', name[0]), t, elem('span', 'cli-pfeil', '›'));
     kopf.addEventListener('click', () => { if (cliAuf.has(id)) cliAuf.delete(id); else cliAuf.add(id); zeichneEinstellungen(); });
     k.appendChild(kopf);
     if (!auf) continue;
@@ -1302,13 +1307,13 @@ function zeichneClis(box) {
     const eigen = [['', 'Keep my own']];
     if (id === 'glowline') {
       const d = cliDesigns.gl[v.design] ? v.design : 'glowline';
-      zeile('Design', [cliDesigns.gl[d].info, cliDesigns.gl[d].info + ' · switches right away, also with /theme in Glowline Code'],
+      zeile('Design', ['Colors of Glowline Code', cliDesigns.gl[d].info + ' · switches right away, also with /theme in Glowline Code'],
         auswahlCli('glowline', 'design', Object.entries(cliDesigns.gl).map(([k2, x]) => [k2, x.name]), d, (n) => 'Glowline Code: ' + n + ' design'));
       const z = elem('div', 'cli-v-rahmen');
       z.appendChild(cliVorschau(cliDesigns.gl[d]));
       inhalt.appendChild(z);
     } else if (id === 'claude') {
-      zeile('Theme', 'Same as /theme in Claude Code – only in Glowline’s tabs · applies to new tabs',
+      zeile('Theme', ['Same as /theme in Claude Code', 'Same as /theme in Claude Code – only in Glowline’s tabs · applies to new tabs'],
         auswahlCli('claude', 'theme', [...eigen, ...cliDesigns.themes.claude], v.theme || '', (n) => 'Claude Code theme: ' + n + ' (new tabs)'));
       const schalter = elem('label', 'schalter');
       const h = elem('input');
@@ -1320,25 +1325,25 @@ function zeichneClis(box) {
         zeichneEinstellungen();
       });
       schalter.append(h, elem('span'));
-      const z = zeile('Tweaked for local models', 'Short system prompt and only the core tools (Bash, Read, Edit, Write, Glob, Grep) – about 13,000 fewer tokens per request, '
-        + 'so more of the model’s context is left for your code. CLAUDE.md, MCP servers and your settings stay; skills and web search are off. Only used with local models.', schalter);
+      const z = zeile('Tweaked for local models', ['Shorter prompt, more room for your code', 'Short system prompt and only the core tools (Bash, Read, Edit, Write, Glob, Grep) – about 13,000 fewer tokens per request, '
+        + 'so more of the model’s context is left for your code. CLAUDE.md, MCP servers and your settings stay; skills and web search are off. Only used with local models.'], schalter);
       z.classList.add('cli-tweak');
     } else if (cliDesigns.themes[id]) {
       const was = { codex: ['Syntax theme', 'Same as /theme in Codex – colours for code and diffs'], opencode: ['Theme', 'Same as /theme in OpenCode'], qwen: ['Theme', 'Same as /theme in Qwen Code'] }[id];
-      zeile(was[0], was[1] + ' – only in Glowline’s tabs · applies to new tabs',
+      zeile(was[0], [was[1], was[1] + ' – only in Glowline’s tabs · applies to new tabs'],
         auswahlCli(id, 'theme', [...eigen, ...cliDesigns.themes[id]], v.theme || '', (n) => name + ' theme: ' + n + ' (new tabs)'));
     }
     // Start-Modus: womit das CLI in Glowlines Tabs startet (z. B. ohne Fragen)
     const modi = (cliDesigns.modi || []).filter(([m]) => (cliDesigns.modusFuer[id] || ['']).includes(m));
     if (modi.length > 1) {
       const jetzt = modi.some((x) => x[0] === (v.modus || '')) ? v.modus || '' : '';
-      const mz = zeile('Start mode', modi.find((x) => x[0] === jetzt)[2] + ' · applies to new tabs',
+      const mz = zeile('Start mode', ['How it starts in new tabs', modi.find((x) => x[0] === jetzt)[2] + ' · applies to new tabs'],
         auswahlCli(id, 'modus', modi.map((x) => [x[0], x[1]]), jetzt, (n, m) => name + ' starts ' + (m ? 'with „' + n + '“' : 'normally') + ' (new tabs)'));
       mz.classList.add('modus-zeile');
       if (jetzt === 'auto') mz.classList.add('warn');
     }
     const sa = SA_ARTEN.find((x) => x[0] === (v.subagenten || 'chip'));
-    const z = zeile('Subagents', sa[2] + (id === 'codex' ? ' · Codex itself has no subagents yet' : ''), saAuswahl(id));
+    const z = zeile('Subagents', ['How running helpers show up', sa[2] + (id === 'codex' ? ' · Codex itself has no subagents yet' : '')], saAuswahl(id));
     z.classList.add('sa-zeile');
     // Bubble oben am Bildschirm: pro Werkzeug an/aus (die Einstellung unter General gilt fuer alle)
     const bs = elem('label', 'schalter');
@@ -1351,8 +1356,9 @@ function zeichneClis(box) {
       zeichneEinstellungen();
     });
     bs.append(bh, elem('span'));
-    const bz = zeile('Bubble', ['Shows what ' + name + ' does while you’re away', 'When you’re in another app, a drop at the top of the screen shows what ' + name + ' is doing and asks when it needs your OK']
-      + (cfg.blase === 'aus' ? ' · turned off for all tools under General' : ''), bs);
+    const bz = zeile('Bubble', [cfg.blase === 'aus' ? 'Turned off for all tools under General' : 'Shows what ' + name + ' does while you’re away',
+      'When you’re in another app, a drop at the top of the screen shows what ' + name + ' is doing and asks when it needs your OK'
+      + (cfg.blase === 'aus' ? ' · turned off for all tools under General' : '')], bs);
     bz.classList.add('blase-zeile');
   }
 }
@@ -1634,8 +1640,8 @@ async function appsStartseite() {
       if (attr) k.dataset[attr[0]] = attr[1];
       const kopf = elem('div', 'app-karte-kopf'); kopf.append(elem('b', null, name));
       if (marke) kopf.append(marke);
-      k.append(kopf);
-      if (text) k.append(elem('p', null, text));
+      k.append(elem('div', 'cw-ikon k-buchstabe app-ikon', name[0]), kopf);
+      if (text) { const pt = elem('p', null, text); pt.title = text; k.append(pt); }
       if (quelle) k.append(elem('small', null, kurzQuelle(quelle)));
       const reihe = elem('div', 'app-karte-reihe');
       const b = elem('button', 'ax-knopf', knopf); b.addEventListener('click', los); reihe.append(b);
@@ -1692,7 +1698,7 @@ async function appsStartseite() {
       karte(meine, { name: a.name, quelle: a.quelle, knopf: 'Open', attr: ['app', a.id], los: () => appAnzeigen(a.id), pin: a.id, app: a, weg: a });
     }
     const neu = elem('button', 'app-karte app-karte-neu');
-    neu.append(elem('b', null, '+ Add app'), elem('small', null, 'paste a GitHub link'));
+    neu.append(elem('div', 'cw-ikon app-ikon', '+'), elem('b', null, 'Add app'), elem('small', null, 'paste a GitHub link'));
     neu.addEventListener('click', () => appAddPanel());
     meine.append(neu);
   });
@@ -2419,7 +2425,7 @@ function zeigeTab(tab) {
   if (tab === 'meine' || tab === 'laden') (tab === 'meine' ? $('#b-suche') : $('#hf-suche')).focus();
 }
 function zeichneBib() {
-  if (EINST_SEITEN[bibTab]) zeichneEinstellungen(); else if (bibTab === 'apps') { if (!appsSeite().querySelector('.app-form, .apps-seite-text')) appsStartseite(); } else if (bibTab === 'meine') zeichneMeine(); else if (bibTab === 'konten') zeichneKonten(); else if (bibTab === 'cowork') zeichneAutoRollen(); else if (bibTab === 'downloads') { $('#dl-liste').dataset.schluessel = ''; zeichneDlSeite(); } else if (bibTab === 'stats') zeichneStats(); else zeichneLaden();
+  if (EINST_SEITEN[bibTab]) zeichneEinstellungen(); else if (bibTab === 'apps') { if (!appsSeite().querySelector('.app-form, .apps-seite-text')) appsStartseite(); } else if (bibTab === 'meine') zeichneMeine(); else if (bibTab === 'konten') zeichneKonten(); else if (bibTab === 'cowork') zeichneAutoRollen(); else if (bibTab === 'downloads') { delete $('#dl-liste').dataset.schluessel; zeichneDlSeite(); } else if (bibTab === 'stats') zeichneStats(); else zeichneLaden();
   zeichneDownloads();
 }
 for (const b of document.querySelectorAll('.bib-tabs button')) b.addEventListener('click', () => zeigeTab(b.dataset.tab));
@@ -2582,12 +2588,14 @@ function zeichneZiele() {
     box.appendChild(b);
   }
   const bald = elem('div', 'ziel bald');
-  bald.innerHTML = '<span></span><b>More connectors</b><small>coming soon</small>';
+  bald.innerHTML = '<span class="punkt"></span><b>More connectors</b><small>coming soon</small>';
   box.appendChild(bald);
 }
 
+const hfDetails = $('#hf-details');
 function zeichneTreffer() {
   const box = $('#hf-treffer');
+  $('.bib-zwei').appendChild(hfDetails); // erst wieder parken, beim gewaehlten Treffer haengt es sich unten dran
   const scroll = box.scrollTop;
   box.innerHTML = '';
   if (!hf.q) return leer(box, 'Type a model name above, e.g. “qwen3 8b” or “gemma”. Only GGUF models are shown – those run in Ollama and LM Studio.');
@@ -2602,6 +2610,7 @@ function zeichneTreffer() {
     z.title = 'huggingface.co/' + r.repo + '\n' + zahl(r.downloads) + ' downloads';
     z.addEventListener('click', () => waehleRepo(r.repo));
     box.appendChild(z);
+    if (r.repo === hf.repo) box.appendChild(hfDetails);
   }
   box.scrollTop = scroll;
 }
@@ -2616,11 +2625,10 @@ async function waehleRepo(repo) {
 }
 
 function zeichneDetails() {
-  const box = $('#hf-details');
+  const box = hfDetails;
   const scroll = box.scrollTop;
   box.innerHTML = '';
-  if (!hf.repo) return leer(box, 'Pick a model on the left to see the available sizes.');
-  box.appendChild(elem('div', 'd-kopf', hf.repo));
+  if (!hf.repo) return leer(box, 'Pick a model to see the available sizes.');
   if (!hf.dateien) return leer(box, 'Loading files…');
   if (hf.dateien.fehler) return leer(box, 'Could not load files: ' + hf.dateien.fehler);
   if (!hf.dateien.length) return leer(box, 'No GGUF files in this repo.');

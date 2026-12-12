@@ -5811,6 +5811,8 @@ async function testLauf(ordner) {
         await warte(500); await bild('s-' + t + '-' + i);
       }
       if (t === 'konten') { await js(`kontoOffen = 'openrouter'; zeichneKonten()`); await warte(1200); await bild('s-konten-auf'); }
+      if (t === 'laden') { await js(`hf = { ...hf, q: 'qwen3 8b', laedt: false, fehler: null, ergebnisse: [{ repo: 'Qwen/Qwen3-8B-GGUF', downloads: 120000 }, { repo: 'unsloth/Qwen3-8B-GGUF', downloads: 90000 }, { repo: 'bartowski/Qwen3-8B-GGUF', downloads: 50000 }], repo: 'unsloth/Qwen3-8B-GGUF', dateien: [{ quant: 'Q4_K_M', size: 5e9, files: ['a'] }, { quant: 'Q6_K', size: 6.7e9, files: ['a'] }, { quant: 'Q8_0', size: 8.7e9, files: ['a'] }] }; zeichneLaden()`); await warte(800); await bild('s-laden-auf'); }
+      if (t === 'meine') { await js(`liste = { ...liste, lmstudio: { online: true, installiert: true, models: [{ id: 'lmstudio,qwen/qwen4-35b-a3b', name: 'qwen/qwen4-35b-a3b', params: '35B', quant: 'Q4_K_M', size: 2.1e10, loaded: true, vram: 1.4e10, ctx: 131072 }, { id: 'lmstudio,google/gemma-4-12b', name: 'google/gemma-4-12b', params: '12B', quant: 'Q4_K_M', size: 7e9 }] } }; zeichneMeine()`); await warte(800); await bild('s-meine-voll'); }
       console.log('SEITE', t, n);
     }
     app.quit();
