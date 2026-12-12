@@ -1064,8 +1064,9 @@ html.modern #ziele > .ziel > .punkt { grid-area: p; width: 36px; height: 36px; b
 html.modern #ziele > .ziel > .punkt.an { background: radial-gradient(circle, #7ee0a1 4px, transparent 5px), var(--e-kachel); }
 html.modern #ziele > .ziel > b { grid-area: n; align-self: end; font: 500 var(--s-3)/1.3 var(--sans); }
 html.modern #ziele > .ziel > small { grid-area: i; align-self: start; font-size: var(--s-1); color: var(--leise); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html.modern #ziele > .ziel::after { content: ''; grid-area: h; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #4a4a4a; margin-right: var(--a-1); }
-html.modern #ziele > .ziel.an::after { border: 6px solid var(--creme); }
+/* Auswahl rechts: leerer duenner Kreis, gewaehlt = kleiner weisser Kreis mit Haken (vorher 6-px-Ring – sah riesig aus) */
+html.modern #ziele > .ziel::after { content: ''; grid-area: h; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #4a4a4a; margin-right: var(--a-1); }
+html.modern #ziele > .ziel.an::after { border: 0; background: var(--weiss) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5l3.5 3.5 7.5-8' fill='none' stroke='%23171717' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat; }
 html.modern #ziele > .ziel.bald { opacity: 1; color: var(--sehrleise); cursor: default; }
 html.modern #ziele > .ziel.bald b { color: var(--leise); }
 html.modern #ziele > .ziel.bald::after { display: none; }
