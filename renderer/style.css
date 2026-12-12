@@ -398,6 +398,8 @@ details.denken div { max-height: 220px; overflow-y: auto; padding: 8px 0 0 12px;
 #chat-modell-menue .m-gruppe { padding: 8px 12px 4px; font-size: 11px; color: var(--sehrleise); }
 /* Cowork: ohne die Werte-Leiste unten – Einstellungen oben rechts, Modell im Eingabefeld */
 body[data-ansicht="chat"] #leiste { display: none; }
+/* ohne Leiste sitzen Update- und Sprach-Fenster unten am Fensterrand statt ueber der (unsichtbaren) Leiste */
+body[data-ansicht="chat"] :is(#update-pop, #hoeren-pop) { bottom: 16px; right: 16px; }
 .chat-modi { display: flex; }
 #chat-rollen { display: flex; flex-direction: column; gap: 6px; padding: 0 0 10px; font-size: 12px; color: var(--leise); }
 .status-zeile { display: flex; align-items: center; }

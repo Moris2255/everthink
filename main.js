@@ -5742,6 +5742,8 @@ async function testLauf(ordner) {
     await js(`document.querySelector('#chat-modell').click(); 1`); await warte(500);
     const mk = (JSON.parse(await js(`JSON.stringify((() => { const m = document.querySelector('#chat-modell'); const r = document.querySelector('#chat-modell-menue').getBoundingClientRect(), k = m.getBoundingClientRect(), u = document.querySelector('.chat-unten').getBoundingClientRect(); return { mitte: Math.round((r.left + r.right) / 2 - (k.left + k.right) / 2), rechtsRaus: Math.round(r.right - u.right) }; })())`)));
     console.log('MODELLMENUE MITTIG', Math.abs(mk.mitte) <= 1 ? 'ok' : 'FEHLT', JSON.stringify(mk));
+    await js(`document.querySelector('#update-pop').classList.remove('versteckt'); 1`); await warte(500); await bild('c1f-update');
+    console.log('UPDATE-FENSTER', await js(`(() => { const p = document.querySelector('#update-pop'); const r = p.getBoundingClientRect(); p.classList.add('versteckt'); return Math.round(innerHeight - r.bottom) === 16 && Math.round(innerWidth - r.right) === 16 ? 'ok unten rechts 16' : 'FEHLT ' + Math.round(innerHeight - r.bottom) + '/' + Math.round(innerWidth - r.right); })()`));
     await js(`schliesseMenues(); 1`);
     console.log('KLEIN', await js(`[...document.querySelectorAll('#chat button, #titel button:not(.ampel)')].filter((b) => b.offsetParent && !b.closest('#cw-umschalter')).map((b) => Math.round(b.getBoundingClientRect().height)).join(',')`));
     await js(`schliesseMenues(); 1`);
