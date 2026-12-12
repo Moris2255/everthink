@@ -1,6 +1,6 @@
 // Auto-Update: neue Version auf GitHub finden, Installer laden, Pruefsumme (sha256) checken, still installieren.
-// cfg.updates: 'auto' = im Hintergrund laden, beim Beenden installieren (oder sofort per Knopf) | 'sofort' = laden und neu starten,
-// sobald nichts laeuft (fuer den Entwickler: kein Klick mehr) | 'fragen' = nur melden | 'aus'
+// cfg.updates: 'fragen' = Manual (Standard): nur der Update-Knopf erscheint, Klick laedt, danach Klick = Neustart |
+// 'auto' = im Hintergrund laden, beim Beenden installieren | 'sofort' = laden und neu starten, sobald nichts laeuft | 'aus'
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -27,7 +27,7 @@ function init(hilfen) {
 const SEITE = 'https://github.com/Moris2255/glowline/releases/latest';
 let blickTag = null, blickApi = 0;
 async function blick() {
-  if (!['auto', 'sofort'].includes(modus()) || st.laedt || st.bereit) return;
+  if (modus() === 'aus' || st.laedt || st.bereit) return;
   const r = await fetch(SEITE, { method: 'HEAD', redirect: 'manual', headers: { 'user-agent': 'Glowline' }, signal: AbortSignal.timeout(8000) });
   const m = /\/tag\/(v?\d+\.\d+\.\d+)$/.exec(r.headers.get('location') || '');
   if (!m || m[1] === blickTag) return;
@@ -63,7 +63,7 @@ function aufraeumen() {
 
 const stand = () => ({ version: d.version, modus: modus(), ...st });
 const melde = () => d.sende('update', stand());
-const modus = () => (['auto', 'sofort', 'fragen', 'aus'].includes(d.cfg().updates) ? d.cfg().updates : 'auto');
+const modus = () => (['auto', 'sofort', 'fragen', 'aus'].includes(d.cfg().updates) ? d.cfg().updates : 'fragen');
 
 // 4.5.10 > 4.5.9
 function neuer(a, b) {
@@ -211,9 +211,9 @@ async function jetzt() {
   return stand();
 }
 
-// beim Beenden: fertig geladenes Update (nur bei "auto") noch schnell still installieren
+// beim Beenden: fertig geladenes Update noch schnell still installieren (bei Manual nur, wenn der Nutzer es selbst geladen hat)
 function beimBeenden() {
-  if (['auto', 'sofort'].includes(modus()) && st.bereit) installieren(false);
+  if (['auto', 'sofort', 'fragen'].includes(modus()) && st.bereit) installieren(false);
 }
 
 module.exports = { notizen, init, stand, pruefen, laden, abbrechen, jetzt, beimBeenden, neuer, aufraeumen, punkte, automatisch };

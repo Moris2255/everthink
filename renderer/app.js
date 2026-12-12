@@ -1010,9 +1010,11 @@ function zeichneEinstellungen() {
     zeile('Brightness', ['Only Glowline, not your screen', 'Makes the whole Glowline window brighter or darker – only Glowline, your screen stays as it is'], helligkeitRegler()).classList.add('einst-helligkeit');
 
     gruppe('Version & updates');
-    zeile('Updates', [cfg.updates === 'sofort' ? 'Restarts by itself when nothing runs' : 'Asks before it restarts', 'Automatic: downloads in the background and asks before it restarts. Right away: restarts by itself as soon as no agent is working'],
-      auswahl('updates', [['auto', 'Automatic'], ['sofort', 'Right away'], ['fragen', 'Just tell me'], ['aus', 'Off']], cfg.updates || 'auto',
-        (n) => 'Updates: ' + n + (n === 'Automatic' ? ' – downloads in the background, asks before installing' : n === 'Right away' ? ' – restarts by itself when nothing is running' : ''), () => zeichneEinstellungen()));
+    const updModus = cfg.updates || 'fragen';
+    zeile('Updates', [{ fragen: 'Shows a button – you click to download', auto: 'Downloads by itself, asks before it restarts', sofort: 'Restarts by itself when nothing runs', aus: 'Never looks for updates' }[updModus] || '',
+      'Manual: an update button appears – one click downloads, the next restarts. Automatic: downloads in the background and asks before it restarts. Right away: restarts by itself as soon as no agent is working'],
+      auswahl('updates', [['fragen', 'Manual'], ['auto', 'Automatic'], ['sofort', 'Right away'], ['aus', 'Off']], updModus,
+        (n) => 'Updates: ' + n + (n === 'Manual' ? ' – click the update button to download' : n === 'Automatic' ? ' – downloads in the background, asks before installing' : n === 'Right away' ? ' – restarts by itself when nothing is running' : ''), () => zeichneEinstellungen()));
     const v = updStand ? updStand.version : '…';
     const neuText = updStand && updStand.neu ? (updStand.bereit ? `${updStand.neu} is downloaded and ready` : `${updStand.neu} is available`) : 'You have the newest version';
     const updK = knopf('Check now', 'Look for a new Glowline version on GitHub', async () => {
@@ -3177,6 +3179,7 @@ let updateGewollt = false; // Nutzer hat "Update" geklickt: wenn es fertig gelad
 function updatePopup(s, zwingen) {
   const pop = $('#update-pop');
   if (ohnePopup()) return; // dort zeigt das Symbol neben dem Zahnrad alles
+  if (!zwingen && !s.bereit && s.modus === 'fragen') return; // Manual: nur der Knopf, kein Fenster – erst nach dem Klick geht es los
   const merk = s.neu + (s.bereit ? '-bereit' : '');
   if (s.laedt || (!zwingen && (cfg.updateGesehen === merk || (cfg.updateGesehen === s.neu && !s.bereit)))) return;
   $('#up-titel').textContent = s.bereit ? `Glowline ${s.neu} is ready to install` : `New update available: Glowline ${s.neu}`;

@@ -49,7 +49,7 @@ const STANDARD = {
   defaultTool: 'claude',
   startMit: 'cowork', // was beim Start aufgeht: '' = zuletzt benutzt, sonst Werkzeug-ID, 'cowork' oder 'studio' (Standard seit 8.1.39: Cowork)
   startFenster: '', // wie das Fenster startet: vollbild | gross (maximiert) | normal | minimiert ('' = vollbild, bzw. alt startVollbild)
-  updates: 'auto', // auto = im Hintergrund laden + beim Beenden installieren | fragen = nur Bescheid sagen | aus
+  updates: 'fragen', // fragen = Manual: nur Knopf, Klick laedt, dann Neustart (Standard seit 8.1.40) | auto = im Hintergrund laden | sofort | aus
   beimSchliessen: 'beenden', // X oben rechts: beenden | minimieren | tray (laeuft im Infobereich weiter)
   lastDir: HOME,
   arbeitsgedaechtnis: '256k', // Agenten bekommen ein Gedaechtnis pro Aufgabe (weg, wenn die Aufgabe endet): aus | notiz | 256k | 512k | 1m | 1.5m Archiv
@@ -118,6 +118,8 @@ function ladeConfig() {
   try { eigen = JSON.parse(fs.readFileSync(cfgPfad, 'utf8')); } catch {}
   // 8.1.39: Standard-Start ist Cowork – alte Configs mit '' (dem frueheren Standard) einmal umstellen, danach gilt die eigene Wahl
   if (!eigen.startMitNeu) { if (!eigen.startMit) eigen.startMit = 'cowork'; eigen.startMitNeu = 1; }
+  // 8.1.40: Standard-Update ist Manual (erst Klick, dann Download) – das alte Standard 'auto' einmal umstellen
+  if (!eigen.updatesNeu) { if (!eigen.updates || eigen.updates === 'auto') eigen.updates = 'fragen'; eigen.updatesNeu = 1; }
   cfg = mische(STANDARD, eigen);
   speichereConfig();
 }
@@ -2483,6 +2485,7 @@ async function testLauf(ordner) {
       const notizPunkte = update.punkte('## Glowline 9.9.9 – x\n\n### Download page: a new search clears the old model\n- When you search for something else, the sizes of the model from the last search disappear.\n- Lead-in:\n  - sub point\n\n### Tests\n- self-test hfsuche\n');
       const upd = { neu: '9.9.9', version: '6.0.0', modus: 'auto', laedt: false, geladen: 1, gesamt: 1, punkte: [...notizPunkte, ...Array.from({ length: 20 }, (_, i) => 'Change number ' + (i + 1) + ' with some longer text so the box scrolls')] };
       const notizOk = notizPunkte.length === 2 && notizPunkte[0] === 'Download page: a new search clears the old model' && /^ {2}– When you search/.test(notizPunkte[1]);
+      const vorAnsicht = await js(`ansicht`); await js(`zeigeTerminal(); 1`); await warte(300); // das Fenster gibt es nur im Terminal (Cowork/Studio: Symbol am Zahnrad)
       await js(`cfg.updateGesehen = '9.9.9-bereit'; zeigeUpdate(${JSON.stringify({ ...upd, bereit: true })}); document.querySelector('#update-pop').classList.add('versteckt'); document.querySelector('#update-chip').click(); 1`); await warte(300);
       const frage1 = await js(`!document.querySelector('#update-pop').classList.contains('versteckt') && document.querySelector('#up-los').textContent`);
       await js(`document.querySelector('#up-spaeter').click(); updateGewollt = true; zeigeUpdate(${JSON.stringify({ ...upd, bereit: false, laedt: true })}); 1`); await warte(200);
@@ -2492,6 +2495,7 @@ async function testLauf(ordner) {
       const detail = await js(`/•  Download page: a new search clears the old model\\n\\u2003\\u2003– When you search/.test(document.querySelector('#up-text').textContent)`);
       await bild('update-frage');
       await js(`document.querySelector('#up-spaeter').click(); zeigeUpdate(${JSON.stringify({ ...upd, neu: null, bereit: false })}); 1`);
+      if (vorAnsicht === 'studio') await js(`zeigeStudio(); 1`);
       console.log('UPDATE FRAGT', frage1 === 'Restart now' && waehrend && frage2 === 'Restart now' && notizOk && detail ? 'ok' : 'FEHLT ' + JSON.stringify({ frage1, waehrend, frage2, notizOk, detail, notizPunkte }));
       console.log('DL KNOPF', punkt && /^downloads true/.test(tab) && zeile === 'downloads' ? 'ok' : 'FEHLT ' + JSON.stringify({ punkt, tab, zeile }));
     }
