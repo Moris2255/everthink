@@ -7,9 +7,9 @@ html.modern #tool-chip { order: 1; } html.modern #modell-chip { order: 2; } html
 html.modern #leiste .feld.gross { order: 4; } html.modern #f-vram { order: 5; } html.modern #f-strom { order: 6; }
 html.modern #leiste .werte > .platz { order: 7; } html.modern #dl-chip { order: 8; } html.modern #update-chip { order: 9; } html.modern #einst-chip { order: 10; }
 html.modern #leiste .werte > .chip { margin: 0 !important; }
-/* nur Tempo, VRAM und Strom – der Rest steht im Tooltip des Tempos */
-html.modern #leiste .tacho, html.modern #leiste .feld:has(#erstes), html.modern #leiste .feld:has(#prefill),
-html.modern #leiste .feld:has(#ausgabe), html.modern #leiste .feld:has(#runde) { display: none; }
+/* Tempo, erstes Token, Output, VRAM, Strom als leise Werte – Prefill und Turn stehen im Tooltip des Tempos */
+html.modern #leiste .tacho, html.modern #leiste .feld:has(#prefill), html.modern #leiste .feld:has(#runde) { display: none; }
+html.modern #leiste .werte > .feld:has(#erstes) { order: 4; } html.modern #leiste .werte > .feld:has(#ausgabe) { order: 4; }
 
 /* Pille: 36 hoch, Wert hell, Einheit grau */
 html.modern #leiste .werte > .chip, html.modern #leiste .werte > .feld { height: var(--h-m); padding: 0 var(--a-3); gap: var(--a-2); flex-direction: row; align-items: center; border-radius: var(--r-pille); background: var(--f-4); font: 500 var(--s-2) var(--sans); color: var(--weiss); }
@@ -22,9 +22,10 @@ html.modern #leiste .chev { width: 13px; height: 13px; margin-left: calc(-1 * va
 html.modern #leiste .chip .pfeil { display: none; }
 
 /* Messwerte: leise Pillen ohne Flaeche */
-html.modern #leiste .werte > .feld.gross, html.modern #leiste .werte > #f-vram, html.modern #leiste .werte > #f-strom { padding: 0 var(--a-2); gap: var(--a-2); background: transparent; }
+html.modern #leiste .werte > .feld.gross, html.modern #leiste .werte > #f-vram, html.modern #leiste .werte > #f-strom,
+html.modern #leiste .werte > .feld:has(#erstes), html.modern #leiste .werte > .feld:has(#ausgabe) { padding: 0 var(--a-2); gap: var(--a-2); background: transparent; }
 html.modern #leiste .feld.gross > .zahl { gap: var(--a-2); min-width: 0; align-items: center; }
-html.modern #f-vram > label, html.modern #f-strom > label, html.modern #f-vram .balken { display: none; }
+html.modern #f-vram > label, html.modern #f-strom > label, html.modern #f-vram .balken, html.modern #leiste .feld > #l-erstes, html.modern #leiste .feld:has(#ausgabe) > label { display: none; }
 html.modern #tps { font: 500 var(--s-2) var(--sans); letter-spacing: 0; line-height: normal; }
 html.modern #leiste.fehler #tps { font-size: var(--s-2); }
 html.modern #leiste .zahl small { font-size: var(--s-2); margin-left: calc(-1 * var(--a-1)); }
