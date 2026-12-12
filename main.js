@@ -324,7 +324,7 @@ async function subagentenLauf({ anzahl, msgs, system, frageText, fest, mitGehirn
 }
 
 // aus: wohin die Antwort geht (Fenster oder Terminal); ordner: Standardordner fuer Dateien (Terminal: aktueller Ordner)
-async function chatSenden({ id, model: modellId, system, nachrichten, medien, anhang, erzwinge, letztesMedium, auto: istAuto, bildFrage, vorigeRolle, rolle: vorgabeRolle, letzteDatei, datei: dateiErzwingen, ordner: standardOrdner, zugriff, gehirn: mitGehirn, agenten: agentenWunsch, agent }, aus = (p) => sende('chat', p)) {
+async function chatSenden({ id, model: modellId, system, nachrichten, medien, anhang, erzwinge, letztesMedium, auto: istAuto, bildFrage, vorigeRolle, rolle: vorgabeRolle, letzteDatei, datei: dateiErzwingen, ordner: standardOrdner, zugriff, denken: denkenWunsch, gehirn: mitGehirn, agenten: agentenWunsch, agent }, aus = (p) => sende('chat', p)) {
   const ac = new AbortController();
   chats.set(id, ac);
   const melde = (p) => aus({ id, ...p });
@@ -404,6 +404,12 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
       return;
     }
     let ohneDenken = false;
+    // Manual mit Thinking aus: nur lokale Modelle (Cloud-APIs lehnen reasoning_effort teils ab); Qwen hoert zusaetzlich auf /no_think
+    if (!istAuto && denkenWunsch === false && (b === 'lmstudio' || b === 'ollama')) {
+      const caps = autoChat.faehigkeiten(modellId);
+      ohneDenken = b === 'lmstudio' || (!!caps && caps.includes('thinking'));
+      if (/qwen/i.test(String(modellId))) system = [system, '/no_think'].filter(Boolean).join('\n\n');
+    }
     if (istAuto) {
       if (anhang && !bild) bild = anhang; // das Studio wollte nichts damit machen: dann eben anschauen
       // /think, /code, /fast oder /thinking on geben die Rolle vor
@@ -5804,6 +5810,34 @@ async function testLauf(ordner) {
     await bild('c1h-meine');
     await js(`schliesseBib(); 1`);
     console.log('MEINE MODELLE', mmTest === 'Automatic,Schnell|Schnell|2|true' ? 'ok' : 'FEHLT', mmTest);
+    // Manual im Antwort-Menue: festes Modell + Thinking-Schalter; Settings "Add model" behaelt den eben getippten Namen
+    const man = await js(`(async () => {
+      const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      chat.fest = ''; chat.rolle = ''; chat.autoModell = 'ollama,gemma4:12b'; zeichneChat();
+      document.querySelector('#chat-modus').click(); await w(300);
+      const zeilen = [...document.querySelectorAll('#chat-modus-menue > button b')].map((b) => b.textContent).join(',');
+      [...document.querySelectorAll('#chat-modus-menue > button')].find((b) => b.textContent.startsWith('Manual')).click(); await w(300);
+      const nachManual = chat.fest + '|' + document.querySelector('#chat-modus span').textContent;
+      document.querySelector('#chat-modus').click(); await w(300);
+      const schalter = !!document.querySelector('#chat-modus-menue .mm-schalter .schalter input:checked');
+      document.querySelector('#chat-modus-menue .mm-schalter b').click(); await w(200);
+      const aus = chat.denken + '|' + document.querySelector('#chat-modus span').textContent;
+      await bild_('c1i-manual');
+      schliesseMenues(); chat.denken = true; chat.fest = ''; speichereChats(); zeichneChat();
+      // Bug 8.1.32: Name tippen, dann "Add model" -> Name weg
+      const alt = cfg.coworkModelle; cfg.coworkModelle = [{ name: '', id: '' }];
+      oeffneBib('cowork'); await w(1500);
+      const inp = document.querySelector('#auto-rollen .meine-zeile input'); inp.value = 'Mein Fast'; inp.dispatchEvent(new Event('input'));
+      document.querySelector('#auto-rollen .meine-dazu').click(); await w(1200);
+      const nachDazu = cfg.coworkModelle.map((x) => x.name).join('/') + '|' + document.querySelector('#auto-rollen .meine-zeile input').value;
+      cfg.coworkModelle = alt; window.api.setConfig({ coworkModelle: alt || [] }); schliesseBib();
+      return { zeilen, nachManual, schalter, aus, nachDazu };
+    })()`.replace('await bild_(\'c1i-manual\');', ''));
+    console.log('MANUAL', man.zeilen === 'Auto,Fast,Code,Think,Manual' && man.nachManual === 'ollama,gemma4:12b|Manual · Thinking' && man.schalter && man.aus === 'false|Manual' && man.nachDazu === 'Mein Fast/|Mein Fast' ? 'ok' : 'FEHLT', JSON.stringify(man));
+    await js(`chat.fest = 'ollama,gemma4:12b'; zeichneChat(); document.querySelector('#chat-modus').click(); 1`); await warte(500); await bild('c1i-manual');
+    await js(`schliesseMenues(); chat.fest = ''; speichereChats(); zeichneChat(); 1`);
+    const abst = await js(`(() => { const p = document.querySelector('#chat-plus').getBoundingClientRect(), a = document.querySelector('#chat-modus').getBoundingClientRect(); return Math.round(a.left - p.right); })()`);
+    console.log('ABSTAND PLUS-AUTO', abst === 4 ? 'ok 4' : 'FEHLT ' + abst);
     console.log('EINGABE KOMPAKT', ein.hoehe <= 88 && ein.unten <= 9 ? 'ok' : 'FEHLT', JSON.stringify(ein));
     await js(`document.querySelector('#update-pop').classList.remove('versteckt'); 1`); await warte(500); await bild('c1f-update');
     console.log('UPDATE-FENSTER', await js(`(() => { const p = document.querySelector('#update-pop'); const r = p.getBoundingClientRect(); p.classList.add('versteckt'); return Math.round(innerHeight - r.bottom) === 16 && Math.round(innerWidth - r.right) === 16 ? 'ok unten rechts 16' : 'FEHLT ' + Math.round(innerHeight - r.bottom) + '/' + Math.round(innerWidth - r.right); })()`));

@@ -22,6 +22,7 @@ const MODI_ANTWORT = [
   { r: 'schnell', t: 'Fast', info: 'Quick, short answers', i: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>' },
   { r: 'coder', t: 'Code', info: 'Code, files and apps', i: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>' },
   { r: 'denker', t: 'Think', info: 'Thinks longer – slower, more careful', i: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>' },
+  { r: 'manuell', t: 'Manual', info: 'You pick the model and thinking', i: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>' },
 ];
 // Was Cowork auf dem PC darf (wie "Wie sollen ChatGPT-Aktionen genehmigt werden?"): Knopf zwischen Ordner und Befehlen
 const ZUGRIFF = [
@@ -29,6 +30,8 @@ const ZUGRIFF = [
   { z: 'fragen', t: 'Ask first', info: 'Asks before it saves or changes a file', i: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M12 8v4M12 15.5v.5"/>' },
   { z: 'chat', t: 'Chat only', info: 'Never touches your files – answers here', i: '<path d="M5 5h14v10H9l-4 4z"/>' },
 ];
+// festes Modell gewaehlt = Manual; sonst die Antwort-Art
+const modusVon = () => (chat.fest ? MODI_ANTWORT.find((x) => x.r === 'manuell') : MODI_ANTWORT.find((x) => x.r === chat.rolle && x.r !== 'manuell')) || MODI_ANTWORT[0];
 const zugriffVon = () => ZUGRIFF.find((x) => x.z === chat.zugriff) || ZUGRIFF[0];
 
 function kreisKnopf(ikon, text, titel, tun) {
@@ -131,7 +134,7 @@ function speichereChats() {
   try {
     const kopie = {};
     for (const [k, v] of Object.entries(chat.verlaeufe)) kopie[k] = v.filter((n) => !n.laeuft).slice(-200);
-    localStorage.setItem(SPEICHER, JSON.stringify({ verlaeufe: kopie, modus: chat.modus, fest: chat.fest, ziel: chat.ziel, rolle: chat.rolle, ordner: chat.ordner, zugriff: chat.zugriff }));
+    localStorage.setItem(SPEICHER, JSON.stringify({ verlaeufe: kopie, modus: chat.modus, fest: chat.fest, ziel: chat.ziel, rolle: chat.rolle, ordner: chat.ordner, zugriff: chat.zugriff, denken: chat.denken }));
   } catch {}
 }
 try {
@@ -146,6 +149,7 @@ try {
   if (g && typeof g.ziel === 'string') chat.ziel = g.ziel;
   if (g) chat.rolle = typeof g.rolle === 'string' ? g.rolle : g.immerDenken ? 'denker' : '';
   if (g && ZUGRIFF.some((x) => x.z === g.zugriff)) chat.zugriff = g.zugriff;
+  if (g && g.denken === false) chat.denken = false;
   if (g && typeof g.ordner === 'string') chat.ordner = g.ordner;
 } catch {}
 
@@ -310,7 +314,28 @@ $('#chat-zugriff').addEventListener('click', () => oeffneWahlMenue($('#chat-zugr
 
 function zeichneModusMenue() {
   const m = $('#chat-modus-menue');
-  zeichneWahlMenue(m, 'How should Cowork answer?', MODI_ANTWORT, (x) => chat.rolle === x.r, (x) => { chat.rolle = x.r; chat.fest = ''; });
+  zeichneWahlMenue(m, 'How should Cowork answer?', MODI_ANTWORT, (x) => x === modusVon(), (x) => {
+    if (x.r !== 'manuell') { chat.rolle = x.r; chat.fest = ''; return; }
+    // Manual: ein festes Modell – das eigene erste, sonst das, was Cowork zuletzt genommen hat; fehlt eins, gleich das Modell-Menue
+    chat.rolle = '';
+    const letzte = [...verlauf()].reverse().find((n) => n.role === 'assistant' && n.modell);
+    chat.fest = chat.fest || (meineModelle()[0] || {}).id || (letzte && letzte.modell) || chat.autoModell || '';
+    if (!chat.fest) setTimeout(() => $('#chat-modell').click(), 0);
+  });
+  // Manual: Denken an/aus (wie der Thinking-Schalter in ChatGPT); Menue bleibt offen
+  if (modusVon().r === 'manuell') {
+    m.appendChild(elem('div', 'm-trenner'));
+    // Zeile mit dem einen Schalter-Design (label.schalter); Klick irgendwo in der Zeile schaltet um
+    const z = elem('div', 'mm-schalter');
+    z.innerHTML = `<svg viewBox="0 0 24 24">${MODI_ANTWORT.find((x) => x.r === 'denker').i}</svg>`;
+    const t = elem('span'); t.append(elem('b', null, 'Thinking'), elem('small', null, 'Think before answering'));
+    const sw = elem('label', 'schalter'), cb = elem('input'); cb.type = 'checkbox'; cb.checked = chat.denken !== false;
+    sw.append(cb, elem('span'));
+    cb.addEventListener('change', () => { chat.denken = cb.checked; speichereChats(); zeichneChat(); });
+    z.addEventListener('click', (e) => { if (!sw.contains(e.target)) cb.click(); });
+    z.append(t, sw);
+    m.appendChild(z);
+  }
 }
 function oeffneModusMenue(knopf) {
   const m = $('#chat-modus-menue');
@@ -398,12 +423,12 @@ function zeichneFest() {
     box.appendChild(b);
   };
   // links: wie Cowork antwortet (Auto/Fast/Code/Think) – klappt ein Menue auf; dazu das Ziel mit ✕
-  const modus = MODI_ANTWORT.find((x) => x.r === chat.rolle) || MODI_ANTWORT[0];
+  const modus = modusVon();
   const mk = kreisKnopf(null, null, 'How Cowork answers – ' + modus.info.toLowerCase());
   mk.id = 'chat-modus';
   mk.classList.add('klein', 'text');
-  if (chat.rolle) mk.classList.add('an');
-  mk.innerHTML = `<svg viewBox="0 0 24 24">${modus.i}</svg><span>${modus.t}</span>${PFEIL_AB}`;
+  if (modus.r) mk.classList.add('an');
+  mk.innerHTML = `<svg viewBox="0 0 24 24">${modus.i}</svg><span>${modus.r === 'manuell' && chat.denken !== false ? 'Manual · Thinking' : modus.t}</span>${PFEIL_AB}`;
   mk.addEventListener('mousedown', (e) => e.stopPropagation());
   mk.addEventListener('click', () => oeffneModusMenue(mk));
   box.appendChild(mk);
@@ -503,26 +528,28 @@ function meineModelleZeilen(box, auswahl) {
   const titel = elem('div', 'rollen-titel', 'My models');
   titel.appendChild(elem('small', null, ' – up to 5 models with your own names. Only these show up in “Pick a model”.'));
   box.appendChild(titel);
-  const alle = (Array.isArray(cfg.coworkModelle) ? cfg.coworkModelle : []).slice(0, MEINE_MAX);
+  // jede Aenderung liest die Liste frisch aus cfg (sonst ueberschreibt "Add model" einen eben getippten Namen mit dem alten Stand)
+  const jetzt = () => (Array.isArray(cfg.coworkModelle) ? cfg.coworkModelle : []).slice(0, MEINE_MAX).map((x) => ({ ...x }));
+  const alle = jetzt();
   const speichern = (neu, zeichneNeu) => { cfg.coworkModelle = neu; window.api.setConfig({ coworkModelle: neu }); zeichneLeiste(); if (zeichneNeu) zeichneAutoRollen(); };
   alle.forEach((x, i) => {
     const z = elem('div', 'rolle meine-zeile');
     const name = elem('input');
     name.type = 'text'; name.placeholder = 'Name, e.g. Fast'; name.value = x.name || ''; name.maxLength = 24;
-    name.addEventListener('change', () => { const n = alle.slice(); n[i] = { ...n[i], name: name.value.trim() }; speichern(n); });
+    name.addEventListener('input', () => { const n = jetzt(); if (!n[i]) return; n[i].name = name.value.trim(); speichern(n); });
     const s = elem('select');
     const leer = elem('option', null, 'Choose a model…'); leer.value = ''; s.appendChild(leer);
     for (const id of new Set([...(x.id ? [x.id] : []), ...auswahl])) { const o = elem('option', null, modellAnzeige(id)); o.value = id; s.appendChild(o); }
     s.value = x.id || '';
-    s.addEventListener('change', () => { const n = alle.slice(); n[i] = { ...n[i], id: s.value }; speichern(n); });
+    s.addEventListener('change', () => { const n = jetzt(); if (!n[i]) return; n[i].id = s.value; speichern(n); });
     const weg = elem('button', 'm-knopf', 'Remove');
-    weg.addEventListener('click', () => speichern(alle.filter((_, j) => j !== i), true));
+    weg.addEventListener('click', () => speichern(jetzt().filter((_, j) => j !== i), true));
     z.append(name, s, weg);
     box.appendChild(z);
   });
   if (alle.length < MEINE_MAX) {
     const dazu = elem('button', 'm-knopf meine-dazu', alle.length ? '+ Add model' : '+ Add your first model');
-    dazu.addEventListener('click', () => speichern([...alle, { name: '', id: '' }], true));
+    dazu.addEventListener('click', () => { const n = jetzt(); if (n.length < MEINE_MAX) speichern([...n, { name: '', id: '' }], true); });
     box.appendChild(dazu);
   }
 }
@@ -1170,7 +1197,7 @@ function sendeChat(vorgabe) {
     id, model, system: [(!fest && MODI[chat.modus].system) || cfg.chatSystem || '', chat.ziel ? `The user's goal for this conversation: ${chat.ziel}\nKeep your answers focused on this goal.` : ''].filter(Boolean).join('\n\n'),
     nachrichten: v.filter((n) => n !== antwort && !n.fehler && !n.lokal).map(fuerModell),
     medien: mitStudio, anhang, letztesMedium: vorher, erzwinge: vorgabe && vorgabe.erzwinge,
-    letzteDatei: letzteDatei(), datei: !!(vorgabe && vorgabe.datei), ordner: chat.ordner || undefined, zugriff: zugriffVon().z, gehirn: true,
+    letzteDatei: letzteDatei(), datei: !!(vorgabe && vorgabe.datei), ordner: chat.ordner || undefined, zugriff: zugriffVon().z, denken: fest ? chat.denken !== false : undefined, gehirn: true,
     agenten: (vorgabe && vorgabe.agenten) || 0,
     auto: istAuto, vorigeRolle: voriges && voriges.rolle, rolle: (vorgabe && vorgabe.rolle) || chat.rolle || undefined, bildFrage: istAuto ? bildImGespraech(v.slice(0, -2)) : null,
   });
