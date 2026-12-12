@@ -1,6 +1,6 @@
 /* ========== Design "Modern" ==========
    Erzeugt von build/modern-block.js – NICHT von Hand ändern.
-   Hand-Teile: build/modern/*.css · Raster: 619 Regeln aus style.css auf das Größen-System gerundet.
+   Hand-Teile: build/modern/*.css · Raster: 620 Regeln aus style.css auf das Größen-System gerundet.
    Schrift 11/13/15/20/28 · Ecken 8/12/16/Pille · Abstände 2/4/8/12/16/24/32 */
 
 /* ---------- 0-system.css ---------- */
@@ -476,6 +476,7 @@ html.modern .h-box code { font-size: 11px; }
 html.modern .h-box small { font-size: 13px; }
 html.modern .f-figurbild img { border-radius: 8px; }
 html.modern #einst-chip { padding: 0 8px; }
+html.modern .w-ikon img, html.modern .t-ikon img { border-radius: 8px; }
 html.modern .einst-wert { gap: 8px; }
 html.modern .einst-wert code { font: 11px var(--mono); }
 html.modern .einst-gehirn { padding-top: 0; }
@@ -1139,9 +1140,9 @@ html.modern #tool-chip { order: 1; } html.modern #modell-chip { order: 2; } html
 html.modern #leiste .feld.gross { order: 4; } html.modern #f-vram { order: 5; } html.modern #f-strom { order: 6; }
 html.modern #leiste .werte > .platz { order: 7; } html.modern #dl-chip { order: 8; } html.modern #update-chip { order: 9; } html.modern #einst-chip { order: 10; }
 html.modern #leiste .werte > .chip { margin: 0 !important; }
-/* nur Tempo, VRAM und Strom – der Rest steht im Tooltip des Tempos */
-html.modern #leiste .tacho, html.modern #leiste .feld:has(#erstes), html.modern #leiste .feld:has(#prefill),
-html.modern #leiste .feld:has(#ausgabe), html.modern #leiste .feld:has(#runde) { display: none; }
+/* Tempo, erstes Token, Output, VRAM, Strom als leise Werte – Prefill und Turn stehen im Tooltip des Tempos */
+html.modern #leiste .tacho, html.modern #leiste .feld:has(#prefill), html.modern #leiste .feld:has(#runde) { display: none; }
+html.modern #leiste .werte > .feld:has(#erstes) { order: 4; } html.modern #leiste .werte > .feld:has(#ausgabe) { order: 4; }
 
 /* Pille: 36 hoch, Wert hell, Einheit grau */
 html.modern #leiste .werte > .chip, html.modern #leiste .werte > .feld { height: var(--h-m); padding: 0 var(--a-3); gap: var(--a-2); flex-direction: row; align-items: center; border-radius: var(--r-pille); background: var(--f-4); font: 500 var(--s-2) var(--sans); color: var(--weiss); }
@@ -1154,9 +1155,10 @@ html.modern #leiste .chev { width: 13px; height: 13px; margin-left: calc(-1 * va
 html.modern #leiste .chip .pfeil { display: none; }
 
 /* Messwerte: leise Pillen ohne Flaeche */
-html.modern #leiste .werte > .feld.gross, html.modern #leiste .werte > #f-vram, html.modern #leiste .werte > #f-strom { padding: 0 var(--a-2); gap: var(--a-2); background: transparent; }
+html.modern #leiste .werte > .feld.gross, html.modern #leiste .werte > #f-vram, html.modern #leiste .werte > #f-strom,
+html.modern #leiste .werte > .feld:has(#erstes), html.modern #leiste .werte > .feld:has(#ausgabe) { padding: 0 var(--a-2); gap: var(--a-2); background: transparent; }
 html.modern #leiste .feld.gross > .zahl { gap: var(--a-2); min-width: 0; align-items: center; }
-html.modern #f-vram > label, html.modern #f-strom > label, html.modern #f-vram .balken { display: none; }
+html.modern #f-vram > label, html.modern #f-strom > label, html.modern #f-vram .balken, html.modern #leiste .feld > #l-erstes, html.modern #leiste .feld:has(#ausgabe) > label { display: none; }
 html.modern #tps { font: 500 var(--s-2) var(--sans); letter-spacing: 0; line-height: normal; }
 html.modern #leiste.fehler #tps { font-size: var(--s-2); }
 html.modern #leiste .zahl small { font-size: var(--s-2); margin-left: calc(-1 * var(--a-1)); }
@@ -1193,6 +1195,68 @@ html.modern #update-ikon .up-ring circle { fill: none; stroke-width: 2.4; }
 html.modern #update-ikon .up-spur { stroke: color-mix(in srgb, var(--weiss) 22%, transparent); }
 html.modern #update-ikon .up-voll { stroke: var(--weiss); transition: stroke-dashoffset .4s ease; }
 html.modern #update-chip:has(#update-ikon[data-art="laedt"]) { cursor: default; }
+
+/* ---------- 9-menues.css ---------- */
+/* Die drei Fenster ueber der Leiste (Werkzeuge, Modelle, Context) im Look der Leiste:
+   gleiche Flaeche wie die Leisten-Karte, grosse Rundung, Zeilen mit Kachel bzw. ruhige Zeilen, Knoepfe in der Pillenfarbe */
+html.modern #tools, html.modern #modelle, html.modern #kontext-pop { background: var(--bg2); border: 1px solid var(--linie); border-radius: var(--r-xl); }
+
+/* ---------- Werkzeuge: Kachel mit Logo, Name ueber Beschreibung, Haken rechts ---------- */
+html.modern #tools { width: 340px; padding: var(--a-2); }
+html.modern #tools > .m-gruppe { padding: var(--a-1) var(--a-3) var(--a-2); font: 500 var(--s-1) var(--sans); color: var(--leise); }
+html.modern #tools > button {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: 'i n h' 'i s h';
+  column-gap: var(--a-3); row-gap: 0; align-items: center; margin: 0; padding: var(--a-2); border: 0; border-radius: var(--r-l);
+}
+html.modern #tools > button:hover { background: var(--f-4); }
+html.modern #tools > button.an { background: var(--f-4); }
+html.modern #tools > button > .t-ikon, html.modern #tools > button.klapp > .t-ikon { grid-area: i; flex-direction: row; gap: 0; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--r-m); background: var(--e-kachel); color: var(--weiss); }
+html.modern #tools > button:hover > .t-ikon, html.modern #tools > button.an > .t-ikon { background: #3a3a3c; }
+html.modern #tools > button > .t-ikon svg, html.modern #tools > button > .t-ikon img { display: block; width: 18px; height: 18px; }
+html.modern #tools > button > b { grid-area: n; align-self: end; font: 600 var(--s-2)/1.3 var(--sans); color: var(--weiss); }
+html.modern #tools > button > small { grid-area: s; align-self: start; font: 400 var(--s-1)/1.35 var(--sans); color: var(--leise); }
+html.modern #tools > button.fehlt > small { color: var(--gelb); }
+html.modern #tools > button.an b::after { content: none; }
+html.modern #tools > button.an::after { content: '✓'; grid-area: h; font: 500 var(--s-2) var(--sans); color: var(--leise); padding-right: var(--a-1); }
+/* "More agents": Text in der Mitte ueber beide Zeilen, Pfeil rechts */
+html.modern #tools > button.klapp { column-gap: var(--a-3); }
+html.modern #tools > button.klapp > span:not(.t-ikon) { grid-column: 2; grid-row: 1 / 3; gap: 0; }
+html.modern #tools > button.klapp > span:not(.t-ikon) b { font: 600 var(--s-2)/1.3 var(--sans); color: var(--weiss); }
+html.modern #tools > button.klapp > span:not(.t-ikon) small { font: 400 var(--s-1)/1.35 var(--sans); color: var(--leise); }
+html.modern #tools > button.klapp > .pfeil { grid-area: h; padding-right: var(--a-1); }
+html.modern #tools > button.klapp.an::after { content: none; }
+/* Unter-Agenten: eingerueckt, kleinere Kachel */
+html.modern #tools > button.unter { margin-left: var(--a-5); grid-template-columns: 28px minmax(0, 1fr) auto; }
+html.modern #tools > button.unter > .t-ikon { width: 28px; height: 28px; border-radius: var(--r-s); }
+html.modern #tools > button.unter > .t-ikon svg, html.modern #tools > button.unter > .t-ikon img { width: 15px; height: 15px; }
+html.modern #tools > button.unter::before { left: calc(-1 * var(--a-4)); top: -2px; }
+
+/* ---------- Modelle: ruhige Zeilen, Stern und Load erst beim Drueberfahren ---------- */
+html.modern #modelle { width: 440px; padding: 0; }
+html.modern #m-seite { padding: var(--a-3) var(--a-3) var(--a-2); }
+html.modern #m-liste { padding: 0 var(--a-2); }
+html.modern #modelle .m-gruppe { padding: var(--a-3) var(--a-3) var(--a-1); font: 500 var(--s-1) var(--sans); color: var(--leise); }
+html.modern #modelle .m-zeile { margin: 0; min-height: 44px; padding: var(--a-1) var(--a-1) var(--a-1) var(--a-3); column-gap: var(--a-3); border-radius: var(--r-l); }
+html.modern #modelle .m-zeile:hover, html.modern #modelle .m-zeile.aktuell { background: var(--f-4); }
+html.modern #modelle .m-zeile .m-name { font: 500 var(--s-2) var(--sans); color: var(--text); }
+html.modern #modelle .m-zeile.aktuell .m-name { color: var(--weiss); font-weight: 600; }
+html.modern #modelle .m-zeile .m-quelle { font: 400 var(--s-1) var(--sans); color: var(--leise); margin-left: var(--a-2); }
+html.modern #modelle .m-zeile .m-info { font: 400 var(--s-1) var(--sans); color: var(--leise); }
+html.modern #modelle .m-zeile > .punkt { width: 7px; height: 7px; margin: 0; }
+html.modern #modelle .m-zeile > .punkt.an { background: #5bd28a; box-shadow: none; }
+html.modern #modelle .m-zeile .m-stern, html.modern #modelle .m-zeile .m-knopf { opacity: 0; transition: opacity .12s ease; }
+html.modern #modelle .m-zeile:hover .m-stern, html.modern #modelle .m-zeile:hover .m-knopf,
+html.modern #modelle .m-zeile .m-stern:focus-visible, html.modern #modelle .m-zeile .m-knopf:focus-visible, html.modern #modelle .m-zeile .m-knopf:disabled { opacity: 1; }
+html.modern #modelle .m-zeile .m-knopf { height: var(--h-s); padding: 0 var(--a-3); background: #3a3a3c; color: var(--weiss); font: 500 var(--s-1) var(--sans); }
+html.modern #modelle .m-zeile .m-knopf:hover { background: #444446; }
+html.modern #modelle .m-leer { padding: var(--a-3); font-size: var(--s-2); color: var(--leise); }
+html.modern #m-alle { margin: var(--a-2) var(--a-3) var(--a-3); background: var(--f-4); }
+html.modern #m-alle:hover { background: #333; }
+
+/* ---------- Context: gleiche Karte, Ultra-Knopf in der Pillenfarbe ---------- */
+html.modern #kontext-pop { padding: var(--a-5) var(--a-5) var(--a-4); }
+html.modern #kontext-pop .kp-ultra:not(.an) { background: var(--f-4); color: var(--weiss); }
+html.modern #kontext-pop .kp-ultra:not(.an):hover { background: #333; }
 
 /* ---------- Icons Settings ---------- */
 html.modern .bib-tabs button[data-tab="allgemein"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h10M18 7h2M14 5v4M4 17h2M10 17h10M6 15v4'/%3E%3C/svg%3E"); }

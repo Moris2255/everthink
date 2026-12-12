@@ -3500,7 +3500,7 @@ async function testLauf(ordner) {
         ultra: !$('#kp-ultra').classList.contains('versteckt') && $('#kp-ultra').textContent.trim(), effSicht: !$('#kp-r-eff').classList.contains('versteckt'),
         breite: Math.round($('#kp-ultra').getBoundingClientRect().width), popB: Math.round($('#kontext-pop').getBoundingClientRect().width) })`));
       const aufOk = auf.offen && auf.ctx === '32k64k96k128k192k256k' && auf.ctxW === '128k' && auf.ac === '50%60%70%80%Max' && auf.acW.startsWith('Max')
-        && auf.eff === 'LowMedHighXHighMax' && auf.effW === 'High' && auf.punkte === 16 && auf.hier === 3 && auf.ultra === 'Ultra Code' && auf.effSicht && auf.popB - auf.breite === 34;
+        && auf.eff === 'LowMedHighXHighMax' && auf.effW === 'High' && auf.punkte === 16 && auf.hier === 3 && auf.ultra === 'Ultra Code' && auf.effSicht && auf.popB - auf.breite === 50; // 2 × 24 px Innenabstand + 2 px Rand
       await bild('c2-auf');
       // Autocompact 80 %, Effort XHigh
       await js(`$('#kp-ac-stufen span:nth-child(4)').click(); $('#kp-eff-stufen span:nth-child(4)').click(); 1`); await warte(500);
@@ -3617,7 +3617,7 @@ async function testLauf(ordner) {
       const zeig = (tool, name) => js(`(() => { zeichneLeiste = () => {}; const t = ${JSON.stringify(tool)};
         $('#tool-ikon').innerHTML = WERKZEUG_IKON[t] || IKON_TERMINAL; $('#tool-name').textContent = ${JSON.stringify(name)};
         $('#modell-name').textContent = t === 'shell' ? 'no model' : 'qwen4-35b-a3b-uncensored'; $('#modell-eff').textContent = t === 'shell' ? '' : 'High'; $('#modell-punkt').classList.toggle('an', t !== 'shell');
-        $('#kontext').textContent = '54k / 128k'; $('#kontext-b').style.width = '42%'; $('#tps').textContent = '38.5'; $('#vram').textContent = '7.1 / 8.0 GB'; $('#strom').textContent = '16 W'; return 1; })()`);
+        $('#kontext').textContent = '54k / 128k'; $('#kontext-b').style.width = '42%'; $('#tps').textContent = '38.5'; $('#vram').textContent = '7.1 / 8.0 GB'; $('#strom').textContent = '16 W'; $('#erstes').textContent = '0.8s'; $('#ausgabe').textContent = '512 tok'; return 1; })()`);
       await js(`zeigeTerminal(); 1`); await warte(600);
       for (const d of ['modern', 'classic']) {
         await js(`cfg.design = '${d}'; designAnwenden('${d}'); 1`); await warte(500);
@@ -3634,6 +3634,17 @@ async function testLauf(ordner) {
       }
       await js(`$('#update-chip').classList.add('versteckt'); 1`);
       console.log('UPDATE RUND', upd.every((x) => x === 'true/4/true/true/true') ? 'ok' : 'FEHLT', upd.join(' '));
+      // die drei Fenster ueber der Leiste (Werkzeuge mit Logos, Modelle, Context)
+      await js(`$('#tool-chip').click(); 1`); await warte(500); await bild('leistebild-menue-tools');
+      await js(`klappAuf = 'agenten'; zeigeKlapp(); 1`); await warte(300); await bild('leistebild-menue-tools-agenten');
+      const ikonen = await js(`[...document.querySelectorAll('#tools > button')].filter((b) => getComputedStyle(b).display !== 'none').map((b) => { const k = b.querySelector(':scope > .t-ikon'), r = k && k.getBoundingClientRect(); return r && Math.round(r.width) >= 28 && Math.round(r.height) === Math.round(r.width) ? 1 : 0; }).join('')`);
+      await js(`schliesseMenues(); $('#modell-chip').click(); 1`); await warte(2500);
+      await js(`(() => { const lm = (n, q, an) => ({ id: 'lmstudio,' + n, name: n, params: '', quant: q, size: 5e9, loaded: an, vram: an ? 7.1e9 : 0, ctx: an ? 131072 : 0 });
+        liste = { ollama: { models: [] }, lmstudio: { models: [lm('qwen4-35b-a3b-uncensored', 'Q4_K_M', true), lm('qwen4-35b-a3b', 'Q4_K_M', false), lm('glm-4.6v-flash', 'Q4_K_M', false), lm('qwen3.5-9b', 'Q6_K', false), lm('lfm3-1.7b', 'Q8_0', false)] }, wolke: {} };
+        cfg.favoriten = alleModelle().map((m) => m.id); mSeite = 'lokal'; zeichneFavoriten(); return 1; })()`); await warte(400); await bild('leistebild-menue-modelle');
+      await js(`schliesseMenues(); kontextRegler(); 1`); await warte(500); await bild('leistebild-menue-kontext');
+      await js(`schliesseMenues(); 1`);
+      console.log('MENUE IKONEN', /^1+$/.test(ikonen) ? 'ok' : 'FEHLT', ikonen);
       console.log('LEISTEBILD ok');
     }
     if (was.includes('leiste')) {

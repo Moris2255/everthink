@@ -1000,6 +1000,8 @@ body.link-app #bib-express { display: none !important; }
 /* Symbole, Effort und Pfeil gehoeren zum Modern-Look; das Werkzeug-Logo zeigen beide Designs */
 #leiste .m-ikon, #leiste .chev, #leiste .m-eff { display: none; }
 #update-ikon { display: none; }
+.t-ikon { display: none; }
+.w-ikon img, .t-ikon img { display: block; width: 100%; height: 100%; border-radius: 4px; }
 .w-ikon { display: flex; flex: none; width: 15px; height: 15px; }
 .w-ikon svg { width: 100%; height: 100%; }
 /* die drei sitzen als Gruppe zusammen (sonst 26px Abstand wie zwischen den Werten) */
