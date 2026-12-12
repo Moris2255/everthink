@@ -725,9 +725,9 @@ function effortFenster() {
   menueUeber(pop, $('#f-effort'));
 }
 function kpInfo() {
-  const tool = kpTool(), offen = sitzung && !sitzung.beendet;
-  $('#kp-info').textContent = 'Applies to new sessions';
-  $('#ep-info').textContent = offen && tool === 'claude' ? 'Switches in this tab as soon as it’s idle' : 'Applies to new sessions';
+  // Effort, Ultra Code, Context und Autocompact gelten fuer neue Tabs (nichts wird in laufende Tabs getippt)
+  $('#kp-info').textContent = 'Applies to new tabs';
+  $('#ep-info').textContent = 'Applies to new tabs';
 }
 // Menue genau ueber seinem Knopf in der Leiste (mittig, am Fensterrand gehalten)
 function menueUeber(menue, chip) {
@@ -787,9 +787,8 @@ function acSetzen(w) {
   acZeichne(w);
 }
 // Effort live: im offenen, ruhigen Claude-Code-Tab per /effort (main wartet, bis niemand tippt)
-function effLive(text) {
-  if (sitzung && !sitzung.beendet && sitzung.tool === 'claude' && sitzung.kennung) window.api.tabBefehl(sitzung.kennung, text);
-}
+// Effort und Ultra Code werden NICHT in laufende Tabs getippt (Claude Code zeigt jedes /effort im Verlauf an, eine
+// unsichtbare Umstellung gibt es nicht): sie gelten fuer jeden neuen Tab (--effort / --settings beim Start).
 function effSetzen(w) {
   const tool = kpTool();
   if (!EFF_STUFEN[tool] || !EFF_STUFEN[tool].includes(w)) return;
@@ -799,8 +798,6 @@ function effSetzen(w) {
   if (warUltra) { cfg.ultracode = false; patch.ultracode = false; }
   window.api.setConfig(patch);
   effZeichne();
-  if (warUltra) effLive('/effort ultracode off');
-  effLive('/effort ' + w);
 }
 function ultraSetzen(an) {
   cfg.ultracode = !!an;
@@ -808,7 +805,6 @@ function ultraSetzen(an) {
   if (an) ultraPixel();
   effZeichne();
   ploppen($('#kp-eff'));
-  effLive('/effort ultracode ' + (an ? 'on' : 'off'));
 }
 // Pixel-Welle: aus der Mitte des Knopfs waechst ein Kreis aus kleinen weissen Quadraten, dann laufen drei Ringe
 // nacheinander nach aussen und verblassen (wie bei Claude Code). Laeuft einmal.
@@ -846,7 +842,7 @@ function ultraPixel(festP) { // festP (0–1): nur dieses eine Bild zeichnen (Te
           a = Math.max(a, v * ri.kraft);
         }
         if (a <= 0.03) continue;
-        g.fillStyle = `rgba(255, 255, 255, ${(a * 0.8).toFixed(3)})`;
+        g.fillStyle = knopf.id === 'ultra-chip' ? `rgba(23, 23, 23, ${(a * 0.7).toFixed(3)})` : `rgba(255, 255, 255, ${(a * 0.8).toFixed(3)})`;
         g.fillRect(x + 1, y + 1, Z - 1, Z - 1);
       }
     }
@@ -3088,7 +3084,7 @@ function zeichneLeiste() {
   $('#modell-eff').textContent = ''; // Effort hat jetzt ein eigenes Feld (#f-effort)
   $('#f-effort').classList.toggle('versteckt', !effAn);
   $('#ultra-chip').classList.toggle('versteckt', !(effAn && effTool === 'claude'));
-  $('#ultra-chip').classList.toggle('an', effAn && effTool === 'claude' && !!cfg.ultracode);
+  $('#ultra-chip').classList.toggle('an', !!cfg.ultracode);
   if (effAn) { const u = effTool === 'claude' && cfg.ultracode, t = u ? 'Ultra' : EFF_NAMEN[effWert(effTool)]; if ($('#effort-wert').textContent !== t) { $('#effort-wert').innerHTML = u ? BLITZ + 'Ultra' : t; $('#effort-wert').classList.toggle('amb', u); } }
   $('#modell-punkt').classList.toggle('an', !!geladen);
 
