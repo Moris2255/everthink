@@ -2539,6 +2539,29 @@ async function testLauf(ordner) {
       if (typeof alt === 'string' && alt) clipboard.writeText(alt);
       console.log('RECHTSKLICK TERMINAL', normal.text === 1 && claude.text === 0 && claude.klick && andere.text === 1 ? 'ok' : 'FEHLT', JSON.stringify({ normal, claude, andere }));
     }
+    if (was.includes('karten')) {
+      // Context-Fenster = zwei Regler-Karten (ChatGPT-Look): Pfeiltasten stellen Context und Autocompact um; Start in Cowork ohne Modellliste
+      const e = JSON.parse(await js(`(async () => { const o = {}; const w = (ms) => new Promise((f) => setTimeout(f, ms));
+        zeigeTerminal(); schliesseMenues(); cfg.lmKontext = '131072'; cfg.autocompact = 'max'; kontextRegler(); await w(400);
+        const sp = [...document.querySelectorAll('#kp-karten .ek-spur')]; o.spuren = sp.length; o.titel = [...document.querySelectorAll('#kp-karten .ek-titel')].map((t) => t.textContent).join('|');
+        o.breite = Math.round($('#kontext-pop').getBoundingClientRect().width); o.alteReihen = [...document.querySelectorAll('#kontext-pop > .kp-reihe')].some((r) => r.offsetWidth);
+        sp[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await w(300); o.ctx = cfg.lmKontext;
+        const sp2 = [...document.querySelectorAll('#kp-karten .ek-spur')][1]; sp2.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await w(300); o.ac = cfg.autocompact;
+        o.acTitel = document.querySelectorAll('#kp-karten .ek-titel')[1].textContent; schliesseMenues();
+        const alt = liste; liste = null; cfg.startMit = 'cowork'; try { startAnsicht(); o.start = ansicht; } catch (x) { o.start = 'fehler ' + x.message; } liste = alt; cfg.startMit = ''; zeigeTerminal();
+        return JSON.stringify(o); })()`));
+      const ok = e.spuren === 2 && e.breite === 236 && !e.alteReihen && e.ctx === '98304' && e.ac === '80' && /^80 %/.test(e.acTitel) && e.start === 'chat';
+      console.log('KARTEN', ok ? 'ok' : 'FEHLT', JSON.stringify(e));
+    }
+    if (was.includes('hellcc')) {
+      // echtes Claude Code im hellen Erscheinungsbild ansehen (nur Bild, nichts abschicken)
+      cfg.thema = 'hell';
+      await js(`cfg.thema = 'hell'; themaAnwenden('hell'); zeigeTerminal(); starteSitzung({ tool: 'claude', model: 'abo,claude-sonnet-4-5' }); 1`);
+      await warte(15000); await bild('hellcc');
+      await js(`window.api.write(aktiv.sitzung.id, '/help'); 1`); await warte(2500); await bild('hellcc-hilfe');
+      await js(`window.api.write(aktiv.sitzung.id, '\x1b'); 1`); await warte(500); await js(`window.api.write(aktiv.sitzung.id, '\x15'); 1`);
+      console.log('HELLCC gemacht');
+    }
     if (was.includes('rkecht')) {
       // echtes Claude Code (Abo): Rechtsklick, dann zaehlen, wie oft der Text in der Eingabezeile steht – nichts abschicken
       const alt = await clipboard.readText();
@@ -3786,7 +3809,8 @@ async function testLauf(ordner) {
           if (b.left - p.left < 70 && !el.closest('.m-zeile .m-info, #tools small, .m-zeile .m-name')) xs.add(Math.round((b.left - p.left) * 2) / 2); }
         o[m] = { x: [...xs].sort((a, b) => a - b), oben: Math.round(oben - p.top), unten: Math.round(p.bottom - unten) }; }
         schliesseMenues(); return JSON.stringify(o); })()`);
-      const lin = JSON.parse(linien), K = lin['#kontext-pop'], linOk = ['#kontext-pop', '#tools'].every((k) => lin[k].x[0] === 21) && lin['#modelle'].oben > 0 && ['#tools'].every((k) => Math.abs(lin[k].oben - K.oben) <= 1);
+      // Context-Fenster = Regler-Karten mittig gesetzt (ChatGPT-Look wie Effort): dort nur oben ≈ unten
+      const lin = JSON.parse(linien), K = lin['#kontext-pop'], linOk = lin['#tools'].x[0] === 21 && lin['#modelle'].oben > 0 && Math.abs(K.oben - K.unten) <= 3;
       console.log('FENSTER LINIEN', linOk ? 'ok' : 'FEHLT', linien);
       console.log('FENSTER MITTIG', /^(\S+:mittig:8 ?){3}$/.test(mitte + ' ') ? 'ok' : 'FEHLT', mitte);
       await js(`schliesseMenues(); 1`);

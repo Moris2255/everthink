@@ -705,6 +705,24 @@ function acZeichne(w = acWert()) {
   // Claude Code fasst spaetestens bei Kontext − 33k zusammen (Platz fuer Antwort + Puffer) – das zeigen, nicht mehr versprechen
   const cl = kpTool() === 'claude', c = cl ? Math.floor(kpWert() / 1024) * 1000 : kpWert(), spaet = cl ? c - 33000 : c;
   $('#kp-w-ac').textContent = w === 'max' ? `Max · at ${kurz(spaet)}` : `${w} % · at ${kurz(Math.min(spaet, Math.round(c * +w / 100)))}`;
+  kpKarten();
+}
+// Context-Fenster im ChatGPT-Look: je eine Regler-Karte (wie Effort) fuer Context und Autocompact
+function kpKarten() {
+  const box = $('#kp-karten');
+  if (!box) return;
+  const ctx = effortKarte({ namen: KP_STUFEN.map(kurz), i: Math.max(0, KP_STUFEN.indexOf(kpWert())), modell: 'Context',
+    infos: KP_STUFEN.map((x) => kurz(x) + ' context'), wahl: (j) => kpSetzen(KP_STUFEN[j]) });
+  ctx.title = $('#kontext-pop .kp-reihe').title;
+  const teile = [ctx, $('#kp-stand')];
+  if (['claude', 'codex'].includes(kpTool())) {
+    const w = acWert();
+    const ac = effortKarte({ namen: ['50%', '60%', '70%', '80%', 'Max'], i: Math.max(0, AC_STUFEN.indexOf(w)), modell: 'Autocompact',
+      titel: $('#kp-w-ac').textContent, wahl: (j) => acSetzen(AC_STUFEN[j]) });
+    ac.title = $('#kp-r-ac').title;
+    teile.push(elem('hr', 'kp-trenner'), ac);
+  }
+  box.replaceChildren(...teile);
 }
 function effZeichne() {
   const tool = kpTool(), stufen = EFF_STUFEN[tool];
@@ -734,14 +752,16 @@ function effZeichne() {
 function effortKarte({ namen, i, modell, titel, wahl, zuModell, infos }) {
   const n = namen.length, k = elem('div', 'ek');
   const t = elem('b', 'ek-titel', titel || namen[i]);
-  const m = elem('span', 'ek-modell');
-  m.tabIndex = 0; m.setAttribute('role', 'button');
+  const m = elem('span', 'ek-modell' + (zuModell ? '' : ' still'));
   m.append(elem('span', null, modell));
-  m.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>');
-  m.title = 'Pick another model';
-  const los = (e) => { e.stopPropagation(); zuModell(); };
-  m.addEventListener('click', los);
-  m.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); los(e); } });
+  if (zuModell) { // Untertitel = Modell mit › (Klick = Modellwahl); ohne zuModell nur Beschriftung (Context, Autocompact)
+    m.tabIndex = 0; m.setAttribute('role', 'button');
+    m.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>');
+    m.title = 'Pick another model';
+    const los = (e) => { e.stopPropagation(); zuModell(); };
+    m.addEventListener('click', los);
+    m.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); los(e); } });
+  }
   const spur = elem('div', 'ek-spur');
   spur.tabIndex = 0;
   spur.setAttribute('role', 'slider'); spur.setAttribute('aria-valuemin', '0'); spur.setAttribute('aria-valuemax', String(n - 1));
@@ -760,7 +780,7 @@ function effortKarte({ namen, i, modell, titel, wahl, zuModell, infos }) {
     spur.title = (infos && infos[j]) || namen[j];
   };
   setze(n > 1 ? i / (n - 1) : 0, i);
-  const stufeBei = (x) => { const r = spur.getBoundingClientRect(); const p = Math.max(0, Math.min(1, (x - r.left - 16) / Math.max(1, r.width - 32))); return { p, j: Math.round(p * (n - 1)) }; };
+  const stufeBei = (x) => { const r = spur.getBoundingClientRect(), h = r.height || 26; const p = Math.max(0, Math.min(1, (x - r.left - h / 2) / Math.max(1, r.width - h))); return { p, j: Math.round(p * (n - 1)) }; };
   const fertig = (j) => { setze(n > 1 ? j / (n - 1) : 0, j); plopp(knopf, 'rast'); if (j !== jetzt) { jetzt = j; wahl(j); } };
   spur.addEventListener('pointerdown', (e) => {
     e.preventDefault(); spur.focus();
@@ -3322,6 +3342,10 @@ window.api.onStatus((s) => {
   helligkeitAnwenden();
   designAnwenden();
   themaAnwenden();
+  // Cowork/Studio als Start sofort zeigen – nicht erst, wenn die Modellliste da ist (sonst blitzt erst das Terminal auf)
+  const fruehStart = !TESTMODUS && ['cowork', 'studio'].includes(cfg.startMit);
+  if (!TESTMODUS) localStorage.setItem('gl-start', fruehStart ? cfg.startMit : '');
+  if (fruehStart) { try { startAnsicht(); } catch (e) { console.error('start', e); } }
   verlaufZeigen(!TESTMODUS && vlCfg().offen);
   ordneMenue();
   // Umstellung von altem "gespart"-Betrag auf Token-Zaehler: der bisherige Betrag bleibt erhalten
@@ -3346,7 +3370,10 @@ window.api.onStatus((s) => {
   zeichneLeiste();
   window.glowlineBereit = true;
   zeichneAgenten();
-  if (!TESTMODUS) startAnsicht();
+  if (fruehStart) { if (ansicht === 'chat') zeichneChat(); zeichneLeiste(); } // jetzt mit Modellliste
+  else if (!TESTMODUS) startAnsicht();
+  if (!document.body.dataset.ansicht) document.body.dataset.ansicht = ansicht;
+  document.documentElement.removeAttribute('data-start');
   // erster Start ohne ein einziges Modell: den Einrichtungs-Assistenten anbieten
   if (!TESTMODUS && !cfg.einrichtung && liste && !liste.ollama.models.length && !liste.lmstudio.models.length && !(await window.api.linkStand().catch(() => ({}))).app) zeigeEinrichtung();
 })();

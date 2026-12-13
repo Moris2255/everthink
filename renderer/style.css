@@ -1440,14 +1440,14 @@ body.durchsicht .raster.mehrere .ag-feld { background: transparent; }
 
 /* Effort-Karte im ChatGPT-Look (Leiste: #effort-pop, Cowork: #chat-effort-menue): blaue Stufe, Modell mit ›, Spur mit weissem Knopf */
 .ek { display: flex; flex-direction: column; align-items: center; width: 100%; }
-.ek-titel { display: inline-block; font: 600 15px/20px var(--sans); color: #4da3ff; }
-.ek-modell { display: inline-flex; align-items: center; gap: 2px; margin-top: 2px; padding: 2px 4px 2px 8px; border-radius: 8px; font: 500 13px/18px var(--sans); color: var(--leise); cursor: pointer; outline: none; transition: color .12s; }
+.ek-titel { display: inline-block; font: 600 14px/18px var(--sans); color: #4da3ff; }
+.ek-modell { display: inline-flex; align-items: center; gap: 2px; margin-top: 1px; padding: 1px 4px 1px 8px; border-radius: 8px; font: 500 12px/16px var(--sans); color: var(--leise); cursor: pointer; outline: none; transition: color .12s; }
 .ek-modell:hover, .ek-modell:focus-visible { color: var(--weiss); }
 .ek-modell svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.ek-spur { position: relative; overflow: hidden; width: 100%; height: 32px; margin-top: 14px; border-radius: 16px; background: #3a3a3c; cursor: pointer; touch-action: none; outline: none; }
+.ek-spur { position: relative; overflow: hidden; width: 100%; height: 26px; margin-top: 10px; border-radius: 13px; background: #3a3a3c; cursor: pointer; touch-action: none; outline: none; }
 .ek-spur:focus-visible { box-shadow: 0 0 0 2px rgba(77, 163, 255, .45); }
-.ek-fuell { position: absolute; left: 0; top: 0; bottom: 0; width: calc(32px + (100% - 32px) * var(--p)); border-radius: 16px; background: #0a84ff; transition: width .38s cubic-bezier(.3, 1.45, .5, 1); }
-.ek-knopf { position: absolute; top: 2px; left: calc(2px + (100% - 32px) * var(--p)); width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); transition: left .38s cubic-bezier(.3, 1.45, .5, 1), transform .12s; }
+.ek-fuell { position: absolute; left: 0; top: 0; bottom: 0; width: calc(26px + (100% - 26px) * var(--p)); border-radius: 13px; background: #0a84ff; transition: width .38s cubic-bezier(.3, 1.45, .5, 1); }
+.ek-knopf { position: absolute; top: 2px; left: calc(2px + (100% - 26px) * var(--p)); width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); transition: left .38s cubic-bezier(.3, 1.45, .5, 1), transform .12s; }
 .ek-spur.zieht .ek-knopf { transform: scale(1.14); box-shadow: 0 3px 10px rgba(0, 0, 0, .45); }
 /* ploppig: Einrasten mit Nachfedern, kleiner Tick beim Ueberfahren einer Stufe, Titel huepft */
 .ek-knopf.rast { animation: ek-rast .42s cubic-bezier(.3, 1.45, .5, 1); }
@@ -1457,11 +1457,11 @@ body.durchsicht .raster.mehrere .ag-feld { background: transparent; }
 @keyframes ek-tick { 0% { transform: scale(1.14); } 50% { transform: scale(1.26); } 100% { transform: scale(1.14); } }
 @keyframes ek-hupf { 0% { transform: scale(1); } 40% { transform: scale(1.14) translateY(-1px); } 100% { transform: scale(1); } }
 .ek-spur.zieht :is(.ek-fuell, .ek-knopf) { transition: none; }
-.ek-punkt { position: absolute; top: 50%; left: calc(16px + (100% - 32px) * var(--q)); width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(255, 255, 255, .28); pointer-events: none; }
+.ek-punkt { position: absolute; top: 50%; left: calc(13px + (100% - 26px) * var(--q)); width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(255, 255, 255, .28); pointer-events: none; }
 .ek-punkt.an { background: rgba(255, 255, 255, .55); }
 .ek-punkt.weg { opacity: 0; }
 #effort-pop #kp-r-eff, #effort-pop #ep-info { display: none; } /* die alte Stufen-Liste bleibt nur als Zustand im DOM */
-#chat-effort-menue { position: absolute; width: 264px; padding: 16px; border-radius: 24px; z-index: 6; }
+#chat-effort-menue { position: absolute; width: 236px; padding: 12px; border-radius: 20px; z-index: 6; }
 #chat-modell > span.ek-stufe { color: var(--leise); font-weight: 400; }
 
 /* Cowork wartet auf die erste Antwort: kleine Lade-Animation, pro Nachricht zufaellig eine von mehreren */
@@ -1728,9 +1728,24 @@ input[type=range]:disabled { opacity: .4; cursor: default; }
 
 /* Effort-Feld + Effort-Fenster (Classic), Suche im Modell-Fenster */
 #f-effort { cursor: pointer; }
-#effort-pop { width: 264px; padding: 16px; gap: 12px; overflow: visible; }
+#effort-pop { width: 236px; padding: 12px; gap: 12px; overflow: visible; }
 #m-kopf { display: flex; align-items: center; gap: 8px; padding: 10px 12px 2px; }
 #m-kopf #m-seite { padding: 0; }
 #m-suche { flex: 1; min-width: 0; font: 12px var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--linie); border-radius: 8px; padding: 6px 10px; outline: none; }
 #m-suche:focus { border-color: #4a4845; }
 #ultra-chip { display: none; } /* nur im Modern-Design: Classic hat Ultra Code im Effort-Fenster */
+
+/* Start in Cowork/Studio (design.js setzt html[data-start]): bis die Ansicht steht, kein Terminal und keine Leiste zeigen */
+html[data-start] body:not([data-ansicht]) :is(#mitte, #leiste) { visibility: hidden; }
+
+/* Context-Fenster = Regler-Karten wie Effort (ChatGPT-Look); die alten Stufen-Reihen bleiben nur als Zustand im DOM */
+#kontext-pop > .kp-reihe { display: none; }
+#kp-karten { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.ek-modell.still { cursor: default; padding: 1px 8px; }
+.ek-modell.still:hover { color: var(--leise); }
+.kp-trenner { width: 100%; height: 1px; margin: 2px 0; border: 0; background: var(--linie); }
+#kp-karten .kp-stand { text-align: center; font-size: 11px; }
+#kp-karten .kp-stand:empty { display: none; }
+#kontext-pop .kp-info { text-align: center; }
+.ek-modell { max-width: 100%; box-sizing: border-box; }
+.ek-modell > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* lange Modellnamen: eine Zeile mit … */

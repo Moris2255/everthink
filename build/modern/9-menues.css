@@ -74,7 +74,7 @@ html.modern #m-alle { margin: var(--a-2) 0 0; background: var(--f-4); }
 html.modern #m-alle:hover { background: #333; }
 
 /* ---------- Context + Autocompact: Segment-Umschalter statt Schiebereglern ---------- */
-html.modern #kontext-pop { width: 360px; padding: var(--a-4); gap: var(--a-4); }
+html.modern #kontext-pop { width: 236px; padding: var(--a-3); gap: var(--a-2); } /* gleiche Karte wie Effort (ChatGPT-Look) */
 html.modern :is(#kontext-pop, #effort-pop) .kp-reihe { gap: var(--a-2); }
 html.modern :is(#kontext-pop, #effort-pop) .kp-kopf { padding: 0 var(--a-1); font: 500 var(--s-2) var(--sans); color: var(--weiss); }
 html.modern :is(#kontext-pop, #effort-pop) .kp-kopf b { font: 500 var(--s-2) var(--sans); color: var(--leise); }
@@ -100,7 +100,7 @@ html.modern :is(#kontext-pop, #effort-pop) :is(.kp-stand, .kp-info) { padding: 0
 html.modern #kontext-pop .kp-stand:empty { display: none; }
 
 /* ---------- Effort: eigenes Fenster, Stufen als Liste mit Erklaerung, Haken rechts; darunter Ultra Code ---------- */
-html.modern #effort-pop { width: 264px; padding: 16px; gap: var(--a-2); background: var(--bg2); border: 1px solid var(--linie); border-radius: var(--r-xl); }
+html.modern #effort-pop { width: 236px; padding: var(--a-3); gap: var(--a-2); background: var(--bg2); border: 1px solid var(--linie); border-radius: var(--r-xl); }
 html.modern #effort-pop .kp-reihe { gap: 0; }
 html.modern #effort-pop .kp-kopf { padding: var(--a-2) var(--a-3) var(--a-1); font: 500 var(--s-1) var(--sans); color: var(--leise); }
 html.modern #effort-pop .kp-kopf b { display: none; }
