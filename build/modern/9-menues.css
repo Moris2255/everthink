@@ -32,45 +32,64 @@ html.modern #tools > button.unter > .t-ikon { width: 28px; height: 28px; border-
 html.modern #tools > button.unter > .t-ikon svg, html.modern #tools > button.unter > .t-ikon img { width: 15px; height: 15px; }
 html.modern #tools > button.unter::before { left: calc(-1 * var(--a-4)); top: -2px; }
 
-/* ---------- Modelle: Kopf mit Local/Cloud + Suche, Zeilen mit Kachel (gruener Punkt = geladen), Name ueber Infos ---------- */
-html.modern #modelle { width: 460px; padding: var(--a-2); }
+/* ---------- Modelle: dieselbe Karte wie Effort/Context (ChatGPT-Look) – ruhige Zeilen ohne Kachel, Haken rechts am aktuellen ---------- */
+html.modern #modelle { --haken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); width: 272px; padding: var(--a-2); }
 html.modern #m-kopf { display: flex; align-items: center; gap: var(--a-2); padding: var(--a-1) var(--a-1) var(--a-2); }
 html.modern #m-kopf #m-seite { padding: 0; flex: none; }
+html.modern #m-kopf #m-seite > .chat-modi { height: var(--h-s); }
+html.modern #m-kopf #m-seite > .chat-modi > button { height: calc(var(--h-s) - var(--a-1)); padding: 0 var(--a-3); font: 500 var(--s-2) var(--sans); }
+html.modern #modelle .m-zeile.aktuell .m-name::after { content: none; } /* Haken steht rechts */
 html.modern #m-suche {
-  flex: 1; min-width: 0; height: var(--h-m); padding: 0 var(--a-4) 0 var(--a-6); border: 0; border-radius: var(--r-pille); outline: none;
-  background: var(--f-4) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E") 12px center / 14px no-repeat;
+  flex: 1; min-width: 0; height: var(--h-s); padding: 0 var(--a-2) 0 var(--a-5); border: 0; border-radius: var(--r-pille); outline: none;
+  background: var(--f-4) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E") 9px center / 13px no-repeat;
   font: 500 var(--s-2) var(--sans); color: var(--weiss);
 }
 html.modern #m-suche::placeholder { color: var(--leise); }
 html.modern #m-suche:focus { background-color: #333; }
 html.modern #m-suche::-webkit-search-cancel-button { display: none; }
 html.modern #m-liste { padding: 0; max-height: 52vh; }
-html.modern #modelle .m-gruppe { padding: var(--a-3) var(--a-3) var(--a-1); font: 500 var(--s-1) var(--sans); color: var(--leise); }
-html.modern #modelle .m-zeile {
-  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; grid-template-areas: 'p n s k' 'p i s k';
-  column-gap: var(--a-3); row-gap: 2px; align-items: center; min-height: 56px; margin: 0; padding: var(--a-2); border-radius: var(--r-l);
+html.modern #modelle .m-gruppe { padding: var(--a-2) var(--a-3) var(--a-1); font: 500 var(--s-1) var(--sans); color: var(--leise); }
+html.modern #modelle :is(.m-zeile, .mk-zeile) {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: 'n s k h' 'i s k h';
+  column-gap: var(--a-2); row-gap: 0; align-items: center; min-height: 0; margin: 0; padding: var(--a-2) var(--a-3); border-radius: var(--r-m); cursor: pointer;
 }
-html.modern #modelle .m-zeile:hover, html.modern #modelle .m-zeile.aktuell { background: var(--f-4); }
-html.modern #modelle .m-zeile > .punkt {
-  grid-area: p; width: 36px; height: 36px; margin: 0; border-radius: var(--r-m); box-shadow: none;
-  background: radial-gradient(circle, #5e5b57 3.5px, transparent 4.5px), var(--e-kachel);
-}
-html.modern #modelle .m-zeile > .punkt.an { background: radial-gradient(circle, #7ee0a1 4px, transparent 5px), color-mix(in srgb, #7ee0a1 12%, var(--e-kachel)); }
-html.modern #modelle .m-zeile.wolke > .punkt { background: radial-gradient(circle, #8fa3bd 4px, transparent 5px), var(--e-kachel); }
-html.modern #modelle .m-zeile:hover > .punkt, html.modern #modelle .m-zeile.aktuell > .punkt { background-color: #3a3a3c; }
-html.modern #modelle .m-zeile .m-name { grid-area: n; align-self: end; min-width: 0; font: 600 var(--s-2)/1.3 var(--sans); color: var(--weiss); }
-html.modern #modelle .m-zeile .m-quelle { font: 400 var(--s-1) var(--sans); color: var(--leise); margin-left: var(--a-2); }
-html.modern #modelle .m-zeile .m-info { grid-area: i; align-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 400 var(--s-1)/1.35 var(--sans); color: var(--leise); }
+html.modern #modelle :is(.m-zeile, .mk-zeile):hover { background: var(--f-4); }
+html.modern #modelle .m-zeile.aktuell { background: none; }
+html.modern #modelle .m-zeile.aktuell:hover { background: var(--f-4); }
+html.modern #modelle :is(.m-zeile, .mk-zeile).aktuell::after { content: ''; grid-area: h; width: 16px; height: 16px; background: var(--weiss); -webkit-mask: var(--haken) center / contain no-repeat; }
+html.modern #modelle .m-zeile > .punkt { display: none; }
+html.modern #modelle .m-zeile .m-name { grid-area: n; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 var(--s-2)/18px var(--sans); color: var(--weiss); }
+html.modern #modelle .m-zeile .m-quelle { font: 400 var(--s-1) var(--sans); color: var(--leise); margin-left: var(--a-1); }
+html.modern #modelle .m-zeile .m-info { grid-area: i; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 var(--s-1)/16px var(--sans); color: var(--leise); }
 html.modern #modelle .m-zeile .m-info:empty::before { content: 'local model'; }
+html.modern #modelle .m-zeile.geladen .m-info::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #5fd28a; vertical-align: 1px; }
+/* Stern + Laden erst beim Drueberfahren (dann ohne Haken), sonst bleibt die Zeile so ruhig wie bei ChatGPT */
 html.modern #modelle .m-zeile .m-stern { grid-area: s; }
 html.modern #modelle .m-zeile .m-knopf { grid-area: k; }
-html.modern #modelle .m-zeile .m-stern, html.modern #modelle .m-zeile .m-knopf { opacity: 0; transition: opacity .12s ease; }
-html.modern #modelle .m-zeile:hover .m-stern, html.modern #modelle .m-zeile:hover .m-knopf,
-html.modern #modelle .m-zeile .m-stern:focus-visible, html.modern #modelle .m-zeile .m-knopf:focus-visible, html.modern #modelle .m-zeile .m-knopf:disabled { opacity: 1; }
+html.modern #modelle .m-zeile :is(.m-stern, .m-knopf) { display: none; }
+html.modern #modelle .m-zeile:is(:hover, :focus-within) :is(.m-stern, .m-knopf), html.modern #modelle .m-zeile .m-knopf:disabled { display: inline-flex; }
+html.modern #modelle .m-zeile:hover::after { display: none; }
 html.modern #modelle .m-zeile .m-knopf { height: var(--h-s); padding: 0 var(--a-3); background: #3a3a3c; color: var(--weiss); font: 500 var(--s-1) var(--sans); }
 html.modern #modelle .m-zeile .m-knopf:hover { background: #444446; }
-html.modern #modelle .m-leer { padding: var(--a-3); font-size: var(--s-2); color: var(--leise); }
-html.modern #m-alle { margin: var(--a-2) 0 0; background: var(--f-4); }
+html.modern #modelle .m-leer { padding: var(--a-3); font-size: var(--s-1); color: var(--leise); }
+/* Cloud chain: eine Zeile wie jedes Modell (Klick = benutzen), darunter die Anbieter mit Punkt, ⚙ beim Drueberfahren */
+html.modern #m-kette { padding: 0; border: 0; }
+html.modern #m-kette::after { content: ''; display: block; height: 1px; margin: var(--a-1) var(--a-3); background: var(--linie); }
+html.modern #m-kette .mk-ikon { display: none; }
+html.modern #m-kette .mk-text { grid-column: 1; grid-row: 1 / 3; gap: 0; min-width: 0; }
+html.modern #m-kette .mk-text b { font: 500 var(--s-2)/18px var(--sans); color: var(--weiss); }
+html.modern #m-kette .mk-zeile.aktuell .mk-text b::after { content: none; }
+html.modern #m-kette .mk-reihe { gap: var(--a-2); }
+html.modern #m-kette :is(.mk-anbieter, .mk-leise) { font: 400 var(--s-1)/16px var(--sans); color: var(--leise); }
+html.modern #m-kette .mk-anbieter::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--sehrleise); vertical-align: 1px; }
+html.modern #m-kette .mk-anbieter.an::before { background: #5fd28a; }
+html.modern #m-kette .mk-anbieter.pause::before { background: #e0b060; }
+html.modern #m-kette .mk-mehr { grid-area: k; display: none; width: var(--h-s); height: var(--h-s); padding: 0; border: 0; border-radius: var(--r-pille); background: #3a3a3c; color: var(--weiss); font-size: var(--s-2); }
+html.modern #m-kette .mk-zeile:hover .mk-mehr { display: inline-flex; align-items: center; justify-content: center; }
+html.modern #m-kette .mk-zeile:hover::after { display: none; }
+/* Fuss: Text mittig, ohne Symbol */
+html.modern #m-alle { justify-content: center; height: var(--h-s); margin: var(--a-2) 0 0; padding: 0 var(--a-3); background: var(--f-4); font: 500 var(--s-1) var(--sans); }
+html.modern #m-alle > span { display: none; }
 html.modern #m-alle:hover { background: #333; }
 
 /* ---------- Context + Autocompact: Segment-Umschalter statt Schiebereglern ---------- */

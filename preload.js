@@ -83,6 +83,7 @@ contextBridge.exposeInMainWorld('api', {
   updateStand: () => ipcRenderer.invoke('update:stand'),
   statistik: () => ipcRenderer.invoke('statistik:stand'),
   statistikZaehle: (x) => ipcRenderer.send('statistik:zaehle', x),
+  statistikModelleNull: () => ipcRenderer.invoke('statistik:modelleNull'),
   hoerenStand: () => ipcRenderer.invoke('hoeren:stand'),
   hoerenHolen: (id) => ipcRenderer.invoke('hoeren:holen', id),
   hoerenEntfernen: () => ipcRenderer.invoke('hoeren:entfernen'),

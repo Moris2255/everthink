@@ -59,6 +59,17 @@ function statWofuer(tage, m, gesamt) {
   return { bereiche: b, nachdenken, ausgabe, geschaetzt: rest > 0 && rest / (gesamt || 1) > 0.02 };
 }
 
+// Modellname fuer die Stats: Sterne (Lyra, Vega …) mit ihrem Namen, sonst kurz (Qwen4 35B) + orange „Uncensored“
+function statName(m) {
+  const box = elem('span', 'stats-name');
+  if (/^stern,/.test(m)) { box.append(elem('span', null, modellAnzeige(m))); box.classList.add('stern'); return box; }
+  const k = kurzModell(m.replace(/:latest$/, ''));
+  box.append(elem('span', null, k.n || m));
+  if (k.unz) box.append(cwMarke('Uncensored'));
+  return box;
+}
+const statNameText = (m) => (/^stern,/.test(m) ? modellAnzeige(m) : (kurzModell(m.replace(/:latest$/, '')).n || m));
+let statsResetFragen = 0;
 async function zeichneStats() {
   const box = $('#stats-inhalt');
   if (!box) return;
@@ -90,7 +101,7 @@ async function zeichneStats() {
   karte('Requests', statZahl(summe((t) => t.anfragen) + sw.anfragen), 'today ' + statZahl(heuteT.anfragen || 0));
   karte('Current streak', serien.aktuell + (serien.aktuell === 1 ? ' day' : ' days'), 'longest ' + serien.laengste);
   karte('Active days', String(serien.aktiv), 'since you started counting');
-  karte('Favourite model', top[0] ? top[0][0].replace(/:latest$/, '') : '–', top[0] ? statZahl(top[0][1]) + ' tokens' : 'nothing yet', 'text');
+  karte('Favourite model', top[0] ? statNameText(top[0][0]) : '–', top[0] ? statZahl(top[0][1]) + ' tokens' : 'nothing yet', 'text');
   const mz = medienZaehler();
   karte('Made in Studio', statZahl((mz.bild || 0) + medien('upscale')) + ' images', `${Math.round(mz.videoSek || 0)} s video · ${statZahl(medien('stimme'))} voice`);
   box.appendChild(karten);
@@ -146,7 +157,17 @@ async function zeichneStats() {
       k.addEventListener('click', () => { if (statsAnsicht !== id) { statsAnsicht = id; zeichneStats(); } });
       um.appendChild(k);
     }
-    kopf.append(elem('div', 'stats-titel', statsAnsicht === 'wofuer' ? 'What you use it for' : 'Most used models'), um);
+    const rechts = elem('div', 'stats-kopf-rechts');
+    const reset = elem('button', 'stats-reset klein' + (Date.now() - statsResetFragen < 4000 ? ' sicher' : ''), Date.now() - statsResetFragen < 4000 ? 'Click again to reset' : 'Reset');
+    reset.title = 'Set all model counters back to 0 – tokens, requests and the activity map stay';
+    reset.addEventListener('click', async () => {
+      if (Date.now() - statsResetFragen < 4000) { statsResetFragen = 0; await window.api.statistikModelleNull(); zeichneStats(); return; }
+      statsResetFragen = Date.now();
+      reset.textContent = 'Click again to reset'; reset.classList.add('sicher');
+      setTimeout(() => { if (reset.isConnected && Date.now() - statsResetFragen >= 4000) { reset.textContent = 'Reset'; reset.classList.remove('sicher'); } }, 4100);
+    });
+    rechts.append(reset, um);
+    kopf.append(elem('div', 'stats-titel', statsAnsicht === 'wofuer' ? 'What you use it for' : 'Most used models'), rechts);
     box.appendChild(kopf);
     const l = elem('div', 'stats-modelle');
     const zeile = (name, n, max, titel, klick) => {
@@ -155,7 +176,7 @@ async function zeichneStats() {
       const i = elem('i');
       i.style.width = Math.max(2, (n / (max || 1)) * 100) + '%';
       balken.appendChild(i);
-      z.append(elem('span', null, name), balken, elem('b', null, statZahl(n)));
+      z.append(typeof name === 'string' ? elem('span', null, name) : name, balken, elem('b', null, statZahl(n)));
       z.title = titel || name;
       if (klick) z.addEventListener('click', klick);
       l.appendChild(z);
@@ -164,7 +185,7 @@ async function zeichneStats() {
       const m = top.some(([x]) => x === statsModell) ? statsModell : top[0][0];
       const w = statWofuer(tage, m, modelle[m]);
       const wahl = elem('select', 'stats-modellwahl');
-      for (const [x] of top.slice(0, 8)) wahl.appendChild(Object.assign(document.createElement('option'), { value: x, textContent: x, selected: x === m }));
+      for (const [x] of top.slice(0, 8)) wahl.appendChild(Object.assign(document.createElement('option'), { value: x, textContent: statNameText(x), selected: x === m }));
       wahl.addEventListener('change', () => { statsModell = wahl.value; zeichneStats(); });
       const oben = elem('div', 'stats-wofuer-kopf');
       oben.append(wahl, elem('small', null, statZahl(modelle[m]) + ' tokens' + (w.geschaetzt ? ' · days before the split was recorded are estimated from your overall use' : '')));
@@ -182,7 +203,7 @@ async function zeichneStats() {
         l.appendChild(z);
       }
     } else {
-      for (const [m, n] of top.slice(0, 8)) zeile(m, n, top[0][1], m + ' – click to see what you use it for', () => { statsModell = m; statsAnsicht = 'wofuer'; zeichneStats(); });
+      for (const [m, n] of top.slice(0, 8)) zeile(statName(m), n, top[0][1], modellAnzeige(m) + ' – click to see what you use it for', () => { statsModell = m; statsAnsicht = 'wofuer'; zeichneStats(); });
     }
     box.appendChild(l);
   }

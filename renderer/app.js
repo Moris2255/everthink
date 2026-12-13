@@ -2576,6 +2576,7 @@ function modellZeile(m, klein) {
   const vram = m.loaded && m.vram ? `${gb(m.vram)} VRAM${m.ctx ? ' · ' + kurz(m.ctx) + ' ctx' : ''}` : '';
   z.innerHTML = '<span class="punkt"></span><span class="m-name"></span><span class="m-info"></span><button class="m-stern"></button><button class="m-knopf"></button>';
   z.querySelector('.punkt').classList.toggle('an', !!m.loaded);
+  z.classList.toggle('geladen', !!m.loaded);
   const an = anzeigeName(m.name);
   const nm = z.querySelector('.m-name');
   nm.textContent = an.name;

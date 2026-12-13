@@ -1716,6 +1716,7 @@ ipcMain.handle('statistik:stand', () => statistik.stand());
 ipcMain.handle('update:notizen', () => update.notizen());
 ipcMain.on('update:seite', () => { if (!process.env.GLOWLINE_TEST) shell.openExternal('https://github.com/Moris2255/glowline/releases/tag/v' + app.getVersion()); });
 ipcMain.on('statistik:zaehle', (_e, x) => statistik.zaehle(x));
+ipcMain.handle('statistik:modelleNull', () => statistik.modelleNull());
 // Spracheingabe (hoeren.js, Parakeet auf dem Prozessor) – auch in Glowline Link
 ipcMain.handle('hoeren:stand', () => hoeren.stand());
 ipcMain.handle('hoeren:holen', (_e, id) => hoeren.holen(id));
@@ -2552,6 +2553,13 @@ async function testLauf(ordner) {
         return JSON.stringify(o); })()`));
       const ok = e.spuren === 2 && e.breite === 236 && !e.alteReihen && e.ctx === '98304' && e.ac === '80' && /^80 %/.test(e.acTitel) && e.start === 'chat';
       console.log('KARTEN', ok ? 'ok' : 'FEHLT', JSON.stringify(e));
+      // Modell-Fenster im selben Karten-Look: Cloud-Seite mit der Kette als Zeile, Haken nur einmal
+      await js(`modellFenster(); 1`); await warte(1500); await js(`mSeite = 'wolke'; zeichneFavoriten(); 1`); await warte(800); await bild('karten-modelle-cloud');
+      await js(`mSeite = 'lokal'; zeichneFavoriten(); 1`); await warte(500); await bild('karten-modelle-lokal');
+      const mm = JSON.parse(await js(`JSON.stringify({ b: Math.round($('#modelle').getBoundingClientRect().width), kette: !!document.querySelector('#m-kette .mk-zeile'), wahl: document.querySelectorAll('#m-kette select').length,
+        mitte: (() => { const k = $('#m-alle'), t = document.createRange(); t.selectNodeContents(k.firstChild); const a = k.getBoundingClientRect(), r = t.getBoundingClientRect(); return Math.round((r.left + r.width / 2) - (a.left + a.width / 2)); })() })`));
+      await js(`schliesseMenues(); 1`);
+      console.log('MODELLKARTE', mm.b === 272 && mm.wahl === 0 && Math.abs(mm.mitte) <= 1 ? 'ok' : 'FEHLT', JSON.stringify(mm));
     }
     if (was.includes('hellcc')) {
       // echtes Claude Code im hellen Erscheinungsbild ansehen (nur Bild, nichts abschicken)
@@ -3431,10 +3439,11 @@ async function testLauf(ordner) {
       // Modell-Menue: Feld mit Modus-Knoepfen + Anbietern; Klick auf „Only cloud“ stellt um
       await js(`schliesseBib(); modellFenster()`); await warte(1500);
       e.chip = await js(`modellAnzeige('kette,auto') + '|' + istWolkeId('kette,auto')`);
-      e.mini = await js(`document.querySelectorAll('#m-kette .mk-modus option').length + '|' + document.querySelectorAll('#m-kette .mk-anbieter').length + '|' + !!document.querySelector('#m-kette .mk-zeile')`);
+      e.mini = await js(`(document.querySelectorAll('#m-kette .mk-modus').length ? 'mitWahl' : 'ohneWahl') + '|' + document.querySelectorAll('#m-kette .mk-anbieter').length + '|' + !!document.querySelector('#m-kette .mk-zeile')`);
       await bild('kette-menue');
-      await js(`(() => { const s = document.querySelector('#m-kette .mk-modus'); s.value = 'nur-cloud'; s.dispatchEvent(new Event('change')); })()`); await warte(1200);
-      e.miniModus = cfg.kette.modus === 'nur-cloud' && await js(`document.querySelector('#m-kette .mk-modus').value === 'nur-cloud' && !$('#modelle').classList.contains('versteckt')`);
+      // die Art (Only cloud …) steht nur noch in Settings → Accounts; im Menue ist die Kette eine Zeile wie ein Modell
+      await js(`ketteSetzen({ modus: 'nur-cloud' }, '')`); await warte(1200);
+      e.miniModus = cfg.kette.modus === 'nur-cloud' && await js(`!$('#modelle').classList.contains('versteckt') && !!document.querySelector('#m-kette .mk-zeile')`);
       await js(`schliesseMenues()`);
       const st = await kette.zustand();
       e.zustand = st.anbieter[0].id === 'gemini' && st.anbieter.find((a) => a.id === 'openai').an === false;
@@ -3459,7 +3468,7 @@ async function testLauf(ordner) {
       cfg.kette = vorher; kette.melden = altMelden; speichereConfig();
       fake.close();
       const ok = e.erste === '200|hi from b' && e.kontext && e.hinweis1 && e.zweite === '200|hi from c' && e.aGesperrt && e.hinweis2 && e.dritte === '200|hi from c'
-        && e.ohneNeuenHinweis && e.vierte === '200|hi from c' && e.vierte2 === '200|hi from c' && e.fehler400 && e.tageslimit && e.schluessel400 && e.ohneNone && e.get && e.alleWeg && e.ausListe && e.ausAntwort && e.anListe && e.zu === '4|0|true|cloud-lokal' && e.seite === '8|4|true|cloud-lokal' && e.keyFeld && e.chip === 'Cloud chain|true' && e.reihenfolge && /^3\|[1-9]\d*\|true$/.test(e.mini) && e.miniModus && e.zustand && e.claude;
+        && e.ohneNeuenHinweis && e.vierte === '200|hi from c' && e.vierte2 === '200|hi from c' && e.fehler400 && e.tageslimit && e.schluessel400 && e.ohneNone && e.get && e.alleWeg && e.ausListe && e.ausAntwort && e.anListe && e.zu === '4|0|true|cloud-lokal' && e.seite === '8|4|true|cloud-lokal' && e.keyFeld && e.chip === 'Cloud chain|true' && e.reihenfolge && /^ohneWahl\|[1-9]\d*\|true$/.test(e.mini) && e.miniModus && e.zustand && e.claude;
       console.log('KETTE', ok ? 'ok' : 'FEHLT', JSON.stringify(e));
     }
     if (was.includes('leertaste')) {
@@ -3684,6 +3693,23 @@ async function testLauf(ordner) {
       console.log('C2', aufOk && setzOk && ultraOk && startOk && leerOk && toolOk && einst === 'an' ? 'ok' : 'FEHLT', JSON.stringify({ aufOk, ep, auf, setzOk, gesetzt, ultraOk, pixel, u, startOk,
         teile: [/--effort xhigh/.test(zC), einstC.ultracode, /model_reasoning_effort=''xhigh''/.test(zX), (/model_auto_compact_token_limit=\d+/.exec(zX) || [''])[0], /--effort/.test(b2.args[b2.args.length - 1]), b2.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, compactPunkt.get('t93')], pct: b.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, punkt91: compactPunkt.get('t91'), zX: zX.slice(-160), b2pct: b2.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, leerOk, zuFrueh, ipcOk, sofort, wartetBeiAnfrage, tb, toolOk, codex, oc, einst }));
     }
+    if (was.includes('statsneu')) {
+      // Most used models: kurze Namen, Sterne mit Namen, orange Uncensored; Reset (zweimal klicken) setzt nur die Modelle auf 0
+      statistik.zaehle({ tokens: 9000, ausgabe: 900, model: 'stern,lyra', bereich: 'coding' });
+      statistik.zaehle({ tokens: 7000, ausgabe: 700, model: 'lmstudio,qwen4-35b-a3b-uncensored', bereich: 'coding' });
+      const tokVorher = statistik.stand().tage[statistik.heute()].tokens;
+      await js(`oeffneEinstellungen('stats')`); await warte(400); await js(`zeigeTab('stats')`); await warte(1200);
+      const namen = await js(`[...document.querySelectorAll('.stats-modell .stats-name')].map((n) => n.textContent).join('|')`);
+      await bild('statsneu');
+      await js(`document.querySelector('.stats-reset').click()`); await warte(300);
+      const frage = await js(`document.querySelector('.stats-reset').textContent`);
+      await js(`document.querySelector('.stats-reset').click()`); await warte(1200);
+      const nachher = await js(`document.querySelectorAll('.stats-modell').length`);
+      const t = statistik.stand().tage[statistik.heute()];
+      const ok = /^Lyra 2\|Qwen4 35B ?Uncensored/.test(namen) && frage === 'Click again to reset' && nachher === 0 && !Object.keys(t.modelle).length && t.tokens === tokVorher;
+      console.log('STATSNEU', ok ? 'ok' : 'FEHLT', JSON.stringify({ namen, frage, nachher, tok: t.tokens === tokVorher }));
+      await js(`schliesseBib()`);
+    }
     if (was.includes('wofuer')) {
       // Proxy erkennt Denk-Stuecke (Chat-Format, Anthropic, Ollama), Statistik speichert Bereich + Nachdenken, Stats-Seite zeigt es
       const p = proxy, st = { id: 9e6, deltas: 0, denkDeltas: 0, erstes: 1, gesendet: Date.now(), t0: Date.now() };
@@ -3698,7 +3724,7 @@ async function testLauf(ordner) {
       const a = statistik.stand().tage[statistik.heute()].arten['test-denker'];
       const speicherOk = a.denken === 6000 && a.coding === 3000 && !a.quatsch && a.nachdenken === 800 && a.ausgabe === 1500;
       await js(`oeffneEinstellungen('stats')`); await warte(400); await js(`zeigeTab('stats')`); await warte(1200);
-      const klick = await js(`(() => { const z = [...document.querySelectorAll('.stats-modell.klickbar')].find((e) => e.textContent.startsWith('test-denker')); if (!z) return false; z.click(); return true; })()`);
+      const klick = await js(`(() => { const z = [...document.querySelectorAll('.stats-modell.klickbar')].find((e) => e.textContent.startsWith('Test Denker')); if (!z) return false; z.click(); return true; })()`);
       await warte(1200);
       const ansicht = JSON.parse(await js(`JSON.stringify({ an: document.querySelector('.stats-umschalter button.an').dataset.ansicht, wahl: document.querySelector('.stats-modellwahl').value, reihen: [...document.querySelectorAll('.stats-modell')].map((m) => m.textContent), zeiger: document.querySelector('.stats-umschalter').classList.contains('seg-bereit') })`));
       const anzeigeOk = klick && ansicht.an === 'wofuer' && ansicht.wahl === 'test-denker' && ansicht.reihen[0] === 'Reasoning6.7k' && ansicht.reihen.includes('Coding3.3k') && ansicht.reihen.some((r) => /^Thinking5\d %$/.test(r)) && ansicht.zeiger;

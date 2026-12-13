@@ -1617,7 +1617,7 @@ async function zeichneKetteMini(neuHolen) {
     text.appendChild(elem('b', null, 'Cloud chain'));
     const reihe = elem('div', 'mk-reihe');
     const dabei = k ? k.anbieter.filter((a) => a.an) : [];
-    if (modus === 'aus') reihe.appendChild(elem('span', 'mk-leise', 'Off · free cloud models, one after another'));
+    if (modus === 'aus') reihe.appendChild(elem('span', 'mk-leise', 'Free cloud models · click to turn on'));
     else {
       for (const a of dabei) {
         const [st, kl, tip] = ketteStatusVon(a);
@@ -1630,16 +1630,10 @@ async function zeichneKetteMini(neuHolen) {
       else if (!dabei.some((a) => a.schluessel)) reihe.appendChild(elem('span', 'mk-leise', 'no keys yet'));
     }
     text.appendChild(reihe);
-    const art = elem('select', 'mk-modus');
-    for (const [v, n] of KETTE_MODI) { const o = elem('option', null, n); o.value = v; art.appendChild(o); }
-    art.value = modus;
-    art.title = 'How the cloud chain works';
-    art.addEventListener('click', (e) => e.stopPropagation());
-    art.addEventListener('change', (e) => { e.stopPropagation(); ketteSetzen({ modus: art.value }, ketteModusText(art.value)); });
     const zahn = elem('button', 'mk-mehr', '⚙');
     zahn.title = 'Cloud chain settings – order, keys, local model';
     zahn.addEventListener('click', (e) => { e.stopPropagation(); schliesseMenues(); oeffneBib('konten'); });
-    z.append(elem('span', 'mk-ikon', '☁'), text, art, zahn);
+    z.append(elem('span', 'mk-ikon', '☁'), text, zahn); // Art (Cloud → local / Only cloud) stellt man in Settings → Accounts ein
     z.addEventListener('click', async () => {
       if (drin) return;
       if (modus === 'aus') await ketteSetzen({ modus: 'cloud-lokal' }, ketteModusText('cloud-lokal'));

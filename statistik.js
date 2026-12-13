@@ -69,7 +69,18 @@ function start() {
   const s = startQuelle() || {};
   return { tokens: zahl(s.tokens), anfragen: zahl(s.anfragen), dollar: zahl(s.dollar) };
 }
-function stand() { return { heute: heute(), tage: daten.tage, start: start(), erfunden: erfundeneTage(start(), daten.tage, heute()) }; }
+function stand() {
+  const erfunden = erfundeneTage(start(), daten.tage, heute());
+  // nach „Reset“ der Modelle: auch die erfundene Vorgeschichte ohne Modelle (sonst kaemen die alten Namen von dort zurueck)
+  if (daten.modelleNull) for (const t of Object.values(erfunden)) { t.modelle = {}; delete t.arten; }
+  return { heute: heute(), tage: daten.tage, start: start(), erfunden };
+}
+// Stats → Most used models → Reset: alle Modell-Zaehler auf 0 (Tokens, Anfragen, Heatmap bleiben)
+function modelleNull() {
+  for (const t of Object.values(daten.tage)) { if (t) { t.modelle = {}; delete t.arten; } }
+  daten.modelleNull = heute();
+  jetztSpeichern();
+}
 
 // ---------- Vorgeschichte aus den Startwerten ----------
 // Die Startwerte werden auf Tage VOR dem ersten echten Tag verteilt (Heatmap, Serien, aktive Tage, Modelle).
@@ -172,4 +183,4 @@ function erfundeneTage(sw, tage, heuteK) {
   return ergebnis;
 }
 
-module.exports = { init, zaehle, medien, stand, start, setzeStart, setzeErsatz, jetztSpeichern, heute, erfundeneTage };
+module.exports = { init, zaehle, medien, stand, modelleNull, start, setzeStart, setzeErsatz, jetztSpeichern, heute, erfundeneTage };

@@ -1749,3 +1749,11 @@ html[data-start] body:not([data-ansicht]) :is(#mitte, #leiste) { visibility: hid
 #kontext-pop .kp-info { text-align: center; }
 .ek-modell { max-width: 100%; box-sizing: border-box; }
 .ek-modell > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* lange Modellnamen: eine Zeile mit … */
+/* Stats: kurze Modellnamen (+ orange Uncensored), Reset neben dem Umschalter */
+.stats-name { display: flex !important; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+.stats-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats-name .cw-marke { height: 18px; padding: 0 7px; font-size: 10.5px; }
+.stats-kopf-rechts { display: flex; align-items: center; gap: 8px; }
+.stats-reset { height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--leise); font: 500 12px var(--sans); cursor: pointer; transition: background .15s, color .15s; }
+.stats-reset:hover { background: var(--bg3); color: var(--text); }
+.stats-reset.sicher { background: #3a2220; color: #ff8a80; }

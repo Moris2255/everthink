@@ -114,6 +114,7 @@
 .hell :is([id="tools"] > button, .am-modell, .vl-zeile, [id="chat-befehle"] button, [id="chat-plus-menue"] > button, [id="chat-modell-menue"] > button, .p-modell, .link-pc, .bib-tabs button, .cli-kopf):active:not(:disabled) { background: #dcdcdb; }
 .hell :is(button, select, summary):focus-visible { outline: 2px solid #0000004d; }
 .hell #m-suche:focus { border-color: #bfbdba; }
+.hell .stats-reset.sicher { background: #e3cdcc; color: #ff3524; }
 
 /* ---------- aus renderer/modern.css ---------- */
 html.modern.hell { --bg: #f6f6f6; --bg2: #ededed; --bg3: #e3e3e3; --f-4: #dadada; --linie: #dedede; --text: #221e18; --weiss: #15120e; --leise: #7e7a75; --sehrleise: #adaaa6; --akzent: #221e18; --creme: #221e18; --auf-creme: #f6f6f6; --k-rand-hover: #d1d1d1; --k-rand-an: #bababa; }
@@ -189,10 +190,9 @@ html.modern.hell #leiste .werte > #einst-chip:hover, html.modern.hell #leiste .w
 html.modern.hell #leiste .werte > #update-chip:hover { background: #d1d1d1; }
 html.modern.hell #tools > button:hover > .t-ikon, html.modern.hell #tools > button.an > .t-ikon { background: #c8c8ca; }
 html.modern.hell #m-suche:focus { background-color: #d1d1d1; }
-html.modern.hell #modelle .m-zeile > .punkt { background: radial-gradient(circle, #adaaa6 3.5px, transparent 4.5px), var(--e-kachel); }
-html.modern.hell #modelle .m-zeile:hover > .punkt, html.modern.hell #modelle .m-zeile.aktuell > .punkt { background-color: #c8c8ca; }
 html.modern.hell #modelle .m-zeile .m-knopf { background: #c8c8ca; }
 html.modern.hell #modelle .m-zeile .m-knopf:hover { background: #bebec0; }
+html.modern.hell #m-kette .mk-mehr { background: #c8c8ca; }
 html.modern.hell #m-alle:hover { background: #d1d1d1; }
 html.modern.hell #kontext-pop .kp-stufen::before { background: #bababc; box-shadow: 0 1px 3px #00000024; }
 html.modern.hell #effort-pop .kp-ultra:hover { background: #d1d1d1; }
