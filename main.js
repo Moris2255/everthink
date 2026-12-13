@@ -2480,23 +2480,24 @@ async function testLauf(ordner) {
       await js(`document.querySelector('#bib-downloads .dl .m-name').click()`); await warte(400);
       const zeile = await js(`bibTab`);
       await js(`downloads.delete('test'); dlAktualisieren(); schliesseBib(); 1`);
-      // Update: Klick auf "Update" wenn fertig geladen startet NICHT neu, sondern fragt erst (Fenster mit "Restart now")
+      // Update: nie ein Fenster – fertig geladen zeigt der Knopf den Neustart-Pfeil, ein Klick darauf installiert direkt
       // "What's new" aus echten Release Notes: Ueberschrift + Details darunter, ohne den Tests-Abschnitt
       const notizPunkte = update.punkte('## Glowline 9.9.9 – x\n\n### Download page: a new search clears the old model\n- When you search for something else, the sizes of the model from the last search disappear.\n- Lead-in:\n  - sub point\n\n### Tests\n- self-test hfsuche\n');
       const upd = { neu: '9.9.9', version: '6.0.0', modus: 'auto', laedt: false, geladen: 1, gesamt: 1, punkte: [...notizPunkte, ...Array.from({ length: 20 }, (_, i) => 'Change number ' + (i + 1) + ' with some longer text so the box scrolls')] };
       const notizOk = notizPunkte.length === 2 && notizPunkte[0] === 'Download page: a new search clears the old model' && /^ {2}– When you search/.test(notizPunkte[1]);
       const vorAnsicht = await js(`ansicht`); await js(`zeigeTerminal(); 1`); await warte(300); // das Fenster gibt es nur im Terminal (Cowork/Studio: Symbol am Zahnrad)
-      await js(`cfg.updateGesehen = '9.9.9-bereit'; zeigeUpdate(${JSON.stringify({ ...upd, bereit: true })}); document.querySelector('#update-pop').classList.add('versteckt'); document.querySelector('#update-chip').click(); 1`); await warte(300);
-      const frage1 = await js(`!document.querySelector('#update-pop').classList.contains('versteckt') && document.querySelector('#up-los').textContent`);
-      await js(`document.querySelector('#up-spaeter').click(); updateGewollt = true; zeigeUpdate(${JSON.stringify({ ...upd, bereit: false, laedt: true })}); 1`); await warte(200);
-      const waehrend = await js(`document.querySelector('#update-pop').classList.contains('versteckt')`);
-      await js(`zeigeUpdate(${JSON.stringify({ ...upd, bereit: true })}); 1`); await warte(200);
-      const frage2 = await js(`!document.querySelector('#update-pop').classList.contains('versteckt') && document.querySelector('#up-los').textContent`);
-      const detail = await js(`/•  Download page: a new search clears the old model\\n\\u2003\\u2003– When you search/.test(document.querySelector('#up-text').textContent)`);
+      const zu = () => js(`document.querySelector('#update-pop').classList.contains('versteckt')`);
+      await js(`window.__inst = 0; window.__instAlt = updateInstallieren; updateInstallieren = () => { window.__inst++; }; cfg.updateGesehen = ''; updateGewollt = true; zeigeUpdate(${JSON.stringify({ ...upd, bereit: false, laedt: true })}); 1`); await warte(200);
+      const waehrend = await zu();
+      await js(`zeigeUpdate(${JSON.stringify({ ...upd, bereit: true })}); 1`); await warte(300);
+      const fertig = await zu() && await js(`$('#update-chip').title.includes('Click to restart')`); // fertig geladen: kein Fenster, nur der Pfeil
+      await js(`document.querySelector('#update-chip').click(); 1`); await warte(300);
+      const klick = await zu() && await js(`window.__inst`) === 1; // Klick auf den Pfeil installiert direkt
+      const detail = await js(`$('#update-chip').title.includes('• Download page: a new search clears the old model')`);
       await bild('update-frage');
-      await js(`document.querySelector('#up-spaeter').click(); zeigeUpdate(${JSON.stringify({ ...upd, neu: null, bereit: false })}); 1`);
+      await js(`updateInstallieren = window.__instAlt; zeigeUpdate(${JSON.stringify({ ...upd, neu: null, bereit: false })}); 1`);
       if (vorAnsicht === 'studio') await js(`zeigeStudio(); 1`);
-      console.log('UPDATE FRAGT', frage1 === 'Restart now' && waehrend && frage2 === 'Restart now' && notizOk && detail ? 'ok' : 'FEHLT ' + JSON.stringify({ frage1, waehrend, frage2, notizOk, detail, notizPunkte }));
+      console.log('UPDATE OHNE FENSTER', waehrend && fertig && klick && notizOk && detail ? 'ok' : 'FEHLT ' + JSON.stringify({ waehrend, fertig, klick, notizOk, detail, notizPunkte }));
       console.log('DL KNOPF', punkt && /^downloads true/.test(tab) && zeile === 'downloads' ? 'ok' : 'FEHLT ' + JSON.stringify({ punkt, tab, zeile }));
     }
     if (was.includes('gltab')) {

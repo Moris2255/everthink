@@ -3290,15 +3290,17 @@ function zeigeUpdate(s) {
   const zeigen = !!s.neu && s.modus !== 'aus';
   chip.classList.toggle('versteckt', !zeigen);
   if (!zeigen) return;
-  if (s.bereit && updateGewollt) { updateGewollt = false; updatePopup(s, true); } else updatePopup(s);
+  if (s.bereit) updateGewollt = false; // kein Fenster: der Knopf zeigt den Neustart-Pfeil, ein Klick darauf startet neu
   // kurz halten, damit der Knopf nicht breiter ist als Werkzeug/Modell daneben – die Version steht im Tooltip
   upIkon($('#update-ikon'), s.laedt ? 'laedt' : s.bereit ? 'bereit' : 'neu', s.gesamt ? Math.min(1, s.geladen / s.gesamt) : 0);
   $('#update-text').textContent = s.laedt ? `Update ${s.gesamt ? Math.floor((s.geladen / s.gesamt) * 100) : 0}%` : s.bereit ? 'Restart' : 'Update';
-  chip.title = 'Glowline ' + s.neu + '\n\n' + (s.fehler ? s.fehler + '\n\n' : '') + (s.bereit ? 'Downloaded and checked. Click to install – Glowline asks before it restarts. Or it installs by itself when you quit.' : 'Click to download Glowline ' + s.neu + ' – it asks you before it restarts') + ((s.punkte || []).length ? '\n\nWhat\'s new:\n' + s.punkte.filter((p) => !p.startsWith('  ')).map((p) => '• ' + p).join('\n') : '');
+  chip.title = 'Glowline ' + s.neu + '\n\n' + (s.fehler ? s.fehler + '\n\n' : '') + (s.bereit ? 'Downloaded and checked. Click to restart and install – your chats and settings stay. Or it installs by itself when you quit.' : 'Click to download Glowline ' + s.neu + ' – when it’s ready, click again to restart') + ((s.punkte || []).length ? '\n\nWhat\'s new:\n' + s.punkte.filter((p) => !p.startsWith('  ')).map((p) => '• ' + p).join('\n') : '');
 }
 // Pop-up "New update available": einmal pro Version (und nochmal, wenn es fertig geladen ist)
 let updateGewollt = false; // Nutzer hat "Update" geklickt: wenn es fertig geladen ist, Fenster zum Bestaetigen zeigen
+const UPDATE_FENSTER_AUS = true; // der Nutzer will keine Pop-ups – auch kein Update-Fenster. Alles laeuft ueber den runden Knopf.
 function updatePopup(s, zwingen) {
+  if (UPDATE_FENSTER_AUS) return;
   const pop = $('#update-pop');
   if (ohnePopup()) return; // dort zeigt das Symbol neben dem Zahnrad alles
   if (!zwingen && !s.bereit && s.modus === 'fragen') return; // Manual: nur der Knopf, kein Fenster – erst nach dem Klick geht es los
@@ -3331,10 +3333,11 @@ async function updateInstallieren() {
 }
 window.api.onUpdate(zeigeUpdate);
 window.api.updateStand().then(zeigeUpdate).catch(() => {});
-// Knopf "Update": laedt nur. Fertig geladen kommt ein Fenster – Glowline startet erst nach "Restart now" neu.
+// Knopf "Update": 1. Klick laedt (Ring zeigt den Fortschritt), fertig geladen wird daraus der Neustart-Pfeil,
+// 2. Klick darauf installiert und startet neu – ohne Fenster dazwischen
 $('#update-chip').addEventListener('click', async () => {
   if (!updStand || updStand.laedt) return;
-  if (updStand.bereit) return updatePopup(updStand, true);
+  if (updStand.bereit) return updateInstallieren();
   updateGewollt = true;
   const s = await window.api.updateLaden();
   if (s && s.fehler) { updateGewollt = false; hinweis(s.fehler); }
