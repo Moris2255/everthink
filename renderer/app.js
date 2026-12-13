@@ -809,6 +809,14 @@ function effortKarte({ namen, i, modell, titel, wahl, zuModell, infos, orbit }) 
 // Schalter = runder Knopf oben rechts in der Effort-Karte (Planet, Bahn, kleiner Mond). An: der Mond kreist. Nur fuer Agent-Tabs.
 const ORBIT_SVG = '<svg class="orbit-ikon" viewBox="0 0 36 36" aria-hidden="true"><circle class="o-bahn" cx="18" cy="18" r="10"/><circle class="o-planet" cx="18" cy="18" r="4.6"/><g class="o-mond"><circle cx="28" cy="18" r="2.6"/></g></svg>';
 let orbitStaende = {}, orbitStartTab = null;
+// gemeinsame Uhr fuer den Mond (eine Runde = 3,2 s): jedes neu gezeichnete Symbol startet genau dort, wo er gerade steht.
+// Beim Einschalten endet der Anlauf (zwei schnelle Runden) auf genau dem Winkel, bei dem die Uhr dann ist.
+const O_RUNDE = 3200;
+function orbitUhr(el, mitStart) {
+  const j = Date.now();
+  el.style.setProperty('--o-phase', -(j % O_RUNDE) + 'ms');
+  if (mitStart) el.style.setProperty('--o-ende', (720 + ((j + 1350) % O_RUNDE) / O_RUNDE * 360).toFixed(1) + 'deg');
+}
 const orbitTab = () => (sitzung && !sitzung.beendet && sitzung.kennung && sitzung.tool && sitzung.tool !== 'shell' ? sitzung.kennung : null);
 const ORBIT_PRUEFER = { lokal: 'a local model', abo: 'your Claude subscription', api: 'your API key' };
 function orbitFuerKarte() {
@@ -827,6 +835,7 @@ function orbitTeile(k, { tab, o }) {
   k.classList.add('mit-orbit');
   const b = elem('button', 'ek-orbit klein' + (an ? ' an' : '') + (an && orbitStartTab === tab ? ' start' : ''));
   b.innerHTML = ORBIT_SVG;
+  orbitUhr(b, an && orbitStartTab === tab);
   b.setAttribute('aria-pressed', String(an));
   b.setAttribute('aria-label', 'Orbit');
   b.title = an ? 'Orbit is on – click to stop'
@@ -837,7 +846,7 @@ function orbitTeile(k, { tab, o }) {
     const z = await window.api.orbitSetzen(tab, !an);
     if (z) orbitStaende[tab] = z; else delete orbitStaende[tab];
     effZeichne(); orbitMini();
-    if (!an) setTimeout(() => { if (orbitStartTab === tab) { orbitStartTab = null; document.querySelectorAll('.ek-orbit.start').forEach((x) => x.classList.remove('start')); } }, 1600);
+    if (!an) setTimeout(() => { if (orbitStartTab === tab) orbitStartTab = null; }, 1600); // Klasse bleibt: der Mond laeuft nahtlos weiter
   });
   k.prepend(b);
   const info = orbitInfo(o);
@@ -851,6 +860,8 @@ function orbitMini() {
   if (!m) { m = elem('span', 'orbit-mini versteckt'); m.id = 'orbit-mini'; m.innerHTML = ORBIT_SVG; $('#modell-name').before(m); }
   const tab = orbitTab(), o = tab && orbitStaende[tab];
   m.classList.toggle('versteckt', !(o && o.an));
+  // ausgeblendete Leiste stoppt die Animation, beim Einblenden faengt sie neu an: auf die gemeinsame Uhr stellen
+  if (o && o.an) for (const an of m.querySelector('.o-mond').getAnimations()) an.currentTime = Date.now() % O_RUNDE;
   m.title = o && o.an ? orbitInfo(o) : '';
 }
 window.api.onOrbit((z) => { orbitStaende = z || {}; orbitMini(); if (!$('#effort-pop').classList.contains('versteckt')) effZeichne(); });
@@ -3013,7 +3024,7 @@ window.api.onDownload(async (p) => {
 // ---------------- Messwerte ----------------
 function messwerte(kennung) {
   const k = kennung || 'global';
-  if (!stats.has(k)) stats.set(k, { aktiv: new Map(), letzte: null, spitze: 0, model: null, runde: null, vorherEingabe: 0, zuletzt: 0 });
+  if (!stats.has(k)) stats.set(k, { aktiv: new Map(), letzte: null, sitzung: 0, spitze: 0, model: null, runde: null, vorherEingabe: 0, zuletzt: 0 });
   return stats.get(k);
 }
 
@@ -3148,6 +3159,7 @@ window.api.onStat((s) => {
     if (!klein || s.status !== 'ok') m.letzte = s;
     if (s.status === 'ok') {
       m.zuletzt = jetzt;
+      m.sitzung += s.ausgabe || 0; // Output = alle Tokens, die das Modell in diesem Tab geschrieben hat
       if (s.eingabe && !istWolkeId(m.model)) {
         const t = tokenAnteile(m, s), k = kostenBereichFuer(s), summe = kostenBereich(k).tokens;
         setzeKosten(k, { tokens: { neu: summe.neu + t.neu, cache: summe.cache + t.cache, ausgabe: summe.ausgabe + t.ausgabe } });
@@ -3180,7 +3192,7 @@ function zeichneLeiste() {
     $('#tps').textContent = l.erstes == null ? '…' : zahl(l.tps, 1);
     $('#l-erstes').textContent = l.erstes == null ? 'Reading prompt' : 'First token';
     $('#erstes').textContent = zahl(l.erstes == null ? (Date.now() - l.t0) / 1000 : l.erstes, 1) + 's';
-    $('#ausgabe').textContent = zahl(l.tokens) + ' tok';
+    $('#ausgabe').textContent = zahl(m.sitzung + (l.tokens || 0)) + ' tok';
     if (e) $('#prefill').textContent = e.prefill ? zahl(e.prefill) + ' tok/s' : e.eingabe ? 'cached' : '–';
   } else if (e) {
     jetztTps = e.tps;
@@ -3188,7 +3200,7 @@ function zeichneLeiste() {
     $('#l-erstes').textContent = 'First token';
     $('#erstes').textContent = e.ttft != null ? zahl(e.ttft, 1) + 's' : '–';
     $('#prefill').textContent = e.prefill ? zahl(e.prefill) + ' tok/s' : e.eingabe ? 'cached' : '–';
-    $('#ausgabe').textContent = zahl(e.ausgabe) + ' tok';
+    $('#ausgabe').textContent = zahl(m.sitzung) + ' tok';
     leiste.title = e.meldung ? 'Last error: ' + e.meldung : '';
   } else {
     for (const id of ['#tps', '#erstes', '#prefill', '#ausgabe']) $(id).textContent = '–';

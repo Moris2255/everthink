@@ -1472,9 +1472,12 @@ async function orbitLokalModell(tab) {
 }
 const ORBIT_API = [['anthropic', /sonnet/i], ['openai', /^gpt-?\d/i], ['gemini', /pro/i], ['openrouter', /^(anthropic\/claude.*sonnet|openai\/gpt-?\d|google\/gemini.*pro)/i], ['deepseek', /reason|chat/i], ['xai', /grok/i], ['mistral', /large/i], ['groq', /./]];
 async function orbitApiModell() {
+  // Cloud-Kette an: die nimmt der Pruefer auch – Gratis-Anbieter zuerst, Limits und Sperren gelten wie fuer die Agents
+  if (cfg.kette && ['nur-cloud', 'cloud-lokal'].includes(cfg.kette.modus)) return 'kette,auto';
   for (const [id, gern] of ORBIT_API) {
     if (!konten.schluessel(konten.WOLKEN[id].key)) continue;
-    const l = await konten.anbieterModelle(id).catch(() => []);
+    // OpenRouter: nur Gratis-Modelle (ohne Guthaben kommt sonst 402)
+    const l = (await konten.anbieterModelle(id).catch(() => [])).filter((m) => id !== 'openrouter' || m.frei);
     const m = l.find((x) => gern.test(x.model)) || l[0];
     if (m) return id + ',' + m.model;
   }
@@ -1502,7 +1505,7 @@ async function orbitPruefen({ tab, system, text, signal }) {
   if (art === 'abo') return { text: await claudeDrucken(system + '\n\n' + text, signal), modell: 'Claude Sonnet (subscription)' };
   const id = art === 'api' ? await orbitApiModell() : await orbitLokalModell(tab);
   const r = await messTab.run('orbit', () => streameChat(chatZiel(id), system, [{ role: 'user', content: text }], { signal, maxTokens: 16000 }));
-  return { text: r.text, modell: id };
+  return { text: r.text, modell: id === 'kette,auto' ? 'Cloud chain' : id };
 }
 ipcMain.handle('orbit:setzen', (_e, tab, an) => orbit.setzen(String(tab), !!an));
 ipcMain.handle('orbit:stand', () => orbit.stand());
@@ -3499,6 +3502,11 @@ async function testLauf(ordner) {
         && /event: message_start/.test(ccText) && /"text_delta","text":"hi from h"/.test(ccText) && /"type":"tool_use","id":"call_1","name":"Bash"/.test(ccText)
         && /"partial_json":"\{\\"command\\":"/.test(ccText) && /"stop_reason":"tool_use"/.test(ccText) && /"output_tokens":56/.test(ccText) && /event: message_stop/.test(ccText);
       if (!e.uebersetzt) e.ccText = ccText.slice(0, 1500) + ' | ' + JSON.stringify(hb).slice(0, 600);
+      // alle scheitern: die Meldung nennt JEDEN Anbieter mit Grund (nicht nur den letzten)
+      kette.test = [{ backend: 'fj', model: 'm-j', name: 'Provider J', basis: `http://127.0.0.1:${fp}/i` }, { backend: 'fk', model: 'm-k', name: 'Provider K', uebers: true, basis: `http://127.0.0.1:${fp}/f` }];
+      const alle = await fetch(`http://127.0.0.1:${cfg.port}/s/tK/kette/v1/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: 'kette,auto', max_tokens: 100, messages: [{ role: 'user', content: 'hi' }] }) });
+      e.alleGruende = alle.status + '|' + ((await alle.json().catch(() => ({}))).error || {}).message;
+      e.alleGruendeOk = e.alleGruende === '400|Glowline cloud chain – no provider could answer: Provider J: daily limit reached · Provider K: key not accepted';
       kette.test = null;
       // Ein/Aus: „Cloud chain“ im Modell-Menue nur wenn an
       cfg.kette = { modus: 'aus' };
@@ -3553,7 +3561,7 @@ async function testLauf(ordner) {
       }
       cfg.kette = vorher; kette.melden = altMelden; speichereConfig();
       fake.close();
-      const ok = e.uebersetzt && e.erste === '200|hi from b' && e.kontext && e.hinweis1 && e.zweite === '200|hi from c' && e.aGesperrt && e.hinweis2 && e.dritte === '200|hi from c'
+      const ok = e.uebersetzt && e.alleGruendeOk && e.erste === '200|hi from b' && e.kontext && e.hinweis1 && e.zweite === '200|hi from c' && e.aGesperrt && e.hinweis2 && e.dritte === '200|hi from c'
         && e.ohneNeuenHinweis && e.vierte === '200|hi from c' && e.vierte2 === '200|hi from c' && e.fehler400 && e.tageslimit && e.schluessel400 && e.ohneNone && e.get && e.alleWeg && e.ausListe && e.ausAntwort && e.anListe && e.zu === '4|0|true|cloud-lokal' && e.seite === '8|4|true|cloud-lokal' && e.keyFeld && e.chip === 'Cloud chain|true' && e.reihenfolge && /^ohneWahl\|[1-9]\d*\|true$/.test(e.mini) && e.miniModus && e.zustand && e.claude;
       console.log('KETTE', ok ? 'ok' : 'FEHLT', JSON.stringify(e));
     }
@@ -3811,6 +3819,22 @@ async function testLauf(ordner) {
       await bild('orbit-start');
       await warte(1800);
       await bild('orbit-an');
+      // Mond springt nicht: nach dem Anlauf, nach dem Neuzeichnen und im Modell-Knopf steht er auf der gemeinsamen Uhr
+      const mondWinkel = () => js(`(() => { const w = (el) => { const m = new DOMMatrix(getComputedStyle(el).transform); return (Math.atan2(m.b, m.a) * 180 / Math.PI + 360) % 360; };
+        const soll = (Date.now() % 3200) / 3200 * 360, d = (x) => Math.round(Math.min(Math.abs(x - soll), 360 - Math.abs(x - soll)));
+        return [d(w($('#ek-leiste .ek-orbit .o-mond'))), $('#orbit-mini svg').getBoundingClientRect().width > 0 ? d(w($('#orbit-mini .o-mond'))) : 0]; })()`);
+      const mond = { nachStart: await mondWinkel() };
+      mond.miniSichtbar = await js(`$('#orbit-mini svg').getBoundingClientRect().width > 0`);
+      // Leiste aus- und wieder einblenden (Cowork -> Terminal): Mini-Mond muss danach wieder auf der Uhr stehen
+      await js(`window.__ans = document.body.dataset.ansicht; document.body.dataset.ansicht = 'chat'; 1`); await warte(300);
+      await js(`document.body.dataset.ansicht = 'terminal'; zeichneLeiste(); 1`); await warte(200);
+      mond.miniSichtbar = await js(`$('#orbit-mini svg').getBoundingClientRect().width > 0`);
+      mond.nachEinblenden = await mondWinkel();
+      await js(`effZeichne(); 1`); await warte(50);
+      mond.neu = await mondWinkel();
+      await warte(700); mond.spaeter = await mondWinkel();
+      const mondOk = mond.miniSichtbar && [...mond.nachStart, ...mond.nachEinblenden, ...mond.neu, ...mond.spaeter].every((x) => x <= 12);
+      await js(`if (window.__ans) document.body.dataset.ansicht = window.__ans; else delete document.body.dataset.ansicht; 1`);
       let noten = [{ score: 6, problems: ['too slow'], next: 'make it faster' }, { score: 9, done: true }], nk = 0;
       orbitPrueferTest = async () => { await warte(600); return { text: JSON.stringify(noten[Math.min(nk++, 1)]), modell: 'test' }; };
       ptys.set(77, { fake: true, write() {} });
@@ -3839,8 +3863,8 @@ async function testLauf(ordner) {
       await js(`oeffneEinstellungen('agenten')`); await warte(600);
       const einst = await js(`(() => { const s = document.querySelector('.einst-orbit select'); return s ? s.value + '|' + [...s.options].map((o) => o.textContent).join(',') : 'fehlt'; })()`);
       await js(`schliesseBib()`);
-      const ok = motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
-      console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
+      const ok = mondOk && motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
+      console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ mond, motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
     }
     if (was.includes('statsneu')) {
       // Most used models: kurze Namen, Sterne mit Namen, orange Uncensored; Reset (zweimal klicken) setzt nur die Modelle auf 0

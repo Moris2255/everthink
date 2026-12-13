@@ -1769,14 +1769,16 @@ html[data-start] body:not([data-ansicht]) :is(#mitte, #leiste) { visibility: hid
 .ek-orbit.an { color: #4da3ff; background: rgba(10, 132, 255, .16); }
 .ek-orbit.an:hover { background: rgba(10, 132, 255, .26); color: #7cbcff; }
 .ek-orbit.an .o-bahn { opacity: .75; }
-.ek-orbit.an .o-mond, .orbit-mini .o-mond { animation: o-dreh 3.2s linear infinite; }
+/* Mond haengt an einer gemeinsamen Uhr (--o-phase = wo er gerade steht): neu zeichnen oder Start-Ende = kein Springen */
+.ek-orbit.an .o-mond { animation: o-dreh 3.2s linear var(--o-phase, 0s) infinite; }
+.orbit-mini .o-mond { animation: o-dreh 3.2s linear infinite; } /* Takt per orbitMini() (die Leiste wird ein- und ausgeblendet) */
 /* Einschalten: Planet ploppt auf, die Bahn zeichnet sich, der Mond schiesst zwei Runden herum, ein Lichtring geht nach aussen */
 .ek-orbit.start .o-planet { animation: o-plopp .6s cubic-bezier(.3, 1.6, .5, 1) both; }
 .ek-orbit.start .o-bahn { animation: o-bahn .7s ease-out .1s both; }
-.ek-orbit.start .o-mond { animation: o-anlauf 1.2s cubic-bezier(.2, .7, .3, 1) .15s both, o-dreh 3.2s linear 1.35s infinite; }
+.ek-orbit.start .o-mond { animation: o-dreh 3.2s linear var(--o-phase, 0s) infinite, o-anlauf 1.2s cubic-bezier(.2, .7, .3, 1) .15s backwards; }
 .ek-orbit.start::after { content: ''; position: absolute; inset: 0; border-radius: 999px; box-shadow: 0 0 0 2px #4da3ff; animation: o-welle .9s ease-out both; pointer-events: none; }
 @keyframes o-dreh { to { transform: rotate(360deg); } }
-@keyframes o-anlauf { from { transform: rotate(-90deg) scale(.3); opacity: 0; } 25% { opacity: 1; } to { transform: rotate(630deg) scale(1); } }
+@keyframes o-anlauf { from { transform: rotate(-90deg) scale(.3); opacity: 0; } 25% { opacity: 1; } to { transform: rotate(var(--o-ende, 630deg)) scale(1); } }
 @keyframes o-plopp { from { transform: scale(.2); } 60% { transform: scale(1.25); } to { transform: scale(1); } }
 @keyframes o-bahn { from { stroke-dashoffset: 63; opacity: 0; } to { stroke-dashoffset: 0; opacity: .75; } }
 @keyframes o-welle { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }

@@ -283,6 +283,7 @@ class StatsProxy extends EventEmitter {
     if (st && this.blase) { try { this.blase.start(st, json, pfad); } catch {} }
 
     let oben, ueb = null;
+    const gruende = []; // Kette: warum welcher Anbieter nicht konnte
     for (let i = 0; ; i++) {
       const v = versuche ? versuche[i] : null;
       const kopfJetzt = { ...kopf };
@@ -308,7 +309,7 @@ class StatsProxy extends EventEmitter {
           if (ctx && st && !z.frei) z.frei = await this.lmPlatz(model, lmBedarf(roh, json), ctx, ac.signal).catch((e) => { this.beende(st, 'abgebrochen'); throw e; });
         }
       } catch (e) {
-        if (!letzter) { this.kette.melde(tab, v, 401, null, ''); continue; }
+        if (!letzter) { this.kette.melde(tab, v, 401, null, ''); gruende.push(this.kette.grund.get(tab)); continue; }
         throw e;
       }
       try {
@@ -319,16 +320,24 @@ class StatsProxy extends EventEmitter {
           signal: ac.signal,
         });
       } catch (e) {
-        if (v && !letzter && !ac.signal.aborted) { this.kette.melde(tab, v, 0, null, ''); continue; }
+        if (v && !letzter && !ac.signal.aborted) { this.kette.melde(tab, v, 0, null, ''); gruende.push(this.kette.grund.get(tab)); continue; }
         if (st) this.beende(st, 'fehler', `${backend} not reachable`);
         throw new Error(`${backend} not reachable (${(e.cause && e.cause.code) || e.message})`);
       }
       if (v && !oben.ok) {
         // Limit erreicht, Schluessel abgelehnt, Anbieter faellt aus …: naechsten Anbieter mit derselben Anfrage (= ganzer Kontext)
         const text = await oben.text().catch(() => '');
-        if (this.kette.melde(tab, v, oben.status, oben.headers, text) && !letzter) continue;
-        res.writeHead(oben.status, { 'content-type': oben.headers.get('content-type') || 'application/json' });
-        res.end(text);
+        const gemeldet = this.kette.melde(tab, v, oben.status, oben.headers, text);
+        if (gemeldet) gruende.push(this.kette.grund.get(tab));
+        if (gemeldet && !letzter) continue;
+        if (versuche.length > 1 && gruende.length) {
+          // alle Anbieter durch: sagen, woran es bei JEDEM lag (sonst sieht man nur den Fehler des letzten)
+          res.writeHead(oben.status, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ type: 'error', error: { type: oben.status === 429 ? 'rate_limit_error' : 'api_error', message: 'Glowline cloud chain – no provider could answer: ' + [...new Set(gruende.filter(Boolean))].join(' · ') } }));
+        } else {
+          res.writeHead(oben.status, { 'content-type': oben.headers.get('content-type') || 'application/json' });
+          res.end(text);
+        }
         if (st) this.beende(st, 'fehler', fehlerText(text) || `HTTP ${oben.status}`);
         return;
       }
