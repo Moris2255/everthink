@@ -68,6 +68,7 @@ const STANDARD = {
   gespartAlt: 0, // Betrag aus Versionen vor 1.7 (damals direkt in $ gezaehlt)
   startWerte: null, // { dollar, tokens, anfragen }: Startwerte fuer die Gesamtzahlen (Settings → System, 10× Tab)
   helligkeit: 100, // Helligkeit der Oberflaeche in % (Settings → System)
+  thema: 'dunkel', // Erscheinungsbild: 'dunkel' oder 'hell' (Settings → System → Appearance)
   // Popover am Feld "Context" (Leiste): Effort je CLI, Ultracode (Claude Code), Compact-Punkt, Zusammenfassen im Leerlauf
   effort: {}, // { claude: 'high', codex: 'medium' } – fehlt = Standard des CLIs
   ultracode: false,
@@ -864,6 +865,8 @@ function cliEinst(tool) {
   const e = { ...((cfg.clis && cfg.clis[tool]) || {}) };
   if (!designs.passt(tool, e.theme)) e.theme = '';
   if (!designs.modusPasst(tool, e.modus)) e.modus = '';
+  // Erscheinungsbild Light: CLIs starten hell (ein selbst gewaehltes helles Theme bleibt)
+  if (cfg.thema === 'hell' && designs.HELL[tool] && !designs.HELL[tool].test(e.theme || '')) e.theme = designs.HELL_STANDARD[tool];
   return e;
 }
 
@@ -1811,7 +1814,7 @@ ipcMain.on('einrichtung:abbrechen', () => einrichtung.abbrechen());
 ipcMain.handle('config:set', (_e, patch) => {
   Object.assign(cfg, mische(cfg, patch)); speichereConfig();
   if (patch && 'steuerung' in patch && steuerung) { if (cfg.steuerung === 'an') steuerung.an(); else steuerung.aus(); }
-  if (patch && ('durchsicht' in patch || 'durchsichtArt' in patch)) durchsichtMaterial();
+  if (patch && ('durchsicht' in patch || 'durchsichtArt' in patch || 'thema' in patch)) durchsichtMaterial();
   if (patch && 'lmKontext' in patch) { lmGeprueft.clear(); lmZuGross.clear(); lmUmladen().catch(() => {}); } // neue Kontext-Stufe: geladene LM-Studio-Modelle sofort passend neu laden
   // Void eingeschaltet (oder Auto-Download wieder an): fehlende Sterne gleich holen
   if (patch && patch.sterne && !LINK_APP && !process.env.GLOWLINE_TEST) sterne.installiereFehlende().catch(() => {});
@@ -1874,12 +1877,14 @@ const windowsKnoepfe = () => !process.env.GLOWLINE_TEST && cfg && cfg.ampelSeite
 // Einstellung "Window transparency": "Clear" (Desktop scharf sichtbar) braucht ein beim Erstellen durchsichtiges Fenster
 // (gilt ab dem naechsten Start), "Blurred" ist das Acryl von Windows und laesst sich jederzeit umschalten
 const durchsichtAn = () => !!cfg && +cfg.durchsicht > 0;
+// Fensterfarbe vor dem ersten Bild = Seitenfarbe (dunkel oder hell, Settings → System → Appearance)
+const fensterFarbe = () => (cfg && cfg.thema === 'hell' ? '#f6f6f6' : '#0e0e0e');
 const durchsichtKlar = () => (process.env.GLOWLINE_TEST ? !!process.env.GLOWLINE_TEST_DURCHSICHT : durchsichtAn() && cfg.durchsichtArt !== 'blur');
 function durchsichtMaterial() {
   if (!win || win.isDestroyed()) return;
   const blur = durchsichtAn() && cfg.durchsichtArt === 'blur';
   try { win.setBackgroundMaterial(blur ? 'acrylic' : 'none'); } catch {}
-  try { win.setBackgroundColor(blur || win.durchsichtKlar ? '#00000000' : '#0e0e0e'); } catch {}
+  try { win.setBackgroundColor(blur || win.durchsichtKlar ? '#00000000' : fensterFarbe()); } catch {}
 }
 
 // ---------- Fenster: Startart, Schliessen, Infobereich ----------
@@ -1979,7 +1984,7 @@ function fenster() {
     width: test ? +(process.env.GLOWLINE_TEST_B || 1900) : wa.width - 2 * RAND, height: test ? +(process.env.GLOWLINE_TEST_H || 1012) : wa.height - 2 * RAND,
     minWidth: 640, minHeight: 360,
     show: false,
-    ...(durchsichtKlar() ? { transparent: true, backgroundColor: '#00000000' } : { backgroundColor: '#0e0e0e' }),
+    ...(durchsichtKlar() ? { transparent: true, backgroundColor: '#00000000' } : { backgroundColor: fensterFarbe() }),
     title: LINK_APP ? 'Glowline Link' : 'Glowline',
     icon: path.join(__dirname, 'build', 'icon.ico'),
     roundedCorners: true,
@@ -2110,6 +2115,8 @@ async function testLauf(ordner) {
     const was = String(process.env.GLOWLINE_TEST_STUDIO || '').split(',').filter(Boolean);
     // GLOWLINE_TEST_DESIGN=classic: alle Gruppen im alten Design pruefen (Standard: Modern)
     if (process.env.GLOWLINE_TEST_DESIGN) await js(`cfg.design = ${JSON.stringify(process.env.GLOWLINE_TEST_DESIGN)}; designAnwenden(cfg.design); 1`).catch(() => {});
+    // GLOWLINE_TEST_THEMA=hell: alle Gruppen im hellen Erscheinungsbild pruefen
+    if (process.env.GLOWLINE_TEST_THEMA) await js(`cfg.thema = ${JSON.stringify(process.env.GLOWLINE_TEST_THEMA)}; themaAnwenden(cfg.thema); 1`).catch(() => {});
     // GLOWLINE_TEST_GROESSE=1280x720: kleineres Fenster (z. B. Laptop) pruefen
     if (process.env.GLOWLINE_TEST_GROESSE) { const [b, h] = process.env.GLOWLINE_TEST_GROESSE.split('x').map(Number); win.setContentSize(b, h); await warte(800); }
     const warteAuftrag = async (max) => {
@@ -3962,6 +3969,30 @@ async function testLauf(ordner) {
       for (const s of alle) for (const e of s.raus) if (!(MODERN ? e.h === (/klein\b/.test(e.n) ? 28 : 36) && (e.rund === '999px' || (e.tag === 'INPUT' && e.rund === '12px')) : e.h === (/klein\b/.test(e.n) ? 26 : 30) && e.rund === '8px') && !ERLAUBT.test(e.n)) falsch.set(e.n + ' h' + e.h + ' r' + e.rund, s.wo);
       console.log('KNOPFCHECK', falsch.size ? 'FEHLT' : 'ok', alle.reduce((n, s) => n + s.raus.length, 0) + ' Elemente auf ' + alle.length + ' Seiten', JSON.stringify([...falsch]));
 
+    }
+    if (was.includes('hell')) {
+      // Erscheinungsbild Light: Klasse, Seite hell, Terminal hell mit Mindestkontrast, CLIs starten hell, zurück auf Dark
+      const e = {};
+      await js(`zeigeTerminal(); oeffneEinstellungen('system')`); await warte(800);
+      e.zeile = await js(`!!document.querySelector('.einst-thema select')`);
+      await js(`(() => { const w = document.querySelector('.einst-thema select'); w.value = 'hell'; w.dispatchEvent(new Event('change')); })()`); await warte(900);
+      await bild('hell-system');
+      const st = JSON.parse(await js(`JSON.stringify({ k: document.documentElement.classList.contains('hell'), bg: getComputedStyle(document.body).backgroundColor, text: getComputedStyle(document.body).color,
+        tb: term.options.theme.background, tf: term.options.theme.foreground, kontrast: term.options.minimumContrastRatio, ls: localStorage.getItem('gl-thema'), cfg: cfg.thema })`));
+      const hell = (c) => { const z = (c.match(/\d+/g) || []).map(Number); return z.length >= 3 && z[0] > 200 && z[1] > 200 && z[2] > 200; };
+      e.an = st.k && st.cfg === 'hell' && st.ls === 'hell' && hell(st.bg) && !hell(st.text) && /^#f6f6f6/.test(st.tb) && st.tf === '#1d1c1a' && st.kontrast === 4.5;
+      await js(`schliesseBib(); zeigeTerminal()`); await warte(600); await bild('hell-leiste');
+      const alt = JSON.parse(JSON.stringify(cfg.clis || {}));
+      e.clis = cliEinst('claude').theme === 'light' && cliEinst('codex').theme === 'github' && cliEinst('qwen').theme === 'Qwen Light' && !cliEinst('opencode').theme;
+      cfg.clis = { ...alt, claude: { ...(alt.claude || {}), theme: 'light-daltonized' }, codex: { ...(alt.codex || {}), theme: 'solarized-light' } };
+      e.eigenesHell = cliEinst('claude').theme === 'light-daltonized' && cliEinst('codex').theme === 'solarized-light';
+      e.glCode = await new Promise((ok) => { try { const tj = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'terminal.json'), 'utf8'));
+        require('http').get({ host: '127.0.0.1', port: tj.port, path: '/status', headers: { 'x-glowline': tj.schluessel } }, (r) => { let t = ''; r.on('data', (d) => (t += d)); r.on('end', () => { try { ok(JSON.parse(t).design); } catch { ok('kein json ' + t.slice(0, 80)); } }); }).on('error', (x) => ok('fehler ' + x.message)); } catch (x) { ok('fehler ' + x.message); } });
+      cfg.clis = alt;
+      await js(`(() => { cfg.thema = 'dunkel'; window.api.setConfig({ thema: 'dunkel' }); themaAnwenden('dunkel'); })()`); await warte(600);
+      const z = JSON.parse(await js(`JSON.stringify({ k: document.documentElement.classList.contains('hell'), tf: term.options.theme.foreground, kontrast: term.options.minimumContrastRatio, ls: localStorage.getItem('gl-thema') })`));
+      e.zurueck = !z.k && z.tf === '#e8e6e3' && z.kontrast === 1 && z.ls === 'dunkel' && cliEinst('claude').theme !== 'light';
+      console.log('HELL', e.zeile && e.an && e.clis && e.eigenesHell && e.zurueck && e.glCode === 'hell' ? 'ok' : 'FEHLT', JSON.stringify({ ...e, st }));
     }
     if (was.includes('modern')) {
       // Design "Modern": Screenshots aller Bereiche + jede sichtbare Größe gegen das Größen-System messen

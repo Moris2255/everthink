@@ -10,7 +10,7 @@ const { execFile } = require('child_process');
 let d = null; // { chatSenden, chatStopp, hoerer, proxy, gpu, modelle, cfg, erlaubt, freigeben, oeffnen, kopieren, autostart, statistik, vorschau, fensterJs, zeigen, version, datei, test }
 let server = null;
 // Design von Glowline Code (⚙ Settings → CLIs)
-const glDesign = (c) => (c && c.clis && c.clis.glowline && c.clis.glowline.design) || 'glowline';
+const glDesign = (c) => (c && c.thema === 'hell' ? 'hell' : (c && c.clis && c.clis.glowline && c.clis.glowline.design) || 'glowline');
 const MEDIEN = /\.(png|jpe?g|webp|mp4|webm|wav|mp3|flac|ogg|m4a)$/i;
 
 function init(x) { d = x; }

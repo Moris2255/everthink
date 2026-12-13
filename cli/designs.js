@@ -70,6 +70,10 @@ const THEMES = {
     ['Google Code', 'Google Code (light)'], ['ANSI', 'Terminal colours only'], ['ANSI Light', 'Terminal colours only (light)'], ['NoColor', 'No colours']],
 };
 const passt = (tool, id) => !id || (THEMES[tool] || []).some((t) => t[0] === id);
+// Erscheinungsbild Light (⚙ Settings → System → Appearance): welche Themes schon hell sind – sonst gilt das Standard-Helle.
+// OpenCode erkennt den hellen Terminal-Hintergrund selbst.
+const HELL = { claude: /^light/, codex: /^(catppuccin-latte|github|gruvbox-light|one-half-light|solarized-light)$/, qwen: /Light$|^(Xcode|Google Code)$/ };
+const HELL_STANDARD = { claude: 'light', codex: 'github', qwen: 'Qwen Light' };
 
 // Claude Code fuer lokale Modelle: nur die Kern-Werkzeuge (Werkzeug-Beschreibungen sind der groesste Brocken im Kontext)
 const CLAUDE_LOKAL_TOOLS = 'Bash,Read,Edit,Write,Glob,Grep';
@@ -95,4 +99,4 @@ const MODUS_ARGS = {
 };
 const modusArgs = (tool, m) => (modusPasst(tool, m) && MODUS_ARGS[tool] && MODUS_ARGS[tool][m]) || [];
 
-module.exports = { GL, glDesign, THEMES, passt, CLAUDE_LOKAL_TOOLS, MODI, MODUS_FUER, modusPasst, modusArgs };
+module.exports = { GL, glDesign, THEMES, passt, HELL, HELL_STANDARD, CLAUDE_LOKAL_TOOLS, MODI, MODUS_FUER, modusPasst, modusArgs };

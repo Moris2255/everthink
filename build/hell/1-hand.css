@@ -1,0 +1,9 @@
+/* Handarbeit für das helle Erscheinungsbild – was der Umrechner nicht sieht */
+/* Regler: Knopf bleibt weiß mit dunklem Rand (wie im dunklen Design weiß mit creme Rand) */
+html.modern.hell input[type=range]::-webkit-slider-thumb { background: #fff padding-box; }
+html.modern.hell input[type=range] { --knopf-rand: inset 0 0 0 1px #0000001f; }
+.hell input[type=range]::-webkit-slider-thumb { background: #fff; }
+/* Durchsicht im Hellen: höchstens leicht durchscheinend – über dunklem Acryl würde es sonst grau */
+.hell body.durchsicht { background: rgb(246 246 246 / max(var(--deck), .9)); }
+/* Glowline-Logo (weiße Pixel-Lampe) bekommt auf Hell einen feinen dunklen Umriss */
+.hell img[src$="ikons/glowline.png"] { filter: drop-shadow(0 0 .6px #000a) drop-shadow(0 0 .6px #0006); }

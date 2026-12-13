@@ -66,6 +66,19 @@ const THEMA = {
   black: '#1f1f1e', red: '#ef5f58', green: '#5fd39a', yellow: '#e8b04a', blue: '#6aa5f8', magenta: '#c792ea', cyan: '#5fc9d6', white: '#e6e7e9',
   brightBlack: '#6b6f76', brightRed: '#ff8178', brightGreen: '#7fe3b2', brightYellow: '#f5c870', brightBlue: '#8fbcff', brightMagenta: '#ddb0ff', brightCyan: '#8be0ea', brightWhite: '#ffffff',
 };
+// Erscheinungsbild Light: Terminal hell (Hintergrund = Seite aus hell.css), Farben dunkel genug fuer Weiss
+const THEMA_HELL = {
+  background: '#f6f6f6', foreground: '#1d1c1a', cursor: '#1d1c1a', cursorAccent: '#f6f6f6',
+  selectionBackground: '#0000002a',
+  black: '#24292f', red: '#cf222e', green: '#1a7f37', yellow: '#9a6700', blue: '#0969da', magenta: '#8250df', cyan: '#1b7c83', white: '#6e7781',
+  brightBlack: '#57606a', brightRed: '#a40e26', brightGreen: '#116329', brightYellow: '#7d4e00', brightBlue: '#0550ae', brightMagenta: '#6639ba', brightCyan: '#136061', brightWhite: '#8c959f',
+};
+const istHell = () => document.documentElement.classList.contains('hell');
+const termThema = () => (istHell() ? THEMA_HELL : THEMA);
+// Programme, die fuer dunkle Terminals gebaut sind (helle Schrift fest eingestellt), bleiben im hellen Terminal lesbar
+const termKontrast = () => (istHell() ? 4.5 : 1);
+// Durchsichtiges Terminal: Seitenfarbe mit Deckkraft 0 – so rechnet der Mindestkontrast gegen die echte (helle) Seite, nicht gegen Schwarz
+const durchBg = () => (istHell() ? THEMA_HELL.background + '00' : '#00000000');
 
 // ---------------- Agents: jeder hat sein eigenes Terminal und sein eigenes Programm ----------------
 // term / fit / sitzung / aufgabe zeigen immer auf den aktiven Agent (den man gerade bedient). So bleibt der restliche
@@ -111,7 +124,7 @@ function neuesTerminal() {
   a.term = new Terminal({
     fontFamily: "'Cascadia Mono', 'Cascadia Code', Consolas, monospace",
     fontSize: (typeof cfg !== 'undefined' && cfg.fontSize) || 14, lineHeight: 1.15, cursorBlink: true, allowProposedApi: true,
-    scrollback: 20000, theme: durch ? { ...THEMA, background: '#00000000' } : THEMA, allowTransparency: durch, windowsPty: { backend: 'conpty' },
+    scrollback: 20000, theme: durch ? { ...termThema(), background: durchBg() } : termThema(), allowTransparency: durch, minimumContrastRatio: termKontrast(), windowsPty: { backend: 'conpty' },
   });
   a.fit = new FitAddon.FitAddon();
   a.term.loadAddon(a.fit);
@@ -902,7 +915,7 @@ function ultraPixel(festP) { // festP (0–1): nur dieses eine Bild zeichnen (Te
           a = Math.max(a, v * ri.kraft);
         }
         if (a <= 0.03) continue;
-        g.fillStyle = knopf.id === 'ultra-chip' ? `rgba(23, 23, 23, ${(a * 0.7).toFixed(3)})` : `rgba(255, 255, 255, ${(a * 0.8).toFixed(3)})`;
+        g.fillStyle = (knopf.id === 'ultra-chip') !== istHell() ? `rgba(23, 23, 23, ${(a * 0.7).toFixed(3)})` : `rgba(255, 255, 255, ${(a * 0.8).toFixed(3)})`;
         g.fillRect(x + 1, y + 1, Z - 1, Z - 1);
       }
     }
@@ -1022,6 +1035,7 @@ const EINST_IKON = {
   'Bubble design': '<rect x="3" y="3" width="18" height="7" rx="3.5"/><rect x="7" y="14" width="10" height="7" rx="3.5"/>',
   'Voice input': '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/>',
   'Design': '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 21V9"/>',
+  'Appearance': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/>',
   'Brightness': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   'Updates': '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
   'Glowline': '<circle cx="12" cy="12" r="9"/><path d="M12 8v.5M12 11v5"/>',
@@ -1122,6 +1136,9 @@ function zeichneEinstellungen() {
 
   if (teil === 'system') {
     gruppe('Display');
+    zeile('Appearance', ['Dark or light', 'Dark or light for the whole window – terminals switch right away, the coding tools (Claude Code, Codex, Qwen Code, Glowline Code) start light in new tabs'],
+      auswahl('thema', [['dunkel', 'Dark'], ['hell', 'Light']], cfg.thema === 'hell' ? 'hell' : 'dunkel', (n) => 'Appearance: ' + n,
+        (v) => { themaAnwenden(v); zeichneEinstellungen(); })).classList.add('einst-thema');
     zeile('Design', ['Modern or the original look', 'Modern: rounder, calmer, one set of sizes for everything · Classic: the original Glowline look'],
       auswahl('design', [['modern', 'Modern'], ['classic', 'Classic']], cfg.design === 'classic' ? 'classic' : 'modern', (n) => 'Design: ' + n,
         (v) => { designAnwenden(v); zeichneEinstellungen(); })).classList.add('einst-design');
@@ -1426,8 +1443,9 @@ function zeichneClis(box) {
     };
     const eigen = [['', 'Keep my own']];
     if (id === 'glowline') {
-      const d = cliDesigns.gl[v.design] ? v.design : 'glowline';
-      zeile('Design', ['Colors of Glowline Code', cliDesigns.gl[d].info + ' · switches right away, also with /theme in Glowline Code'],
+      const d = istHell() ? 'hell' : cliDesigns.gl[v.design] ? v.design : 'glowline'; // Erscheinungsbild Light: Glowline Code ist immer hell
+      zeile('Design', istHell() ? ['Light – Glowline is set to light', 'Glowline Code is light while System → Appearance is Light; your design comes back with Dark']
+        : ['Colors of Glowline Code', cliDesigns.gl[d].info + ' · switches right away, also with /theme in Glowline Code'],
         auswahlCli('glowline', 'design', Object.entries(cliDesigns.gl).map(([k2, x]) => [k2, x.name]), d, (n) => 'Glowline Code: ' + n + ' design'));
       const z = elem('div', 'cli-v-rahmen');
       z.appendChild(cliVorschau(cliDesigns.gl[d]));
@@ -2246,12 +2264,23 @@ function durchsichtAnwenden(wert = durchsichtWert()) {
   // Terminal: Zellen ohne eigene Farbe durchsichtig (kostet die Subpixel-Glaettung, darum nur wenn an)
   for (const { term: t } of agenten) {
     if (t.options.allowTransparency !== an) t.options.allowTransparency = an;
-    if ((t.options.theme.background === '#00000000') !== an) t.options.theme = { ...THEMA, background: an ? '#00000000' : THEMA.background };
+    const bg = an ? durchBg() : termThema().background;
+    if (t.options.theme.background !== bg || t.options.theme.foreground !== termThema().foreground) t.options.theme = { ...termThema(), background: bg };
+    if (t.options.minimumContrastRatio !== termKontrast()) t.options.minimumContrastRatio = termKontrast();
   }
 }
 // Einstellung "Brightness" (Settings → System, 60–140 %): Filter auf dem Wurzel-Element (nur dort aendert ein Filter
 // nichts an fest positionierten Menues). 100 % = gar kein Filter.
 // Design: Modern (Standard) oder Classic – Klasse am <html>, renderer/modern.css (aus build/modern-block.js)
+// Erscheinungsbild: Dark (Standard) oder Light – Klasse "hell" am <html>, renderer/hell.css (aus build/hell-block.js).
+// Terminals wechseln sofort mit; die CLIs (Claude Code, Codex, Qwen, Glowline Code) starten in neuen Tabs hell.
+function themaAnwenden(v = cfg.thema) {
+  const hell = v === 'hell';
+  document.documentElement.classList.toggle('hell', hell);
+  try { localStorage.setItem('gl-thema', hell ? 'hell' : 'dunkel'); } catch {}
+  durchsichtAnwenden();
+  window.bedienAuffrischen && window.bedienAuffrischen();
+}
 function designAnwenden(v = cfg.design) {
   const modern = v !== 'classic';
   document.documentElement.classList.toggle('modern', modern);
@@ -3292,6 +3321,7 @@ window.api.onStatus((s) => {
   durchsichtAnwenden();
   helligkeitAnwenden();
   designAnwenden();
+  themaAnwenden();
   verlaufZeigen(!TESTMODUS && vlCfg().offen);
   ordneMenue();
   // Umstellung von altem "gespart"-Betrag auf Token-Zaehler: der bisherige Betrag bleibt erhalten
