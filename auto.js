@@ -5,7 +5,10 @@
 const os = require('os');
 const { execFile } = require('child_process');
 
+const sterne = require('./sterne');
+
 const ROLLEN = ['schnell', 'coder', 'denker', 'sehen'];
+const STERN_ROLLE = { schnell: 'vega', coder: 'orion', denker: 'sirius', sehen: 'orion' };
 const NAME = { schnell: 'Fast', coder: 'Code', denker: 'Reasoning', sehen: 'Vision' };
 
 // feste Wortregeln statt eines Sortier-Modells: kleine Modelle sagen hier fast immer "chat"
@@ -108,8 +111,11 @@ async function rollen(neu) {
   if (!neu && zwischen && Date.now() - zwischen.zeit < 20000) return zwischen.rollen;
   const [modelle, v] = await Promise.all([ollamaModelle(), vram()]);
   const selbst = waehle(modelle, v);
+  // Glowline-Sterne zuerst: Fast = Vega, Code = Orion, Reasoning = Sirius (Vision nur, wenn sonst nichts sehen kann)
+  for (const [r, s] of Object.entries(STERN_ROLLE)) if (sterne.echt(s) && (r !== 'sehen' || !selbst.sehen)) selbst[r] = 'stern,' + s;
   const fest = d.cfg().autoRollen || {};
-  const ersatz = d.cfg().chatModel || d.cfg().defaultModel || '';
+  let ersatz = d.cfg().chatModel || d.cfg().defaultModel || '';
+  if (sterne.ist(ersatz) && !sterne.echt(ersatz.split(',')[1])) ersatz = ''; // Stern noch nicht installiert: kein Ersatz
   const aus = {};
   for (const r of ROLLEN) {
     if (fest[r]) aus[r] = { id: fest[r], auto: false };

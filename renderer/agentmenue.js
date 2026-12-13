@@ -43,7 +43,7 @@ function amModelle() {
   const such = am.suche.trim().toLowerCase();
   const l = alle.filter((m) => !such || (m.name + ' ' + m.id).toLowerCase().includes(such));
   // Favoriten und geladene zuerst
-  return l.sort((a, b) => (+fav().includes(b.id) - +fav().includes(a.id)) || (b.loaded - a.loaded) || anzeigeName(a.name).name.localeCompare(anzeigeName(b.name).name, 'en', { sensitivity: 'base' }));
+  return l.sort((a, b) => (!!b.stern - !!a.stern) || (a.stern && b.stern ? a.stufe - b.stufe : 0) || (+fav().includes(b.id) - +fav().includes(a.id)) || (b.loaded - a.loaded) || anzeigeName(a.name).name.localeCompare(anzeigeName(b.name).name, 'en', { sensitivity: 'base' }));
 }
 
 function zeichneAgentMenue() {

@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const { execFile, execFileSync, spawn } = require('child_process');
 const pty = require('@lydell/node-pty');
-const { StatsProxy, teileModell, istWolke, holeOhneFrist } = require('./proxy');
+const { StatsProxy, teileModell, istWolke, holeOhneFrist, setzeSterne } = require('./proxy');
 const konten = require('./konten');
 const studio = require('./studio');
 const agenten = require('./agenten');
@@ -31,6 +31,7 @@ const verlauf = require('./verlauf');
 // eigene App "Glowline Link" (gleicher Code, eigener Installer): nutzt die Modelle eines PCs im Heimnetz
 const LINK_APP = !!require('./package.json').glowlineLink || !!(process.env.GLOWLINE_TEST && process.env.GLOWLINE_TEST_LINKAPP);
 const autoChat = require('./auto');
+const sterne = require('./sterne');
 const subagenten = require('./subagenten');
 const { Agentsicht } = require('./agentsicht');
 const { Blase } = require('./blase');
@@ -45,7 +46,8 @@ const STANDARD = {
   port: process.env.GLOWLINE_TEST ? 3466 : LINK_APP ? 3462 : 3460,
   backends: { ollama: 'http://127.0.0.1:11434', lmstudio: 'http://127.0.0.1:1234' },
   defaultBackend: 'ollama',
-  defaultModel: '', // leer = erstes geladenes bzw. verfuegbares Modell
+  defaultModel: 'stern,orion', // Glowline-Stern Orion (sterne.js); leer = erstes geladenes bzw. verfuegbares Modell
+  sterne: { void: false, autoInstall: true }, // Sondermodell Void (uncensored, Security) zeigen; fehlende Sterne beim Start laden
   defaultTool: 'claude',
   startMit: 'cowork', // was beim Start aufgeht: '' = zuletzt benutzt, sonst Werkzeug-ID, 'cowork' oder 'studio' (Standard seit 8.1.39: Cowork)
   startFenster: '', // wie das Fenster startet: vollbild | gross (maximiert) | normal | minimiert ('' = vollbild, bzw. alt startVollbild)
@@ -120,6 +122,8 @@ function ladeConfig() {
   if (!eigen.startMitNeu) { if (!eigen.startMit) eigen.startMit = 'cowork'; eigen.startMitNeu = 1; }
   // 8.1.40: Standard-Update ist Manual (erst Klick, dann Download) – das alte Standard 'auto' einmal umstellen
   if (!eigen.updatesNeu) { if (!eigen.updates || eigen.updates === 'auto') eigen.updates = 'fragen'; eigen.updatesNeu = 1; }
+  // 8.1.51: Glowline-Sterne – Auto nimmt jetzt Vega/Orion/Sirius; alte fest eingestellte Auto-Rollen einmal loesen
+  if (!eigen.sterneNeu) { delete eigen.autoRollen; eigen.sterneNeu = 1; }
   cfg = mische(STANDARD, eigen);
   speichereConfig();
 }
@@ -165,6 +169,8 @@ async function modellListe(mitWolke) {
   aus.ollama.installiert = aus.ollama.online || await ollamaInstalliert();
   aus.lmstudio.installiert = aus.lmstudio.online || (!(process.env.GLOWLINE_TEST && process.env.GLOWLINE_TEST_LM_FEHLT) && (fs.existsSync(path.join(HOME, '.lmstudio')) || fs.existsSync(path.join(la, 'Programs', 'LM Studio'))));
   aus.wolke = await wolke;
+  sterne.aktualisiere(aus);
+  aus.sterne = sterne.liste();
   // Cloud-Kette als eigenes „Modell“ in jeder Liste, sobald sie an ist
   const k = cfg.kette || {};
   if (mitWolke && k.modus && k.modus !== 'aus') {
@@ -205,20 +211,22 @@ async function lmModelle(L) {
 const chats = new Map();
 // Modell-Id -> Backend; Cloud-Abos (nur im Werkzeug) und belegte Grafikkarte abfangen
 function chatZiel(modellId) {
-  const { backend, model } = teileModell(String(modellId || ''));
+  const { backend, model, stern } = teileModell(String(modellId || ''));
   const b = backend || 'ollama';
   const w = konten.WOLKEN[b];
   if (!model) throw new Error('No model selected');
   if (w && w.nurWerkzeug) throw new Error(`${w.name} works only inside ${WERKZEUG[w.nurWerkzeug]}. For chat, add an API key under Models → Accounts or pick a local model.`);
   if (!w && b !== 'kette' && studio.beschaeftigt().gpu) throw new Error('Studio is using the graphics card right now. Local chat works again when the job is done – cloud models work anytime.');
-  return { b, w, model };
+  return { b, w, model, ...(stern ? { stern } : {}) };
 }
 
 // Glowline Code im Tab: seine Anfragen laufen unter der Kennung des Tabs ueber den Mess-Proxy -> die Leiste unten misst mit
 const messTab = new (require('async_hooks').AsyncLocalStorage)();
 // Eine Chat-Antwort ueber den Proxy streamen (OpenAI- oder Anthropic-Format). beiTeil bekommt {text, denken} beim Mitschreiben.
-async function streameChat({ b, w, model }, system, msgs, { signal, ohneDenken = false, maxTokens = 8192, beiTeil, werkzeuge } = {}) {
+async function streameChat({ b, w, model: echtesModell, stern }, system, msgs, { signal, ohneDenken = false, maxTokens = 8192, beiTeil, werkzeuge } = {}) {
   const anthropic = w && w.format === 'anthropic';
+  // Stern: der Proxy leitet um und stellt ihn vor ("You are Orion …")
+  const model = stern ? 'stern,' + stern : echtesModell;
   const url = `http://127.0.0.1:${cfg.port}/s/${messTab.getStore() || 'chat'}/${b}` + (anthropic ? '/v1/messages' : '/v1/chat/completions');
   const body = anthropic
     ? { model, max_tokens: maxTokens, stream: true, ...(system ? { system } : {}), messages: msgs }
@@ -360,7 +368,7 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
     const rollen = istAuto ? await autoChat.rollen() : null;
     if (rollen) modellId = rollen.schnell.id || modellId;
     if (istAuto && !modellId) throw new Error('No model installed yet – open Models → Express setup or download one.');
-    let { b, w, model } = chatZiel(modellId);
+    let { b, w, model, stern } = chatZiel(modellId);
     // lokales Modell: der Studio-Motor gibt vorher den Grafikspeicher frei
     if (!w) await Promise.race([studio.frei(), new Promise((ok) => setTimeout(ok, 1500))]);
     // Auto: Frage zu einem Bild ("was ist darauf?") geht ans Sehen-Modell statt ans Studio
@@ -395,7 +403,7 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
         const rolle = autoChat.ROLLEN.includes(vorgabeRolle) && vorgabeRolle !== 'sehen' ? vorgabeRolle : 'coder';
         autoRolle = rolle;
         modellId = (rollen[rolle] && rollen[rolle].id) || (rollen.coder && rollen.coder.id) || modellId;
-        ({ b, w, model } = chatZiel(modellId));
+        ({ b, w, model, stern } = chatZiel(modellId));
         melde({ rolle, modell: modellId });
       }
       if (mitGehirn) {
@@ -403,7 +411,7 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
         try { k = gehirn.kontext(frageText); } catch {}
         if (k) { agent.system = [agent.system, k.text].filter(Boolean).join('\n\n'); melde({ notizen: k.notizen }); }
       }
-      const t = await agentSchritt({ b, w, model }, agent, { signal: ac.signal, melde });
+      const t = await agentSchritt({ b, w, model, stern }, agent, { signal: ac.signal, melde });
       melde({ ...t, agent: true, modell: modellId, fertig: true });
       return;
     }
@@ -424,7 +432,7 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
         return;
       }
       modellId = rollen[rolle].id || modellId;
-      ({ b, w, model } = chatZiel(modellId));
+      ({ b, w, model, stern } = chatZiel(modellId));
       system = [system, autoChat.SYSTEM[rolle]].filter(Boolean).join('\n\n');
       // schnelle Antworten ohne Denkphase (nur Ollama-Modelle, die Denken koennen – sonst gibt es einen Fehler)
       const caps = autoChat.faehigkeiten(modellId);
@@ -456,7 +464,7 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
         : [{ type: 'text', text: letzte.content }, { type: 'image_url', image_url: { url: `data:${typ};base64,${daten}` } }];
     }
     let zuletzt = 0;
-    const t = await streameChat({ b, w, model }, system, msgs, {
+    const t = await streameChat({ b, w, model, stern }, system, msgs, {
       signal: ac.signal, ohneDenken, maxTokens: datei ? 32000 : 8192,
       beiTeil: (t) => {
         if (Date.now() - zuletzt <= 60) return;
@@ -834,8 +842,8 @@ const EFFORT = { claude: ['low', 'medium', 'high', 'xhigh', 'max'], codex: ['min
 const compactProzent = () => (/^[5-8]0$/.test(String(cfg.autocompact)) ? +cfg.autocompact : 0);
 const compactPunkt = new Map(); // tab -> Tokens, ab denen Claude Code zusammenfasst (fuers Zusammenfassen im Leerlauf)
 async function baueBefehl(tool, modellId, tab, aufgabe, fortsetzen) {
-  const { backend, model } = teileModell(modellId || cfg.defaultModel || '');
-  // Seitenleiste "History": diese Sitzung des Werkzeugs weiterfuehren (ID landet in der Befehlszeile – nur harmlose Zeichen)
+  const { backend, model, stern } = teileModell(modellId || cfg.defaultModel || '');
+  // Seitenleiste "History"": diese Sitzung des Werkzeugs weiterfuehren (ID landet in der Befehlszeile – nur harmlose Zeichen)
   const fort = verlauf.gueltigeId(fortsetzen) ? fortsetzen : '';
   const basis = `http://127.0.0.1:${cfg.port}/s/${tab}/${backend || 'auto'}`;
   const pfad = await frischerPfad();
@@ -930,6 +938,24 @@ async function baueBefehl(tool, modellId, tab, aufgabe, fortsetzen) {
     const cc = cliEinst('claude');
     if (cc.theme) einst.theme = cc.theme; // nur in Glowlines Tabs, die eigene Claude-Code-Einstellung bleibt
     if (cfg.ultracode) einst.ultracode = true; // Popover: ⚡ Ultra Code (dynamische Workflows bei jeder Aufgabe)
+    // Glowline-Sterne oben im /model-Menue; eigene Picker-Eintraege des Nutzers bleiben darunter. Ohne eigenen Picker
+    // kommen die installierten lokalen Modelle dazu (die eingebauten Claude-Modelle bleiben dann auch).
+    if (!wolke) {
+      const st = sterne.claudeOptionen();
+      if (st.length) {
+        const eigen = einst.modelPicker && Array.isArray(einst.modelPicker.options);
+        const mp = eigen ? { ...einst.modelPicker } : { replaceBuiltInOptions: false, options: [] };
+        let rest = eigen ? einst.modelPicker.options.filter((o) => o && !/^stern,/.test(String(o.model))) : [];
+        if (!eigen) {
+          try {
+            const l = await modellListe(false);
+            rest = [...l.lmstudio.models, ...l.ollama.models].filter((m) => !/embed/i.test(m.id)).slice(0, 20).map((m) => ({ model: m.id, label: m.name, description: m.loaded ? 'loaded' : (m.params || ''), behavesAs: 'claude-sonnet-4-6' }));
+          } catch {}
+        }
+        mp.options = [...st, ...rest];
+        einst.modelPicker = mp;
+      }
+    }
     const einstPfad = path.join(app.getPath('userData'), 'claude-settings.json');
     fs.writeFileSync(einstPfad, JSON.stringify(einst, null, 2));
     a.push('--settings', q(einstPfad));
@@ -968,7 +994,7 @@ async function baueBefehl(tool, modellId, tab, aufgabe, fortsetzen) {
     if (cfg.claude.skipPermissions && !startModus.length) a.push('--dangerously-skip-permissions');
     a.push(...startModus);
     if (fort) a.push('--resume', q(fort));
-    a.push('--model', q(wolke ? model : (backend || 'ollama') + ',' + model));
+    a.push('--model', q(stern ? 'stern,' + stern : wolke ? model : (backend || 'ollama') + ',' + model));
     zeile = '& ' + a.join(' ');
   } else if (tool === 'codex' && backend === 'chatgpt') {
     // eigenes ChatGPT-Login und Standardmodell von Codex – die Anfragen laufen ueber den Mess-Proxy (der reicht das
@@ -1134,6 +1160,23 @@ async function herunterladen(d) {
   } finally {
     downloads.delete(key);
   }
+}
+
+// Fuer sterne.js: ein Modell still herunterladen; fortschritt(0..100). Liefert null oder den Fehlertext.
+const sternDownloads = new Set();
+async function sternHolen({ ziel, repo, quant, datei, gb }, fortschritt) {
+  const ac = new AbortController();
+  sternDownloads.add(ac);
+  const melde = (o) => { if (o.total) fortschritt(Math.min(99, Math.floor((o.completed / o.total) * 100))); };
+  try {
+    if (ziel === 'lmstudio') await dateienHolen(repo, [datei], Math.round(gb * 1e9), path.join(lmModellOrdner(), ...repo.split('/')), ac, melde);
+    else await ollamaHolen(`hf.co/${repo}:${quant}`, ac, melde);
+    // LM Studio kennt neue Dateien erst nach einem frischen Blick in den Ordner
+    if (ziel === 'lmstudio') await lms(['ls']).catch(() => {});
+    return null;
+  } catch (e) {
+    return ac.signal.aborted ? 'cancelled' : e.message;
+  } finally { sternDownloads.delete(ac); }
 }
 
 async function ollamaHolen(name, ac, melde) {
@@ -1382,7 +1425,8 @@ setInterval(() => {
   if (win && !win.isDestroyed()) win.webContents.send('agenten:zustand', z);
 }, 500).unref?.();
 
-ipcMain.handle('models:list', () => modellListe(true));
+ipcMain.handle('models:list', async () => { await sterne.grafik(); return modellListe(true); });
+ipcMain.handle('sterne:liste', async () => { await sterne.frisch(); return sterne.liste(); });
 // Seitenleiste "History": Chats aller CLIs (nur gelesen)
 let verlaufHome, verlaufTemp; // nur im Selbsttest: erfundene CLI-Speicher statt der echten, eigener "Temp"-Ordner fuer Test-Chats
 // Tab-Laeufe merken, damit die History nur Chats zeigt, die in Glowline entstanden sind (verlauf.js ausApp)
@@ -1733,6 +1777,9 @@ ipcMain.handle('config:set', (_e, patch) => {
   if (patch && 'steuerung' in patch && steuerung) { if (cfg.steuerung === 'an') steuerung.an(); else steuerung.aus(); }
   if (patch && ('durchsicht' in patch || 'durchsichtArt' in patch)) durchsichtMaterial();
   if (patch && 'lmKontext' in patch) { lmGeprueft.clear(); lmZuGross.clear(); lmUmladen().catch(() => {}); } // neue Kontext-Stufe: geladene LM-Studio-Modelle sofort passend neu laden
+  // Void eingeschaltet (oder Auto-Download wieder an): fehlende Sterne gleich holen
+  if (patch && patch.sterne && !LINK_APP && !process.env.GLOWLINE_TEST) sterne.installiereFehlende().catch(() => {});
+  if (patch && patch.sterne) sende('sterne', sterne.liste());
   return cfg;
 });
 // Kontext-Regler (Leiste unten): Stufe setzen und die geladenen LM-Studio-Modelle gleich damit neu laden
@@ -2516,7 +2563,7 @@ async function testLauf(ordner) {
       const ohneUpdate = !/\/update/.test(befehle);
       await js(`window.api.write(sitzung.id, '\x15'); 1`); await warte(300);
       // Modell unten rechts waehlen → /model im Tab
-      const modellId = await js(`(alleModelle().find((m) => !m.wolke) || {}).id || ''`);
+      const modellId = await js(`(alleModelle().find((m) => !m.wolke && (!m.stern || m.da)) || {}).id || ''`);
       if (modellId) { await js(`waehleModell('${modellId}')`); await warte(1500); }
       const nachModell = await schirm();
       const modellOk = !modellId || /Every message now goes to/.test(nachModell);
@@ -4375,7 +4422,7 @@ async function testLauf(ordner) {
       await warte(500);
       await bild('cw-fest');
       console.log('CW FEST', await js(`document.querySelector('#chat-rollen').textContent + ' | ' + document.querySelector('#chat-text').placeholder`));
-      await js(`[...document.querySelectorAll('#chat-rollen button')][0].click()`);
+      await js(`([...document.querySelectorAll('#chat-rollen button')][0] || { click() {} }).click()`); // alter Rollen-Knopf gibt es seit dem neuen Cowork-Look nicht mehr
       await warte(300);
       console.log('CW ZURUECK', await js(`chat.fest + '|' + document.querySelector('#chat-rollen').classList.contains('versteckt')`));
       // Befehle
@@ -5921,13 +5968,87 @@ async function testLauf(ordner) {
     await js(`cfg.coworkModelle = [{ name: 'Qwen-4', id: 'lmstudio,qwen4-35b-a3b' }, { name: 'Qwen-4 Uncensored', id: 'lmstudio,qwen4-35b-a3b-uncensored' }, { name: 'Reasoning', id: 'ollama,gemma-4-12B-coder-fable5-composer2.5-v1-uncensored-heretic' }]; oeffneBib('cowork')`); await warte(3500);
     await bild('cw1-oben');
     console.log('KURZ', await js(`['ollama,gemma-4-12B-coder-fable5-composer2.5-v1-uncensored-heretic', 'ollama,qwen3-coder-abliterated:30b', 'ollama,lfm3:1.7b', 'lmstudio,qwen4-35b-a3b', 'lmstudio,qwen4-35b-a3b-uncensored', 'ollama,gpt-oss:20b', 'ollama,deepseek-r1:8b', 'hf.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF:Q4_K_M', 'ollama,qwen3-vl:8b'].map((i) => { const k = kurzModell(i); return k.n + (k.unz ? ' [U]' : ''); }).join(' | ')`));
-    console.log('ZEILEN', await js(`[...document.querySelectorAll('#auto-rollen .cw-zeile')].map((z) => z.querySelector('input') ? z.querySelector('input').value + '=' + z.querySelector('.cw-wahl').textContent : z.querySelector('b').textContent + (z.querySelector('.cw-wahl') ? '=' + z.querySelector('.cw-wahl').textContent : '')).join(' | ')`));
+    console.log('ZEILEN', await js(`[...document.querySelectorAll('#auto-rollen .cw-zeile')].map((z) => z.querySelector('input.cw-name') ? z.querySelector('input.cw-name').value + '=' + z.querySelector('.cw-wahl').textContent : z.querySelector('b').textContent + (z.querySelector('.cw-wahl') ? '=' + z.querySelector('.cw-wahl').textContent : '')).join(' | ')`));
     await js(`document.querySelector('[data-rolle="denker"] .cw-wahl').click()`); await warte(600); await bild('cw2-menue');
     console.log('MENUE', await js(`(() => { const m = document.querySelector('#cw-menue'), k = document.querySelector('[data-rolle="denker"] .cw-wahl').getBoundingClientRect(), r = m.getBoundingClientRect(); return 'mitte ' + Math.round((r.left + r.width / 2) - (k.left + k.width / 2)) + ' abstand ' + Math.round(r.top > k.bottom ? r.top - k.bottom : k.top - r.bottom) + ' eintraege ' + m.querySelectorAll('button').length + ' sichtbar ' + !m.classList.contains('versteckt'); })()`));
-    console.log('HOEHEN', await js(`[...document.querySelectorAll('#auto-rollen button, #auto-rollen input, #cw-menue button')].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().height) + (Math.round(e.getBoundingClientRect().height) % 4 || ![28, 36, 44].includes(Math.round(e.getBoundingClientRect().height)) ? '=' + e.tagName + '.' + e.className + ':' + e.textContent.slice(0, 12) : '')).filter((h, i, a) => a.indexOf(h) === i).sort().join(',')`));
+    console.log('HOEHEN', await js(`[...document.querySelectorAll('#auto-rollen button, #auto-rollen input:not([type=checkbox]), #cw-menue button')].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().height) + (Math.round(e.getBoundingClientRect().height) % 4 || ![28, 36, 44].includes(Math.round(e.getBoundingClientRect().height)) ? '=' + e.tagName + '.' + e.className + ':' + e.textContent.slice(0, 12) : '')).filter((h, i, a) => a.indexOf(h) === i).sort().join(',')`));
     await js(`schliesseMenues(); document.querySelector('.cowork-seite').scrollTop = 99999`); await warte(900); await bild('cw3-unten');
     await js(`document.querySelector('.cw-kachel').click()`); await warte(600); await bild('cw4-kachelmenue');
     console.log('KACHELN', await js(`[...document.querySelectorAll('.cw-kachel')].map((k) => k.dataset.studio + ':' + (k.querySelector('.cw-bild') ? k.querySelector('.cw-bild').tagName : 'welle') + ':' + k.querySelector('b').textContent).join(' | ')`));
+    app.quit();
+    return;
+  }
+  if (process.env.GLOWLINE_TEST_NUR === 'sterne') {
+    // Glowline-Sterne: Zuordnung, Proxy-Umleitung + Vorstellung, fehlender Stern, Claude Code (--model + /model-Menue), Auto, Menue, Settings
+    const erg = {};
+    const lmNamen = ['lfm3-1.7b', 'lfm2.5-8b-a1b', 'qwen/qwen4-35b-a3b', 'qwen4-35b-a3b-uncensored', 'qwen/qwen3.5-9b'];
+    const falsch = { ollama: { online: false, models: [], installiert: false }, lmstudio: { online: true, installiert: true, models: lmNamen.map((n) => ({ id: 'lmstudio,' + n, name: n })) } };
+    await sterne.grafik();
+    sterne.aktualisiere(falsch);
+    erg.zuordnung = ['lyra', 'vega', 'orion', 'sirius', 'void'].map((x) => x + '=' + sterne.echt(x)).join(' ');
+    const zOk = sterne.echt('orion') === 'lmstudio,qwen/qwen4-35b-a3b' && sterne.echt('lyra') === 'lmstudio,lfm3-1.7b' && sterne.echt('sirius') === 'lmstudio,qwen/qwen3.5-9b' && sterne.echt('vega') === 'lmstudio,lfm2.5-8b-a1b';
+    const t = teileModell('stern,orion'), tf = teileModell('stern,nix');
+    const tOk = t.backend === 'lmstudio' && t.model === 'qwen/qwen4-35b-a3b' && t.stern === 'orion' && tf.fehlt;
+    // Vorstellung in allen drei Formaten, nicht doppelt
+    const { sternVorstellen } = require('./proxy');
+    const a1 = { system: [{ type: 'text', text: 'CC' }] }, a2 = { messages: [{ role: 'user', content: 'hi' }] }, a3 = { instructions: 'x' };
+    sternVorstellen(a1, '/v1/messages', 'S'); sternVorstellen(a1, '/v1/messages', 'S'); sternVorstellen(a2, '/v1/chat/completions', 'S'); sternVorstellen(a3, '/v1/responses', 'S');
+    const vOk = a1.system.length === 2 && a1.system[0].text === 'S' && a2.messages[0].role === 'system' && a2.messages[0].content === 'S' && a3.instructions === 'S\n\nx';
+    // echter Weg durch den Proxy zu einem nachgebauten LM Studio
+    const http = require('http');
+    let gesehen = null;
+    const attrappe = http.createServer((q, r) => { let b = ''; q.on('data', (c) => (b += c)); q.on('end', () => { gesehen = { pfad: q.url, json: JSON.parse(b || '{}') }; r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'ok' } }], usage: { prompt_tokens: 5, completion_tokens: 1 } })); }); });
+    await new Promise((ok) => attrappe.listen(0, '127.0.0.1', ok));
+    const altLm = cfg.backends.lmstudio, altVor = proxy.vorLm;
+    cfg.backends.lmstudio = 'http://127.0.0.1:' + attrappe.address().port; proxy.vorLm = null;
+    const post = (model) => fetch(`http://127.0.0.1:${cfg.port}/s/test/auto/v1/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'who are you?' }] }) });
+    const r1 = await post('stern,orion');
+    const pOk = r1.status === 200 && gesehen && gesehen.json.model === 'qwen/qwen4-35b-a3b' && /^Your name is Orion\. You are Orion/.test(gesehen.json.messages[0].content);
+    erg.proxy = r1.status + ' ' + (gesehen && gesehen.json.model) + ' ' + (gesehen && String(gesehen.json.messages[0].content).slice(0, 40));
+    sterne.aktualisiere({ ...falsch, lmstudio: { ...falsch.lmstudio, models: falsch.lmstudio.models.filter((m) => !/qwen3\.5/.test(m.name)) } });
+    const r2 = await post('stern,sirius');
+    const fehltText = (await r2.json().catch(() => ({}))).error || {};
+    const fOk = r2.status === 503 && /Sirius is not installed/.test(fehltText.message || '');
+    erg.fehlt = r2.status + ' ' + fehltText.message;
+    sterne.aktualisiere(falsch);
+    // Chat-Ziel (Cowork) behaelt den Stern
+    const cz = chatZiel('stern,vega');
+    const cOk = cz.b === 'lmstudio' && cz.model === 'lfm2.5-8b-a1b' && cz.stern === 'vega';
+    cfg.backends.lmstudio = altLm; proxy.vorLm = altVor; attrappe.close();
+    // Claude Code: --model stern,orion und die Sterne oben im /model-Menue
+    const altEinst = cfg.claude.settings;
+    const eigen = path.join(ordner, 'cc-einst.json');
+    fs.writeFileSync(eigen, JSON.stringify({ modelPicker: { replaceBuiltInOptions: true, options: [{ model: 'ollama,eigenes:7b', label: 'Eigenes' }] } }));
+    cfg.claude.settings = eigen;
+    const b = await baueBefehl('claude', 'stern,orion', 't77');
+    const zeile = b.args[b.args.length - 1] || '';
+    const ein = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'claude-settings.json'), 'utf8'));
+    const opt = ((ein.modelPicker || {}).options || []).map((o) => o.model);
+    cfg.claude.settings = altEinst;
+    const ccOk = /--model ['"]?stern,orion/.test(zeile) && opt.slice(0, 4).join() === 'stern,lyra,stern,vega,stern,orion,stern,sirius' && opt.includes('ollama,eigenes:7b') && !opt.includes('stern,void');
+    erg.claude = (/--model \S+/.exec(zeile) || [''])[0] + ' | ' + opt.join(',');
+    // Auto: Fast = Vega, Code = Orion, Reasoning = Sirius
+    delete cfg.autoRollen;
+    const ro = await autoChat.rollen(true);
+    const aOk = ro.schnell.id === 'stern,vega' && ro.coder.id === 'stern,orion' && ro.denker.id === 'stern,sirius';
+    erg.auto = ['schnell', 'coder', 'denker', 'sehen'].map((x) => x + '=' + ro[x].id).join(' ');
+    // Oberflaeche: Cowork-Modellmenue (Sterne oben), Settings → Cowork (Glowline models + Void-Schalter)
+    await js(`zeigeWorkspace(); cfg.coworkModelle = [{ name: 'Mein Qwen', id: 'lmstudio,qwen/qwen4-35b-a3b' }]; window.api.models().then((l) => { liste = l; })`); await warte(1200);
+    await js(`document.querySelector('#chat-modell').click()`); await warte(1200);
+    await bild('sterne-menue');
+    const menue = await js(`[...document.querySelectorAll('#chat-modell-menue > button > span')].map((s) => s.textContent).join(',')`);
+    const mOk = menue.startsWith('Lyra,Vega,Orion,Sirius,') && menue.includes('Mein Qwen');
+    erg.menue = menue;
+    await js(`schliesseMenues(); oeffneBib('cowork')`); await warte(3000);
+    await bild('sterne-einst');
+    const einst = await js(`[...document.querySelectorAll('.sterne-liste .cw-zeile')].map((z) => z.dataset.stern + ':' + (z.querySelector('.stern-stand') || {}).textContent).join(' ')`);
+    await js(`document.querySelector('.sterne-liste [data-stern="void"] .schalter input').click()`); await warte(2500);
+    await bild('sterne-void');
+    const voidAn = cfg.sterne.void === true && sterne.liste().some((x) => x.stern === 'void');
+    cfg.sterne.void = false;
+    const sOk = /lyra:Ready vega:Ready orion:Ready sirius:Ready void:/.test(einst) && voidAn;
+    erg.einst = einst + ' void→' + voidAn;
+    console.log('STERNE', zOk && tOk && vOk && pOk && fOk && cOk && ccOk && aOk && mOk && sOk ? 'ok' : 'FEHLT', JSON.stringify({ zOk, tOk, vOk, pOk, fOk, cOk, ccOk, aOk, mOk, sOk, profil: sterne.profil(), ...erg }));
     app.quit();
     return;
   }
@@ -6419,6 +6540,10 @@ if (!process.env.GLOWLINE_TEST && !app.requestSingleInstanceLock()) {
       film: LINK_APP ? null : film,
     });
     autoChat.init({ cfg: () => cfg });
+    sterne.init({ cfg: () => cfg, modellListe: () => modellListe(false), herunterladen: sternHolen, melde: () => sende('sterne', sterne.liste()) });
+    setzeSterne((s) => sterne.echt(s), (s) => sterne.wer(s));
+    // fehlende Sterne still nachladen (nicht im Selbsttest, nicht in Glowline Link – dort liegen die Modelle auf dem PC)
+    if (!LINK_APP && !process.env.GLOWLINE_TEST) setTimeout(() => sterne.installiereFehlende().catch(() => {}), 20000);
     einrichtung.init({
       cfg: () => cfg, sende, studio, ollamaHolen, ollamaInstalliert,
       werkzeugeInstalliert, werkzeugInstallieren, werkzeugName: (t) => (INSTALL[t] || {}).name,

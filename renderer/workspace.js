@@ -180,16 +180,28 @@ function zeichneModellMenue() {
     return m.appendChild(b);
   };
   // kein "Automatic" hier: zurueck zu Auto geht ueber das Antwort-Menue links (Auto/Fast/Code/Think/Manual)
-  const meine = meineModelle();
+  // Glowline-Sterne immer ganz oben (Lyra → Sirius, Void nur wenn eingeschaltet); echtes Modell im Tooltip
+  const sterneZeilen = () => {
+    for (const x of sternModelle()) {
+      const b = zeile(null, x.name, x.laedt != null ? x.laedt + ' %' : x.da ? x.rolle : 'Not installed', chat.fest === x.id, () => waehleModell(x.id));
+      b.classList.add('mm-stern');
+      if (!x.da) b.classList.add('mm-fehlt');
+      b.title = x.da ? `${x.info} · ${x.params}` : x.params;
+    }
+  };
+  const meine = meineModelle().filter((x) => !/^stern,/.test(x.id));
   if (meine.length) {
     // eigene Modelle: nur der vergebene Name (der echte Modellname steht im Tooltip), keine Ueberschrift
     m.classList.add('nur-namen');
+    sterneZeilen();
+    if (sternModelle().length) m.appendChild(elem('div', 'mm-linie'));
     for (const x of meine) zeile(null, x.name || modellAnzeige(x.id), '', chat.fest === x.id, () => waehleModell(x.id)).title = modellAnzeige(x.id);
     return;
   }
   m.classList.remove('nur-namen');
   if (!liste) { m.appendChild(elem('div', 'm-gruppe', 'Loading models…')); return; }
-  const lokal = sortiere(alleModelle().filter((x) => istLokal(x) && !/embed/i.test(x.id)));
+  if (sternModelle().length) { m.appendChild(elem('div', 'm-gruppe', 'Glowline')); sterneZeilen(); }
+  const lokal = sortiere(alleModelle().filter((x) => istLokal(x) && !x.stern && !/embed/i.test(x.id)));
   const wolke = sortiere(alleModelle().filter((x) => !istLokal(x) && fav().includes(x.id)));
   for (const [name, l] of [['On your PC', lokal], ['Cloud', wolke]]) {
     if (!l.length) continue;
@@ -463,6 +475,7 @@ const CW_IKON = {
   schnell: MODI_ANTWORT[1].i, coder: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>', denker: MODI_ANTWORT[3].i,
   sehen: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   stern: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  schild: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>',
   leute: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/>',
   krone: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', zu: IKON.zu,
@@ -598,6 +611,7 @@ async function zeichneAutoRollen(neu) {
   }
   box.appendChild(kopf);
 
+  sterneZeilenEinst(box);
   const chatListe = cwAbschnitt(box, 'Chat');
   for (const rolle of Object.keys(ROLLE_NAME)) {
     const x = r.rollen[rolle] || { id: '', auto: true };
@@ -628,6 +642,37 @@ async function zeichneAutoRollen(neu) {
   meineModelleZeilen(box);
   subagentenZeilen(box, r.rollen);
   if (st) studioStandardZeilen(box, st, gal || []);
+}
+
+// Settings → Cowork → Glowline models: die Sterne mit Zustand (bereit / laedt / fehlt) und dem Schalter fuer Void
+function sterneZeilenEinst(box) {
+  const l = cwAbschnitt(box, 'Glowline models', '· in Cowork and Claude Code');
+  l.classList.add('sterne-liste');
+  const stand = (x) => elem('span', 'stern-stand' + (x.da ? ' bereit' : ''), x.laedt != null ? `${x.laedt} %` : x.fehler ? 'Retry on next start' : x.da ? 'Ready' : `${zahl(x.gb, 1)} GB`);
+  for (const x of (liste && liste.sterne) || []) {
+    if (x.stern === 'void') continue;
+    const z = cwZeile('stern', x.name, `${x.info} · ${x.modell}`, stand(x));
+    z.dataset.stern = x.stern;
+    if (x.fehler) z.title = x.fehler;
+    l.appendChild(z);
+  }
+  // Void: Sondermodell ausserhalb der Reihe, erst nach Einschalten sichtbar (und dann geladen)
+  const v = ((liste && liste.sterne) || []).find((x) => x.stern === 'void');
+  const sw = elem('label', 'schalter'), cb = elem('input');
+  cb.type = 'checkbox'; cb.checked = !!(cfg.sterne && cfg.sterne.void);
+  sw.append(cb, elem('span'));
+  cb.addEventListener('change', async () => {
+    cfg.sterne = { ...(cfg.sterne || {}), void: cb.checked };
+    await window.api.setConfig({ sterne: cfg.sterne });
+    liste = await window.api.models().catch(() => liste);
+    zeichneAutoRollen();
+  });
+  const name = elem('span', 'stern-name');
+  name.append(elem('b', null, 'Void'), cwMarke('Uncensored'));
+  const rechts = v ? [stand(v), sw] : sw;
+  const z = cwZeile('schild', name, v ? `Security and pentesting · ${v.modell}` : 'Security and pentesting, uncensored', rechts);
+  z.dataset.stern = 'void';
+  l.appendChild(z);
 }
 
 // Settings → Cowork → My models: bis zu 5 Modelle mit eigenem Namen; nur die stehen dann im Modell-Menue

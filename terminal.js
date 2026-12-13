@@ -32,7 +32,8 @@ function body(req, max = 4e6) {
 
 // alle Modelle als flache Liste (fuer /model und die Anzeige)
 function flach(l) {
-  const aus = [];
+  // Glowline-Sterne zuerst (nur installierte): /model orion waehlt Orion
+  const aus = (l.sterne || []).filter((s) => s.da).map((s) => ({ id: s.id, name: s.name, params: s.rolle }));
   for (const b of ['ollama', 'lmstudio']) for (const m of (l[b] && l[b].models) || []) aus.push({ id: m.id, name: m.name, params: m.params, quant: m.quant, ctx: m.ctx });
   for (const w of Object.values(l.wolke || {})) for (const m of (w && w.models) || []) if (m && m.id) aus.push({ id: m.id, name: m.name || m.id });
   return aus;

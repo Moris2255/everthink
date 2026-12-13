@@ -1418,6 +1418,13 @@ body.durchsicht .raster.mehrere .ag-feld { background: transparent; }
 #chat-modell-menue.nur-namen { width: 240px; }
 #chat-modell-menue.nur-namen > button > i.mm-platz:first-child { display: none; }
 #chat-modell-menue.nur-namen > button > span { flex: 1; }
+/* Glowline-Sterne: Trennlinie im Modell-Menue, noch fehlende Sterne leiser, Stand rechts in den Settings */
+#chat-modell-menue .mm-linie { height: 1px; margin: 4px 12px; background: var(--linie); }
+#chat-modell-menue > button.mm-fehlt > span { color: var(--leise); }
+.sterne-liste .stern-stand { font: 500 12px var(--sans); color: var(--sehrleise); white-space: nowrap; }
+.sterne-liste .stern-stand.bereit { color: var(--leise); }
+.sterne-liste .stern-name { display: inline-flex; align-items: center; gap: 8px; }
+.sterne-liste .cw-zeile > .stern-stand + .schalter { margin-left: 12px; }
 /* leere Cowork-Seite: Ueberschrift + Eingabe sitzen oberhalb der Mitte (wie bei Claude) */
 /* nur die Ueberschrift ein Stueck hoeher – verschiebt nichts anderes (Eingabe + Leiste bleiben, wo sie waren) */
 #chat.leer .chat-leer h1 { translate: 0 -32px; }

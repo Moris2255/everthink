@@ -183,7 +183,7 @@ async function linkWecken() {
 // nach dem Koppeln: Modelle vom PC holen und eins als Standard nehmen
 async function linkNeuLaden() {
   liste = await window.api.models().catch(() => liste);
-  if (liste && !alleModelle().some((m) => m.id === cfg.defaultModel)) cfg.defaultModel = (await standardModell()) || '';
+  if (liste && !alleModelle().some((m) => m.id === cfg.defaultModel && (!m.stern || m.da))) cfg.defaultModel = (await standardModell()) || '';
   zeichneLeiste();
 }
 

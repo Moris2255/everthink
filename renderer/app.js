@@ -47,7 +47,7 @@ let ansicht = 'terminal'; // terminal | chat | studio
 // ARTEX freigegeben (25.11. vom Nutzer getestet). Auf false = wieder gesperrt, Shift+Klick oeffnet es trotzdem.
 const ARTEX_FREI = true;
 const imChat = () => ansicht === 'chat' || ansicht === 'studio'; // Studio nutzt das Chat-Modell fuer den Prompt-Helfer
-const BACKEND_NAME = { kette: 'Cloud chain', ollama: 'Ollama', lmstudio: 'LM Studio', abo: 'Claude subscription', chatgpt: 'ChatGPT account', google: 'Google account', googleapi: 'Gemini API', anthropic: 'Anthropic API', openai: 'OpenAI API', openrouter: 'OpenRouter', gemini: 'Google Gemini', deepseek: 'DeepSeek', groq: 'Groq', mistral: 'Mistral', xai: 'xAI' };
+const BACKEND_NAME = { stern: 'Glowline', kette: 'Cloud chain', ollama: 'Ollama', lmstudio: 'LM Studio', abo: 'Claude subscription', chatgpt: 'ChatGPT account', google: 'Google account', googleapi: 'Gemini API', anthropic: 'Anthropic API', openai: 'OpenAI API', openrouter: 'OpenRouter', gemini: 'Google Gemini', deepseek: 'DeepSeek', groq: 'Groq', mistral: 'Mistral', xai: 'xAI' };
 const backendVon = (id) => (/^([a-z]+),/.exec(id || '') || [])[1] || 'ollama';
 const istWolkeId = (id) => /^(kette|abo|chatgpt|google|googleapi|anthropic|openai|openrouter|gemini|deepseek|groq|mistral|xai),/.test(id || '');
 // Apps (Lastlook & Co.) und ARTEX haben eigene Messwerte: ihre Anfragen laufen unter "app~<id>" bzw. "artex" durch den Proxy
@@ -568,6 +568,8 @@ function keinModellText() {
 async function standardModell() {
   liste = await window.api.models().catch(() => liste);
   if (!liste) return null;
+  const orion = (liste.sterne || []).find((x) => x.stern === 'orion' && x.da); // Glowline-Stern Orion zuerst
+  if (orion) return orion.id;
   const alle = [...liste.ollama.models, ...liste.lmstudio.models];
   const m = alle.find((x) => x.loaded) || alle[0];
   return m ? m.id : null;
@@ -2293,10 +2295,15 @@ $('#m-suche').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { const z = $('#m-liste .m-zeile'); if (z) z.click(); }
 });
 
-const sortiere = (a) => [...a].sort((x, y) => (y.loaded - x.loaded) || anzeigeName(x.name).name.localeCompare(anzeigeName(y.name).name, 'en', { sensitivity: 'base' }));
+const sortiere = (a) => [...a].sort((x, y) => (!!y.stern - !!x.stern) || (x.stern && y.stern ? (x.stufe || 9) - (y.stufe || 9) : 0) || (y.loaded - x.loaded) || anzeigeName(x.name).name.localeCompare(anzeigeName(y.name).name, 'en', { sensitivity: 'base' }));
 const fav = () => cfg.favoriten || [];
 const wolkenModelle = () => (liste && liste.wolke ? Object.values(liste.wolke).flatMap((g) => g.models || []) : []);
-const alleModelle = () => (liste ? [...liste.ollama.models, ...liste.lmstudio.models, ...wolkenModelle()] : []);
+// Glowline-Sterne (Lyra, Vega, Orion, Sirius, Void): eigene "Modelle", hinter denen ein echtes lokales Modell steckt
+const sternModelle = () => (liste && Array.isArray(liste.sterne) ? liste.sterne.map((s) => {
+  const echt = s.echt && [...liste.ollama.models, ...liste.lmstudio.models].find((m) => m.id === s.echt);
+  return { id: s.id, name: s.name, stern: s.stern, stufe: s.stufe || 9, params: s.laedt != null ? `downloading ${s.laedt} %` : s.da ? s.modell : 'not installed yet', info: s.info, rolle: s.rolle, da: s.da, loaded: !!(echt && echt.loaded), vram: echt && echt.vram, ctx: echt && echt.ctx };
+}) : []);
+const alleModelle = () => (liste ? [...sternModelle(), ...liste.ollama.models, ...liste.lmstudio.models, ...wolkenModelle()] : []);
 // ---------- Zu kleines Modell fuer Coding-Agenten ----------
 // Claude Code, Codex, OpenCode und Qwen Code schicken allein an Anleitung + Werkzeugen 20k+ Tokens. Modelle unter ~7B
 // (oder MoE mit unter 2B aktiv, z. B. "8b-a1b") fuellen den Kontext schnell, fassen schlecht zusammen und machen Tool-Fehler.
@@ -2335,6 +2342,8 @@ function warneKlein(id, tool) {
 }
 function modellAnzeige(id) {
   if (id === 'kette,auto') return 'Cloud chain';
+  const st = /^stern,([a-z]+)$/.exec(id || '');
+  if (st) return st[1][0].toUpperCase() + st[1].slice(1);
   const m = istWolkeId(id) && alleModelle().find((x) => x.id === id);
   return m ? m.name : anzeigeName(id).name;
 }
@@ -2391,6 +2400,12 @@ function zeichneModelle() {
 }
 
 // gl im Tab hat sein Modell gewechselt (/model, /auto): Knopf unten rechts zeigt es
+// Sterne laden nach / sind fertig: Liste und offene Ansichten auffrischen (still, keine Meldung)
+window.api.onSterne((l) => {
+  if (!liste) return;
+  liste.sterne = l;
+  if (typeof zeichneAutoRollen === 'function' && document.querySelector('.sterne-liste')) zeichneAutoRollen();
+});
 window.api.onGlModell(({ tab, model }) => {
   cfg.glModell = model;
   if (!sitzung || sitzung.tool !== 'glowline' || sitzung.kennung !== tab) return;
@@ -2418,7 +2433,7 @@ function zeichneFavoriten() {
     return;
   }
   // lokal: Favoriten + was gerade geladen ist; Cloud: Favoriten
-  const favs = sortiere(alleModelle().filter((m) => aufSeite(m) && (fav().includes(m.id) || (mSeite === 'lokal' && m.loaded))));
+  const favs = sortiere(alleModelle().filter((m) => aufSeite(m) && (fav().includes(m.id) || m.stern || (mSeite === 'lokal' && m.loaded))));
   // Favoriten nach Quelle getrennt zeigen (Ueberschrift nur, wenn mehrere Quellen vorkommen);
   // Claude- und ChatGPT-Abo zusammen unter "Subscriptions"
   const ABO = { abo: 'Claude', chatgpt: 'ChatGPT' };
@@ -2459,6 +2474,7 @@ function modellZeile(m, klein) {
       : m.wolke ? (m.ctx ? kurz(m.ctx) + ' ctx · cloud' : 'cloud') : info)
     : m.wolke ? (m.ctx ? kurz(m.ctx) + ' ctx' : 'cloud') : vram || info;
   z.title = m.id + (info ? '\n' + info : '');
+  if (m.stern) { z.classList.add('stern'); z.title = `${m.name} – ${m.info}\n${m.params}`; z.querySelector('.m-info').textContent = m.loaded ? 'loaded' : m.params; }
   if (m.wolke) { z.classList.add('wolke'); nm.textContent = m.name; }
   const istFav = fav().includes(m.id);
   const stern = z.querySelector('.m-stern');
@@ -3229,7 +3245,7 @@ window.api.onStatus((s) => {
   fitAlle();
   liste = await window.api.models().catch(() => null);
   // Kein (oder ein nicht mehr vorhandenes) Standardmodell: erst ein geladenes, sonst das erste verfuegbare nehmen
-  if (liste && !alleModelle().some((m) => m.id === cfg.defaultModel)) {
+  if (liste && !alleModelle().some((m) => m.id === cfg.defaultModel && (!m.stern || m.da))) {
     cfg.defaultModel = (await standardModell()) || '';
   }
   zeichneLeiste();

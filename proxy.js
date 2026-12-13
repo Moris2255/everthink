@@ -37,7 +37,16 @@ const WEG_ANTWORT = new Set(['content-encoding', 'content-length', 'transfer-enc
 // Cloud-Anbieter nur mit Komma ("openai,gpt-5"), damit lokale Namen wie "openai/gpt-oss-20b" lokal bleiben
 const WOLKEN_IDS = ['abo', 'chatgpt', 'anthropic', 'openai', 'openrouter', 'gemini', 'deepseek', 'groq', 'mistral', 'xai'];
 const WOLKE = new RegExp(`^(${WOLKEN_IDS.join('|')}|kette),(.+)$`);
+// Glowline-Sterne ("stern,orion"): main.js meldet, welches echte Modell gerade dahinter steckt (sterne.js)
+let sternLoeser = null, sternWer = null;
+function setzeSterne(loeser, wer) { sternLoeser = loeser; sternWer = wer; }
 function teileModell(name) {
+  const st = /^stern,([a-z]+)$/i.exec(String(name || ''));
+  if (st) {
+    const stern = st[1].toLowerCase();
+    const echt = sternLoeser && sternLoeser(stern);
+    return echt && !/^stern,/i.test(echt) ? { ...teileModell(echt), stern } : { backend: null, model: name, stern, fehlt: true };
+  }
   const m = /^(ollama|lmstudio)[,/](.+)$/.exec(name) || WOLKE.exec(name);
   return m ? { backend: m[1], model: m[2] } : { backend: null, model: name };
 }
@@ -45,6 +54,24 @@ const istWolke = (b) => WOLKEN_IDS.includes(b);
 // Werkzeuge mit eigenem Google-Login (Gemini CLI): Glowline reicht Anfragen samt Login unveraendert durch und misst nur
 const DURCH = { google: 'https://cloudcode-pa.googleapis.com', googleapi: 'https://generativelanguage.googleapis.com' };
 const gemessen = (pfad) => GEMESSEN.has(pfad) || /:(stream)?generateContent$/i.test(pfad);
+
+// Der Stern stellt sich vor: Satz vorne in den System-Prompt (Anthropic: system, OpenAI-Chat/Ollama: Systemnachricht,
+// Responses: instructions). Steht er schon drin (Folgeanfrage desselben Clients), nicht doppelt.
+function sternVorstellen(json, pfad, satz) {
+  if (!satz || !json) return;
+  if (pfad === '/v1/messages') {
+    if (Array.isArray(json.system)) { if (!json.system.some((b) => b && b.text === satz)) json.system.unshift({ type: 'text', text: satz }); }
+    else if (typeof json.system === 'string' && json.system) { if (!json.system.startsWith(satz)) json.system = satz + '\n\n' + json.system; }
+    else json.system = satz;
+  } else if (pfad === '/v1/responses' || pfad === '/responses') {
+    if (!String(json.instructions || '').startsWith(satz)) json.instructions = json.instructions ? satz + '\n\n' + json.instructions : satz;
+  } else if (Array.isArray(json.messages)) {
+    const erste = json.messages[0];
+    if (erste && erste.role === 'system' && typeof erste.content === 'string') { if (!erste.content.startsWith(satz)) erste.content = satz + '\n\n' + erste.content; }
+    else if (erste && erste.role === 'system' && Array.isArray(erste.content)) { if (!erste.content.some((b) => b && b.text === satz)) erste.content.unshift({ type: 'text', text: satz }); }
+    else json.messages.unshift({ role: 'system', content: satz });
+  }
+}
 
 function liesKoerper(req) {
   return new Promise((ok, fehler) => {
@@ -193,6 +220,13 @@ class StatsProxy extends EventEmitter {
     let model = json && typeof json.model === 'string' ? json.model : null;
     if (model) {
       const t = teileModell(model);
+      if (t.fehlt) {
+        const n = t.stern[0].toUpperCase() + t.stern.slice(1);
+        res.writeHead(503, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: `${n} is not installed yet – Glowline downloads it on start (Settings → Models shows the progress). Pick another model until then.` } }));
+        return;
+      }
+      if (t.stern && sternWer) sternVorstellen(json, pfad, sternWer(t.stern));
       if (t.backend) backend = t.backend;
       model = json.model = t.model;
       // Modelle, die in Ollama kein "Denken" koennen: Thinking-Felder entfernen
@@ -522,4 +556,4 @@ function fehlerText(roh) {
 }
 
 module.exports = {
-  istWolke, StatsProxy, teileModell, holeOhneFrist };
+  istWolke, StatsProxy, teileModell, holeOhneFrist, setzeSterne, sternVorstellen };

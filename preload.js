@@ -59,6 +59,8 @@ contextBridge.exposeInMainWorld('api', {
   getConfig: () => ipcRenderer.invoke('config:get'),
   cliDesigns: () => ipcRenderer.invoke('cli:designs'),
   setConfig: (p) => ipcRenderer.invoke('config:set', p),
+  sterne: () => ipcRenderer.invoke('sterne:liste'),
+  onSterne: (cb) => ipcRenderer.on('sterne', (_e, l) => cb(l)),
   lmKontext: (wert) => ipcRenderer.invoke('lm:kontext', wert),
   tabBefehl: (tab, text) => ipcRenderer.invoke('tab:befehl', tab, text),
   onGlModell: (f) => ipcRenderer.on('gl-modell', (_e, x) => f(x)),
