@@ -130,6 +130,9 @@ function erstellen(deps) {
   function eingabe(tab, d) {
     const o = tabs.get(tab);
     if (!o || !o.an || typeof d !== 'string') return;
+    // Esc oder Strg+C, waehrend der Agent arbeitet oder Orbit prueft = der Nutzer stoppt die Aufgabe -> Orbit hoert mit auf
+    // (Orbit selbst schickt nie ein einzelnes Esc: es fuegt ein (\x1b[200~…) und drueckt Enter)
+    if ((d === '\x1b' || d === '\x03') && (o.phase === 'arbeitet' || o.phase === 'prueft')) { gestoppt(o); return; }
     if (Date.now() < o.selbstBis) return; // das hat Orbit selbst geschickt
     const zeilen = eingabeZerlegen(o.eingabe, d);
     if (/[^\x1b]/.test(d.replace(/\x1b\[[IO]/g, '').replace(/\x1b\[<[\d;]+[mM]/g, ''))) o.letzteEingabe = Date.now();
@@ -171,6 +174,7 @@ function erstellen(deps) {
       ]);
       // Agent ist an einem API-Fehler haengengeblieben (Limit, Anfrage zu gross …): keine Runde werten und nichts nachschicken –
       // jede weitere Runde scheitert genauso und kostet nur Pruefer-Anfragen
+      if (agentGestoppt(schirm)) { gestoppt(o); return; }
       const fehler = agentFehler(schirm);
       if (fehler) { o.an = false; o.phase = 'fehler'; o.text = 'Orbit paused: ' + fehler; melde(); return; }
       const teile = [
@@ -196,6 +200,12 @@ function erstellen(deps) {
       o.an = false; o.phase = 'fehler'; o.text = 'Orbit stopped: ' + String((e && e.message) || e).slice(0, 160);
       melde();
     } finally { if (o.ac === ac) o.ac = null; }
+  }
+
+  function gestoppt(o) {
+    if (o.ac) o.ac.abort();
+    o.an = false; o.phase = 'fertig'; o.text = 'Orbit stopped – you stopped the task';
+    melde();
   }
 
   function urteil(tab, o, u) {
@@ -243,4 +253,14 @@ function agentFehler(schirm) {
   return '';
 }
 
-module.exports = { erstellen, leseUrteil, eingabeZerlegen, geaenderteDateien, MAX_RUNDEN, SYSTEM, SYSTEM_CHAT, agentFehler };
+// Wurde der letzte Zug des Agents vom Nutzer abgebrochen? (Claude Code: "⎿  Interrupted · What should Claude do instead?")
+function agentGestoppt(schirm) {
+  const zeilen = String(schirm || '').split(/\r?\n/).map((z) => z.trim()).filter(Boolean).slice(-10);
+  for (let i = zeilen.length - 1; i >= 0; i--) {
+    if (/^(?:⎿\s*)?Interrupted\b|\[Request interrupted by user/i.test(zeilen[i])) return true;
+    if (/^[●⏺]\s/.test(zeilen[i])) return false; // danach kam wieder eine Antwort
+  }
+  return false;
+}
+
+module.exports = { agentGestoppt, erstellen, leseUrteil, eingabeZerlegen, geaenderteDateien, MAX_RUNDEN, SYSTEM, SYSTEM_CHAT, agentFehler };

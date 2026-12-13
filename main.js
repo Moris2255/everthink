@@ -3839,7 +3839,7 @@ async function testLauf(ordner) {
     if (was.includes('orbit')) {
       // Orbit: Motor mit erfundenem Pruefer (Plateau, gut genug, Fehler, eigene Eingabe ignorieren), dann Knopf + Animation + Settings
       const O = require('./orbit');
-      const motor = async (noten, { wirft, schirm } = {}) => {
+      const motor = async (noten, { wirft, schirm, esc } = {}) => {
         const zust = [], fragen = [];
         let arbeit = false, k = 0;
         const m = O.erstellen({ test: true, lesen: () => schirm || 'screen text', ordner: () => app.getPath('userData'), melden: () => {},
@@ -3849,7 +3849,7 @@ async function testLauf(ordner) {
         m.eingabe('t71', 'Build a sna'); m.eingabe('t71', 'kx\x7fe game'); m.eingabe('t71', '\r');
         arbeit = true; setTimeout(() => { arbeit = false; }, 300);
         const t0 = Date.now();
-        while (Date.now() - t0 < 15000 && (m.stand().t71 || {}).an) { m.takt('t71', { art: arbeit ? 'arbeitet' : 'ruhe' }); if (zust.length === 1 && !m._x) { m._x = 1; m.eingabe('t71', 'ignore me\r'); } await warte(100); }
+        while (Date.now() - t0 < 15000 && (m.stand().t71 || {}).an) { m.takt('t71', { art: arbeit ? 'arbeitet' : 'ruhe' }); if (zust.length === 1 && !m._x) { m._x = 1; m.eingabe('t71', esc ? '\x1b' : 'ignore me\r'); } await warte(100); }
         return { s: m.stand().t71, zust, fragen, aufgabe: m._tabs.get('t71').aufgabe };
       };
       const a = await motor([{ score: 5, done: false, problems: ['no score display'], next: 'add a score' }, { score: 7, problems: [] }, { score: 7 }, { score: 6 }]);
@@ -3857,6 +3857,11 @@ async function testLauf(ordner) {
       const c = await motor([], { wirft: true });
       // Agent endet mit API-Fehler: Orbit haelt an, ohne den Pruefer zu fragen und ohne nachzuschicken
       const d = await motor([{ score: 2 }], { schirm: '● API Error: 402 Glowline cloud chain – no provider could answer\n✻ Sautéed for 1s\n❯' });
+      // Nutzer stoppt mit Esc (gleich nachdem Orbit Runde 2 geschickt hat) bzw. Bildschirm zeigt "Interrupted": nichts mehr nachschicken
+      const e1 = await motor([{ score: 3 }, { score: 4 }], { esc: true });
+      const e2 = await motor([{ score: 3 }], { schirm: '● Writing the game…\n  ⎿  Interrupted · What should Claude do instead?\n❯' });
+      const stoppOk = e1.s.text === 'Orbit stopped – you stopped the task' && !e1.s.an && e1.zust.length === 1 && e1.fragen.length === 1
+        && e2.s.text === 'Orbit stopped – you stopped the task' && e2.zust.length === 0 && e2.fragen.length === 0;
       const fehlerStopp = d.s.phase === 'fehler' && /^Orbit paused: every model is at its limit/.test(d.s.text) && d.fragen.length === 0 && d.zust.length === 0;
       const motorOk = a.s.phase === 'fertig' && a.s.text === 'Done · no more progress (7/10 after 4 rounds)' && a.zust.length === 3 && /^Orbit · round 2: .*5\/10/.test(a.zust[0]) && /- no score display/.test(a.zust[0]) && /Next: add a score/.test(a.zust[0])
         && a.aufgabe === 'Build a snake game' && /TASK \(what the user asked for\):\nBuild a snake game/.test(a.fragen[1]) && /round 1: 5\/10 – no score display/.test(a.fragen[1])
@@ -3935,11 +3940,21 @@ async function testLauf(ordner) {
         cw.zweite = anfragen.length === 2 && anfragen[1].nachrichten.some((m) => /A separate reviewer checked your answer – 5\/10/.test(JSON.stringify(m.content))) && anfragen[1].nachrichten.some((m) => m.role === 'assistant' && /Answer v1/.test(JSON.stringify(m.content)));
         await bild('orbit-cowork-fertig');
         cw.ok = cw.eintrag && cw.chip && cw.zweite && JSON.stringify(cw.stand.sicht) === '["user:Explain recursion","assistant:Answer v2"]' && cw.stand.info === 'Orbit · 9/10 after 2 rounds' && !cw.stand.an && !cw.stand.lauf && cw.stand.dom === 2 && cw.stand.zeile;
+        // Stopp-Knopf in Cowork: Antwort wird gestoppt -> Orbit prueft nicht und schickt nichts nach
+        {
+          const vorher = anfragen.length; pk = 0;
+          chatTest = (a) => { anfragen.push(a); setTimeout(() => sende('chat', { id: a.id, text: 'Half answ' }), 100); setTimeout(() => sende('chat', { id: a.id, fertig: true, fehler: 'stopped' }), 250); };
+          await js(`chat.verlaeufe[chat.modus] = []; chat.orbit = true; $('#chat-text').value = 'Explain loops'; sendeChat(); 1`);
+          await warte(1500);
+          cw.stopp = JSON.parse(await js(`JSON.stringify({ info: (verlauf().slice(-1)[0] || {}).orbitText, lauf: !!chat.orbitLauf })`));
+          cw.stoppOk = anfragen.length === vorher + 1 && pk === 0 && cw.stopp.info === 'Orbit stopped' && !cw.stopp.lauf;
+          cw.ok = cw.ok && cw.stoppOk;
+        }
         chatTest = null; orbitPrueferTest = null;
         await js(`chat.verlaeufe[chat.modus] = []; chat.modus = window.__cwm || chat.modus; zeichneChat(); zeigeTerminal(); 1`);
       }
-      const ok = cw.ok && fehlerStopp && mondOk && motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
-      console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ cw, fehlerStopp, d: d.s.text, mond, motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
+      const ok = stoppOk && cw.ok && fehlerStopp && mondOk && motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
+      console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ stoppOk, e1: [e1.s.text, e1.zust.length, e1.fragen.length], e2: [e2.s.text, e2.zust.length], cw, fehlerStopp, d: d.s.text, mond, motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
     }
     if (was.includes('statsneu')) {
       // Most used models: kurze Namen, Sterne mit Namen, orange Uncensored; Reset (zweimal klicken) setzt nur die Modelle auf 0

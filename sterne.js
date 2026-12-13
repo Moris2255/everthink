@@ -42,6 +42,11 @@ const PROFIL = {
   voll: { lyra: ['lfm3'], vega: ['lfm25'], orion: ['qwen4'], sirius: ['gemma31'], void: ['qwen4frei'] },
   klein: { lyra: ['lfm3'], vega: ['nemo4'], orion: ['lfm25'], sirius: ['qwen35'], void: ['lfm3frei'] },
 };
+// Gemma 4 31B ist "dicht" (alle 31B rechnen bei jedem Wort): passt es nicht ganz in den Grafikspeicher, laeuft der Rest auf
+// dem Prozessor mit ~1 Wort/s (gemessen 13.12. auf 8 GB: 850 Woerter in 17 min). Darunter denkt Sirius mit Qwen 4 35B
+// (MoE, nur 3B aktiv, ~38 Woerter/s auf 8 GB) – gleiches Modell wie Orion, aber mit Sirius' Anweisung, gruendlich zu denken.
+const DICHT_GB = 20;
+const wahl = (p) => (p === 'voll' && (vram || 0) < DICHT_GB ? { ...PROFIL.voll, sirius: ['qwen4'] } : PROFIL[p]);
 
 let d = null; // { cfg, setzeConfig, modellListe, lmInstalliert, herunterladen, lmModellOrdner }
 let vram = null;
@@ -69,7 +74,7 @@ const sichtbar = () => REIHE.filter((s) => s !== 'void' || voidAn());
 // Welches echte Modell steckt gerade hinter einem Stern? Erst die Wahl fuers eigene Profil, dann das andere Profil.
 function kandidaten(stern) {
   const p = profil();
-  return [...PROFIL[p][stern], ...PROFIL[p === 'voll' ? 'klein' : 'voll'][stern]].filter((k, i, a) => a.indexOf(k) === i);
+  return [...wahl(p)[stern], ...wahl(p === 'voll' ? 'klein' : 'voll')[stern]].filter((k, i, a) => a.indexOf(k) === i);
 }
 function finde(k) {
   const m = M[k];
@@ -89,7 +94,7 @@ function echt(stern) {
 function veraltet(stern) {
   const e = echt(stern);
   if (!e) return false;
-  const eigene = PROFIL[profil()][stern];
+  const eigene = wahl(profil())[stern];
   const k = eigene.find((x) => finde(x) === e);
   return !!k && k !== eigene[0];
 }
@@ -119,7 +124,7 @@ function liste() {
     const st = STERNE[s];
     const e = echt(s);
     const h = holen.get(s);
-    const wunsch = M[PROFIL[profil()][s][0]];
+    const wunsch = M[wahl(profil())[s][0]];
     return { id: 'stern,' + s, stern: s, name: vollerName(s), kurz: st.name, version: st.version, update: veraltet(s), stufe: st.stufe, rolle: st.rolle, info: st.info, sonder: !!st.sonder,
       echt: e, da: !!e, modell: e ? (Object.values(M).find((m) => m.lm.test(e.split(',')[1]) || m.ol.test(e.split(',')[1])) || {}).name || e.split(',')[1] : wunsch.name,
       gb: wunsch.gb, laedt: h && !h.fehler ? h.prozent : null, fehler: h && h.fehler ? h.fehler : null };
@@ -144,7 +149,7 @@ async function installiereFehlende() {
     for (const s of fehlende()) {
       await frisch();
       if (echt(s) && !veraltet(s)) continue;
-      const k = M[PROFIL[profil()][s][0]];
+      const k = M[wahl(profil())[s][0]];
       // nur laden, wenn das Ziel laeuft – sonst kennt Glowline seine Modelle nicht und wuerde Vorhandenes doppelt holen
       const ziel = stand.lmDa ? 'lmstudio' : stand.olDa ? 'ollama' : null;
       if (!ziel || !(ziel === 'lmstudio' ? stand.lmAn : stand.olAn)) return; // weder LM Studio noch Ollama: das macht die Express-Einrichtung

@@ -1468,6 +1468,7 @@ window.api.onChat((p) => {
   if (p.fertig) {
     a.laeuft = false;
     if (p.fehler && !(p.fehler === 'stopped' && a.content)) a.fehler = p.fehler === 'stopped' ? 'Stopped.' : p.fehler;
+    if (p.fehler === 'stopped' && a.orbit) a.orbit.abbruch = true; // Nutzer hat gestoppt: Orbit schickt nichts mehr nach
     chat.laeuft = null;
     chat.antwort = null;
     speichereChats();
