@@ -40,6 +40,7 @@ class Kette {
     this.sperren = new Map(); // "anbieter,modell" -> { bis, grund }
     this.zuletzt = new Map(); // tab -> zuletzt erfolgreicher Schluessel
     this.grund = new Map(); // tab -> warum zuletzt weitergesprungen wurde
+    this.namen = new Map(); // "anbieter,modell" -> Anzeigename des Anbieters (z. B. "NVIDIA: Nemotron 3 Ultra (free)")
     this.melden = null; // (x) => Hinweis an die Oberflaeche
     this.test = null; // Test: [{ backend, model, name, basis }]
   }
@@ -65,6 +66,7 @@ class Kette {
   // Modelle, die die Kette bei einem Anbieter nimmt
   async modelle(id) {
     const liste = await konten.anbieterModelle(id);
+    for (const m of liste) if (m && m.name) this.namen.set(id + ',' + m.model, m.name);
     if (id === 'openrouter') {
       // groesste zuerst (Milliarden Parameter aus dem Namen, unbekannt = mittelgross), winzige (< 7B) nie – die schaffen keine Agent-Arbeit
       const groesse = (id) => { const z = [...String(id).matchAll(/(?:^|[-_/:])(\d+(?:\.\d+)?)b(?=$|[-_:])/gi)].map((x) => +x[1]); return z.length ? Math.max(...z) : 120; };
@@ -115,6 +117,8 @@ class Kette {
     else if (status === 401 || status === 403 || (status === 400 && schluesselFalsch)) { ms = STUNDE; ganz = true; grund = 'key not accepted'; }
     else if (status === 404 && /data policy|privacy|guardrail/i.test(t)) { ms = STUNDE; ganz = true; grund = 'free models are off in your OpenRouter privacy settings'; }
     else if (status === 404) { ms = 24 * STUNDE; grund = 'model not available'; }
+    // Groq & Co.: Anfrage groesser als das Gratis-Limit pro Minute/Anfrage – nicht sperren (kleinere Anfragen klappen), aber ehrlich sagen
+    else if (status === 413 || /tokens per minute|\bTPM\b|request too large|context.?length|maximum context|too many tokens/i.test(t)) grund = 'request too big for its free limit';
     else if (!status || status === 408 || status >= 500) { ms = MIN; grund = status ? 'error ' + status : 'not reachable'; }
     // andere Anbieter verstehen die Anfrage oft trotzdem (zu lang, unbekanntes Feld …): weiter, ohne zu sperren
     else if (status >= 400 && status < 500) grund = 'could not handle the request';
@@ -123,6 +127,16 @@ class Kette {
     this.grund.set(tab, `${v.name}: ${grund}`);
     return true;
   }
+  // Huebscher Name fuer Claude Code und den Modell-Knopf: "Nemotron 3 Ultra" statt "nvidia/nemotron-3-ultra:free"
+  anzeige(v) {
+    if (!v) return 'Cloud chain';
+    return schoenerName(v.model, v.wolke === false ? '' : this.namen.get(v.backend + ',' + v.model));
+  }
+  // Wer wuerde jetzt antworten (erster freier Anbieter fuer Claude Code)
+  async aktuell(pfad = '/v1/messages') {
+    const v = (await this.kandidaten(pfad))[0];
+    return v ? { name: v.name, model: v.model, lokal: v.wolke === false, anzeige: this.anzeige(v) } : null;
+  }
   // Antwort kommt: einmal Bescheid geben, wenn ein anderer Anbieter als zuletzt antwortet
   erfolg(tab, v) {
     const s = v.backend + ',' + v.model;
@@ -130,7 +144,7 @@ class Kette {
     this.zuletzt.set(tab, s);
     const grund = this.grund.get(tab) || '';
     this.grund.delete(tab);
-    if (this.melden) this.melden({ tab, name: v.name, model: v.model, lokal: v.wolke === false, grund });
+    if (this.melden) this.melden({ tab, name: v.name, model: v.model, lokal: v.wolke === false, grund, anzeige: this.anzeige(v) });
   }
 
   // fuer ⚙ Models → Accounts: jeder Anbieter mit Schluessel, an/aus, Modellen und Sperre
@@ -153,4 +167,18 @@ class Kette {
   }
 }
 
-module.exports = { Kette, STANDARD, GRATIS, MODI };
+function schoenerName(model, name) {
+  // Anbieter liefert einen Namen ("Mistral: Mistral Medium 3 (free)"): Firma und Klammer weg
+  if (name && name !== model) {
+    const n = String(name).replace(/^[^:]{1,40}:\s*/, '').replace(/\s*\((free|beta|preview|exacto)\)\s*$/i, '').trim();
+    if (n) return n;
+  }
+  // sonst aus der Kennung bauen: "llama-3.3-70b-versatile" -> "Llama 3.3 70B"
+  const basis = String(model).split('/').pop().replace(/:[a-z]+$/i, '');
+  const weg = /^(latest|versatile|instruct|it|preview|chat|free|hf|fp8|exp)$/i;
+  const t = basis.split(/[-_]+/).filter((w) => w && !weg.test(w) && !/^\d{4,8}$/.test(w));
+  const gross = (w) => (/^\d+(\.\d+)?[bm]$/i.test(w) || /^(gpt|glm|oss|qwq|moe|vl)$/i.test(w) ? w.toUpperCase() : /^[a-z]\d+$/i.test(w) ? w.toUpperCase() : /^[a-z]/i.test(w) ? w[0].toUpperCase() + w.slice(1) : w);
+  return t.map(gross).join(' ') || String(model);
+}
+
+module.exports = { Kette, STANDARD, GRATIS, MODI, schoenerName };

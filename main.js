@@ -995,6 +995,16 @@ async function baueBefehl(tool, modellId, tab, aufgabe, fortsetzen) {
         einst.modelPicker = mp;
       }
     }
+    // Cloud-Kette: oben in Claude Code steht das Modell, das gerade antwortet ("Nemotron 3 Ultra"), nicht "kette,auto".
+    // Claude Code liest den Namen nur beim Start (getestet) – Wechsel danach zeigt der Modell-Knopf in Glowline.
+    if (backend === 'kette') {
+      const jetzt = await Promise.race([kette.aktuell().catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 3000))]);
+      const mp = einst.modelPicker && Array.isArray(einst.modelPicker.options) ? { ...einst.modelPicker } : { replaceBuiltInOptions: false, options: [] };
+      mp.options = [{ model: modellId, label: jetzt ? jetzt.anzeige : 'Cloud chain', description: 'Glowline cloud chain' + (jetzt ? ' · ' + jetzt.name : ''), behavesAs: 'claude-sonnet-4-6' },
+        ...mp.options.filter((o) => o && o.model !== modellId)];
+      einst.modelPicker = mp;
+      if (jetzt) { ketteAnzeige.set(tab, jetzt.anzeige); sende('kette', { tab, ...jetzt, start: true }); }
+    }
     const einstPfad = path.join(app.getPath('userData'), 'claude-settings.json');
     fs.writeFileSync(einstPfad, JSON.stringify(einst, null, 2));
     a.push('--settings', q(einstPfad));
@@ -1867,8 +1877,10 @@ ipcMain.handle('studio:zurueck', (_e, f) => {
 app.on('before-quit', () => { for (const f of [...geparkt.keys()]) wegWerfen(f); });
 ipcMain.handle('config:get', () => cfg);
 // Cloud-Kette (Models → Accounts): Modell "kette,auto" springt bei Limits von Anbieter zu Anbieter
+const ketteAnzeige = new Map(); // tab -> Name des Modells, das in der Kette gerade antwortet
 const kette = new Kette({ cfg: () => cfg, lokale: async () => { const l = await modellListe(false); return [...l.ollama.models.filter((m) => m.loaded), ...l.ollama.models, ...l.lmstudio.models].map((m) => m.id); } });
 ipcMain.handle('kette:status', () => kette.zustand());
+ipcMain.handle('kette:anzeige', () => Object.fromEntries(ketteAnzeige));
 ipcMain.handle('cli:designs', () => ({ gl: designs.GL, themes: designs.THEMES, modi: designs.MODI, modusFuer: designs.MODUS_FUER }));
 ipcMain.handle('einrichtung:system', () => einrichtung.system(true));
 ipcMain.handle('einrichtung:plan', (_e, wahl) => einrichtung.plan(wahl));
@@ -3545,6 +3557,28 @@ async function testLauf(ordner) {
       const cl = await baueBefehl('claude', 'kette,auto', 'tabT', '');
       e.claude = !!cl.fehlt || String(cl.args[cl.args.length - 1]).includes('kette,auto');
       await js(`schliesseBib()`);
+      // oben in Claude Code steht das Modell, das gerade antworten wuerde (Name aus der Anbieterliste, ohne Firma und "(free)")
+      kette.test = [{ backend: 'openrouter', model: 'nvidia/nemotron-3-ultra:free', name: 'OpenRouter', wolke: true, basis: `http://127.0.0.1:${fp}/b` }];
+      kette.namen.set('openrouter,nvidia/nemotron-3-ultra:free', 'NVIDIA: Nemotron 3 Ultra (free)');
+      await baueBefehl('claude', 'kette,auto', 'tKN', '');
+      const kopfZeile = (JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'claude-settings.json'), 'utf8')).modelPicker || { options: [] }).options[0] || {};
+      e.kopf = kopfZeile.model + '|' + kopfZeile.label + '|' + kopfZeile.behavesAs;
+      kette.test = null;
+      // Modell-Knopf: Start-Name, dann wechselt die Kette -> neuer Name ohne Neustart
+      await js(`zeigeTerminal(); window.__sk = sitzung; sitzung = { id: 'x', kennung: 'tKN', tool: 'claude', model: 'kette,auto', cwd: '', beendet: false }; zeichneLeiste(); 1`); await warte(200);
+      const knopf1 = await js(`$('#modell-name').textContent`);
+      sende('kette', { tab: 'tKN', name: 'Mistral', model: 'mistral-medium-latest', anzeige: kette.anzeige({ backend: 'mistral', model: 'mistral-medium-latest', wolke: true }) }); await warte(300);
+      const knopf2 = await js(`$('#modell-name').textContent`);
+      await js(`sitzung = window.__sk; zeichneLeiste(); 1`);
+      e.knopf = knopf1 + ' -> ' + knopf2;
+      // Kopieren aus Claude Code: OSC 52 vom Programm landet in der Zwischenablage (Lese-Anfrage "?" nicht)
+      const clipVorher = await clipboard.readText();
+      await js(`term.write('\\x1b]52;c;' + btoa(unescape(encodeURIComponent('Kopiert ✓ aus Claude'))) + '\\x07'); 1`); await warte(300);
+      e.osc52 = await clipboard.readText();
+      await js(`term.write('\\x1b]52;c;?\\x07'); 1`); await warte(200);
+      e.osc52 += '|' + ((await clipboard.readText()) === e.osc52);
+      try { await clipboard.writeText(String(clipVorher || '')); } catch {}
+      e.nameOk = e.kopf === 'kette,auto|Nemotron 3 Ultra|claude-sonnet-4-6' && e.knopf === 'Nemotron 3 Ultra -> Mistral Medium';
       // optional echt: keine Cloud-Schluessel -> die Kette landet beim lokalen Ollama (OpenAI- und Claude-Code-Format)
       if (process.env.GLOWLINE_TEST_KETTE_ECHT) {
         cfg.kette = { modus: 'cloud-lokal', lokal: 'ollama,' + process.env.GLOWLINE_TEST_KETTE_ECHT };
@@ -3561,7 +3595,7 @@ async function testLauf(ordner) {
       }
       cfg.kette = vorher; kette.melden = altMelden; speichereConfig();
       fake.close();
-      const ok = e.uebersetzt && e.alleGruendeOk && e.erste === '200|hi from b' && e.kontext && e.hinweis1 && e.zweite === '200|hi from c' && e.aGesperrt && e.hinweis2 && e.dritte === '200|hi from c'
+      const ok = e.osc52 === 'Kopiert ✓ aus Claude|true' && e.nameOk && e.uebersetzt && e.alleGruendeOk && e.erste === '200|hi from b' && e.kontext && e.hinweis1 && e.zweite === '200|hi from c' && e.aGesperrt && e.hinweis2 && e.dritte === '200|hi from c'
         && e.ohneNeuenHinweis && e.vierte === '200|hi from c' && e.vierte2 === '200|hi from c' && e.fehler400 && e.tageslimit && e.schluessel400 && e.ohneNone && e.get && e.alleWeg && e.ausListe && e.ausAntwort && e.anListe && e.zu === '4|0|true|cloud-lokal' && e.seite === '8|4|true|cloud-lokal' && e.keyFeld && e.chip === 'Cloud chain|true' && e.reihenfolge && /^ohneWahl\|[1-9]\d*\|true$/.test(e.mini) && e.miniModus && e.zustand && e.claude;
       console.log('KETTE', ok ? 'ok' : 'FEHLT', JSON.stringify(e));
     }
@@ -3790,10 +3824,10 @@ async function testLauf(ordner) {
     if (was.includes('orbit')) {
       // Orbit: Motor mit erfundenem Pruefer (Plateau, gut genug, Fehler, eigene Eingabe ignorieren), dann Knopf + Animation + Settings
       const O = require('./orbit');
-      const motor = async (noten, { wirft } = {}) => {
+      const motor = async (noten, { wirft, schirm } = {}) => {
         const zust = [], fragen = [];
         let arbeit = false, k = 0;
-        const m = O.erstellen({ test: true, lesen: () => 'screen text', ordner: () => app.getPath('userData'), melden: () => {},
+        const m = O.erstellen({ test: true, lesen: () => schirm || 'screen text', ordner: () => app.getPath('userData'), melden: () => {},
           zustellen: (tab, t) => { zust.push(t); arbeit = true; setTimeout(() => { arbeit = false; }, 250); return true; },
           pruefen: async ({ text }) => { fragen.push(text); if (wirft) throw new Error('kein Modell'); const n = noten[Math.min(k++, noten.length - 1)]; return { text: typeof n === 'string' ? n : JSON.stringify(n), modell: 'test' }; } });
         m.setzen('t71', true);
@@ -3806,6 +3840,9 @@ async function testLauf(ordner) {
       const a = await motor([{ score: 5, done: false, problems: ['no score display'], next: 'add a score' }, { score: 7, problems: [] }, { score: 7 }, { score: 6 }]);
       const b = await motor(['<think>hmm {x}</think> Verdict: {"score": 9, "done": true, "problems": [],}']);
       const c = await motor([], { wirft: true });
+      // Agent endet mit API-Fehler: Orbit haelt an, ohne den Pruefer zu fragen und ohne nachzuschicken
+      const d = await motor([{ score: 2 }], { schirm: '● API Error: 402 Glowline cloud chain – no provider could answer\n✻ Sautéed for 1s\n❯' });
+      const fehlerStopp = d.s.phase === 'fehler' && /^Orbit paused: every model is at its limit/.test(d.s.text) && d.fragen.length === 0 && d.zust.length === 0;
       const motorOk = a.s.phase === 'fertig' && a.s.text === 'Done · no more progress (7/10 after 4 rounds)' && a.zust.length === 3 && /^Orbit · round 2: .*5\/10/.test(a.zust[0]) && /- no score display/.test(a.zust[0]) && /Next: add a score/.test(a.zust[0])
         && a.aufgabe === 'Build a snake game' && /TASK \(what the user asked for\):\nBuild a snake game/.test(a.fragen[1]) && /round 1: 5\/10 – no score display/.test(a.fragen[1])
         && b.s.text === 'Done · 9/10 after 1 round' && !b.zust.length && c.s.phase === 'fehler' && /kein Modell/.test(c.s.text) && !c.s.an;
@@ -3863,8 +3900,8 @@ async function testLauf(ordner) {
       await js(`oeffneEinstellungen('agenten')`); await warte(600);
       const einst = await js(`(() => { const s = document.querySelector('.einst-orbit select'); return s ? s.value + '|' + [...s.options].map((o) => o.textContent).join(',') : 'fehlt'; })()`);
       await js(`schliesseBib()`);
-      const ok = mondOk && motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
-      console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ mond, motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
+      const ok = fehlerStopp && mondOk && motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
+      console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ fehlerStopp, d: d.s.text, mond, motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
     }
     if (was.includes('statsneu')) {
       // Most used models: kurze Namen, Sterne mit Namen, orange Uncensored; Reset (zweimal klicken) setzt nur die Modelle auf 0
@@ -6849,7 +6886,7 @@ if (!process.env.GLOWLINE_TEST && !app.requestSingleInstanceLock()) {
     proxy.kette = kette;
     proxy.vorLm = lmBereit; // LM-Studio-Modelle vor jeder Anfrage mit genug Kontext geladen halten
     setTimeout(artexMessen, 4000); setInterval(artexMessen, 120000); // ARTEX laeuft oft schon (Autostart) oder kommt spaeter
-    kette.melden = (x) => sende('kette', x);
+    kette.melden = (x) => { if (x.tab) ketteAnzeige.set(x.tab, x.anzeige); sende('kette', x); };
     try { await proxy.listen(cfg.port); } catch (e) {
       if (process.env.GLOWLINE_TEST) console.log('TEST PORT BELEGT', cfg.port, e.code);
       else dialog.showErrorBox('Glowline', `Port ${cfg.port} is already in use (${e.code}). Set a different "port" in config.json.`);

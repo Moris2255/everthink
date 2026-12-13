@@ -161,6 +161,10 @@ function erstellen(deps) {
         Promise.resolve().then(() => geaenderteDateien(ordner, o.start)),
         gitStat(ordner),
       ]);
+      // Agent ist an einem API-Fehler haengengeblieben (Limit, Anfrage zu gross …): keine Runde werten und nichts nachschicken –
+      // jede weitere Runde scheitert genauso und kostet nur Pruefer-Anfragen
+      const fehler = agentFehler(schirm);
+      if (fehler) { o.an = false; o.phase = 'fehler'; o.text = 'Orbit paused: ' + fehler; melde(); return; }
       const teile = [
         'TASK (what the user asked for):\n' + (o.aufgabe || '(not captured – work out the task from the screen below)'),
         `ROUND ${o.runde} of at most ${MAX_RUNDEN}.`,
@@ -214,4 +218,21 @@ function erstellen(deps) {
   return { setzen, eingabe, takt, weg, stand, aktiv, _tabs: tabs };
 }
 
-module.exports = { erstellen, leseUrteil, eingabeZerlegen, geaenderteDateien, MAX_RUNDEN, SYSTEM };
+// Letzte Zeilen des Agent-Bildschirms: endete sein Zug mit einem API-Fehler? -> kurzer Grund, sonst ''
+function agentFehler(schirm) {
+  const zeilen = String(schirm || '').split(/\r?\n/).map((z) => z.trim()).filter(Boolean).slice(-14);
+  for (let i = zeilen.length - 1; i >= 0; i--) {
+    const m = /^(?:[●⏺•]\s*)?(API Error:?.*|Request too large.*|.*Glowline cloud chain.*)$/i.exec(zeilen[i]);
+    if (m) {
+      const t = m[1];
+      if (/too large/i.test(t)) return 'the conversation is too large for the model – run /compact, then switch Orbit on again';
+      if (/cloud chain|limit|429|402|subscription/i.test(t)) return 'every model is at its limit right now – switch Orbit on again when one is free';
+      return 'the agent hit an error (' + t.replace(/^API Error:?\s*/i, '').slice(0, 80) + ')';
+    }
+    // eine echte Antwort nach dem Fehler (Agent arbeitet wieder): kein Fehler
+    if (/^[●⏺]\s/.test(zeilen[i]) && !/error/i.test(zeilen[i])) return '';
+  }
+  return '';
+}
+
+module.exports = { erstellen, leseUrteil, eingabeZerlegen, geaenderteDateien, MAX_RUNDEN, SYSTEM, agentFehler };

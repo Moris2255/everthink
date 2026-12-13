@@ -158,6 +158,14 @@ function neuesTerminal() {
   });
   a.term.onResize(({ cols, rows }) => { const s = a.sitzung; if (s && !s.beendet && s.id) window.api.resize(s.id, cols, rows); });
   a.term.attachCustomKeyEventHandler((e) => terminalTaste(e, a));
+  // Kopieren aus Claude Code & Co.: sie markieren selbst (Mausmodus) und schicken den Text per OSC 52 ans Terminal -> in die Zwischenablage.
+  // Nur Schreiben, nie Lesen ("?" = Programm will die Zwischenablage auslesen: ignorieren)
+  a.term.parser.registerOscHandler(52, (daten) => {
+    const b64 = String(daten).slice(String(daten).indexOf(';') + 1);
+    if (!b64 || b64 === '?' || b64.length > 8e6) return true;
+    try { const t = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))); if (t) window.api.clipWrite(t); } catch {}
+    return true;
+  });
   a.xbox.addEventListener('contextmenu', async (e) => {
     e.preventDefault();
     if (a.term.hasSelection()) { window.api.clipWrite(a.term.getSelection()); a.term.clearSelection(); }
@@ -1589,8 +1597,10 @@ function zeichneClis(box) {
 }
 // /theme in Glowline Code aendert das Design auch hier
 // Cloud-Kette: Bescheid geben, wenn ein anderer Anbieter antwortet (und warum)
-window.api.onKette((x) => hinweis('☁ Cloud chain: ' + (x.lokal ? 'answering with your local model ' + x.model : 'now ' + x.name + ' · ' + String(x.model).replace(/:free$/, ''))
-  + (x.grund ? ' – ' + x.grund : '')));
+// Cloud-Kette: welches Modell in welchem Tab gerade antwortet – der Modell-Knopf zeigt es statt "Cloud chain"
+let ketteJetzt = {};
+window.api.onKette((x) => { if (x && x.tab && x.anzeige) { ketteJetzt[x.tab] = x.anzeige; zeichneLeiste(); } });
+window.api.ketteAnzeige().then((z) => { ketteJetzt = { ...(z || {}), ...ketteJetzt }; zeichneLeiste(); }).catch(() => {});
 window.api.onConfig((c) => { if (c && c.clis) cfg.clis = c.clis; if (einstOffen() && bibTab === 'clis') zeichneEinstellungen(); });
 const einstOffen = () => bibOffen() && !!EINST_SEITEN[bibTab];
 // bereich: allgemein | agenten | gehirn (liegt auf "Agents & tools") | apps | liste (= Werkzeugliste unten auf "Agents & tools")
@@ -3255,7 +3265,7 @@ function zeichneLeiste() {
   }
 
   // Kopfzeile + Knoepfe
-  const kurzName = modellAnzeige(modelId);
+  const kurzName = modelId === 'kette,auto' && ketteJetzt[aktiveKennung()] ? ketteJetzt[aktiveKennung()] : modellAnzeige(modelId);
   if (modelId) {
     const teile = [ausListe && ausListe.params, ausListe && ausListe.quant].filter(Boolean).join(', ');
     const gpuName = status.gpu && !wolke ? status.gpu.name.replace(/^NVIDIA (GeForce )?/, '') : '';
