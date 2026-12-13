@@ -1,6 +1,6 @@
 /* ========== Design "Modern" ==========
    Erzeugt von build/modern-block.js – NICHT von Hand ändern.
-   Hand-Teile: build/modern/*.css · Raster: 626 Regeln aus style.css auf das Größen-System gerundet.
+   Hand-Teile: build/modern/*.css · Raster: 633 Regeln aus style.css auf das Größen-System gerundet.
    Schrift 11/13/15/20/28 · Ecken 8/12/16/Pille · Abstände 2/4/8/12/16/24/32 */
 
 /* ---------- 0-system.css ---------- */
@@ -638,6 +638,13 @@ html.modern :is(#chat-modus-menue, .s-menue) .mm-schalter > span small { font-si
 html.modern .sterne-liste .stern-stand { font: 500 13px var(--sans); }
 html.modern .sterne-liste .stern-name { gap: 8px; }
 html.modern #kopf-update .up-punkt { border-radius: 50%; }
+html.modern .ek-titel { font: 600 15px/20px var(--sans); }
+html.modern .ek-modell { gap: 2px; padding: 2px 4px 2px 8px; border-radius: 8px; font: 500 13px/18px var(--sans); }
+html.modern .ek-spur { border-radius: 16px; }
+html.modern .ek-fuell { border-radius: 16px; }
+html.modern .ek-knopf { border-radius: 50%; }
+html.modern .ek-punkt { border-radius: 50%; }
+html.modern #chat-effort-menue { padding: 16px; border-radius: 16px; }
 html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja) { padding: 0 12px; border-radius: var(--k-rund); font: 400 13px/1 var(--sans); }
 html.modern :is(.m-knopf, .anp-knopf, .ax-knopf, .app-ab, .s-los, .am-los, .s-verbessern, .f-plus, .s-nacht-dazu, .rolle-empf, .app-pin, .app-update, .agent-tab, .tools-fuss button, [id="chat-rollen"] button, .n-notizen button, .chat-kopf button:not(:is(.chat-modi, .kette-modi, .s-formate) > button):not(.kreis), .datei-zeile button, .ag-wahl button, .anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg, .ag-wahl button.ja):is(.anp-zeile button:not(.anp-knopf, .ae-punkt button), .einst-liste button, .bib-leiste > button, [id="bib-zu"], [id="ein-zu"], [id="link-zu"], .f-mini, .mk-mehr, .app-weg, .am-anzahl button, .k-pfeil, .hp-zu, .s-nacht-weg) { padding: 0; font-size: 15px; }
 html.modern :is(.kreis, [id="chat-mic"]) { padding: 0; gap: 8px; border-radius: var(--k-rund); font: 400 13px/1 var(--sans); }
@@ -659,7 +666,7 @@ html.modern input[type=range]::-webkit-slider-thumb { border-radius: 50%; }
 html.modern .stufen-regler i { border-radius: 50%; }
 html.modern :is(.ein-karte, .ein-stufe, .hp-karte, .sa-wahl, .ziel, .f-film, .s-kachel) { border-radius: 8px; }
 html.modern :is(.m-seite, .am-anzahl, [id="vl-filter"], .am-tools, .ag-wahl, .s-aktionen, .f-leiste, .k-aktion, .s-nacht-fuss, .bib-leiste, .sa-wahlen, .status-zeile, .lm-start, .datei-zeile, .n-notizen, .n-fuss, .tools-fuss, .chat-kopf, .app-karte-reihe, .ein-fuss, .am-fuss, .f-szene-kopf) { gap: var(--k-abstand); }
-html.modern #effort-pop { padding: 12px 16px; gap: 12px; }
+html.modern #effort-pop { padding: 16px; gap: 12px; }
 html.modern #m-kopf { gap: 8px; padding: 8px 12px 2px; }
 html.modern #m-kopf #m-seite { padding: 0; }
 html.modern #m-suche { font: 13px var(--sans); border-radius: 8px; padding: 4px 8px; }
@@ -1320,7 +1327,7 @@ html.modern :is(#kontext-pop, #effort-pop) :is(.kp-stand, .kp-info) { padding: 0
 html.modern #kontext-pop .kp-stand:empty { display: none; }
 
 /* ---------- Effort: eigenes Fenster, Stufen als Liste mit Erklaerung, Haken rechts; darunter Ultra Code ---------- */
-html.modern #effort-pop { width: 300px; padding: var(--a-2); gap: var(--a-2); background: var(--bg2); border: 1px solid var(--linie); border-radius: var(--r-xl); }
+html.modern #effort-pop { width: 264px; padding: 16px; gap: var(--a-2); background: var(--bg2); border: 1px solid var(--linie); border-radius: var(--r-xl); }
 html.modern #effort-pop .kp-reihe { gap: 0; }
 html.modern #effort-pop .kp-kopf { padding: var(--a-2) var(--a-3) var(--a-1); font: 500 var(--s-1) var(--sans); color: var(--leise); }
 html.modern #effort-pop .kp-kopf b { display: none; }

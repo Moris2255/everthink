@@ -22,7 +22,7 @@ const MODI_ANTWORT = [
   { r: 'schnell', t: 'Fast', info: 'Quick, short answers', i: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>' },
   { r: 'coder', t: 'Code', info: 'Code, files and apps', i: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>' },
   { r: 'denker', t: 'Think', info: 'Thinks longer – slower, more careful', i: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>' },
-  { r: 'manuell', t: 'Manual', info: 'You pick the model and thinking', i: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>' },
+  { r: 'manuell', t: 'Manual', info: 'You pick the model and effort', i: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>' },
 ];
 // Was Cowork auf dem PC darf (wie "Wie sollen ChatGPT-Aktionen genehmigt werden?"): Knopf zwischen Ordner und Befehlen
 const ZUGRIFF = [
@@ -37,12 +37,15 @@ const LEER_TITEL = ['What are we working on?', 'What’s on your mind?', 'Where 
   'What can I help with?', 'Got an idea? Let’s go.', 'What’s the plan today?', 'Let’s make something.', 'What should we figure out?', 'What are we fixing today?', 'Ask me anything.'];
 let leerTitel = null, letzterTitel = null;
 // offenes Menue = Pfeil am Knopf zeigt nach oben (zu = nach unten); Knopf wird oft neu gezeichnet, darum nach ID
-const MENUE_KNOPF = { 'chat-modus-menue': 'chat-modus', 'chat-modell-menue': 'chat-modell', 'chat-zugriff-menue': 'chat-zugriff', tools: 'cw-werkzeug' };
+const MENUE_KNOPF = { 'chat-modus-menue': 'chat-modus', 'chat-modell-menue': 'chat-modell', 'chat-effort-menue': 'chat-modell', 'chat-zugriff-menue': 'chat-zugriff', tools: 'cw-werkzeug' };
 function pfeileSetzen() {
+  // ein Knopf kann zwei Menues haben (Modell-Knopf: Effort-Karte + Modelle) – offen, sobald eines davon offen ist
+  const offen = {};
   for (const [menue, knopf] of Object.entries(MENUE_KNOPF)) {
-    const m = document.getElementById(menue), k = document.getElementById(knopf);
-    if (m && k) k.classList.toggle('offen', !m.classList.contains('versteckt'));
+    const m = document.getElementById(menue);
+    offen[knopf] = offen[knopf] || (!!m && !m.classList.contains('versteckt'));
   }
+  for (const [knopf, an] of Object.entries(offen)) { const k = document.getElementById(knopf); if (k) k.classList.toggle('offen', an); }
 }
 const pfeilWache = new MutationObserver(pfeileSetzen);
 for (const id of Object.keys(MENUE_KNOPF)) { const m = document.getElementById(id); if (m) pfeilWache.observe(m, { attributes: true, attributeFilter: ['class'] }); }
@@ -127,7 +130,7 @@ Answer with the task inside one code block and nothing else.`,
 let gehirnAktiv = null;
 function gehirnPruefen() { window.api.gehirnVaults().then((r) => { gehirnAktiv = r.aktiv; }).catch(() => {}); }
 gehirnPruefen();
-const chat = { modus: 'auto', verlaeufe: {}, laeuft: null, nr: 0, autoModell: '', fest: '', ziel: '', immerDenken: false, ordner: '', rolle: '' }; // fest = Modell, das man ueber die Leiste gewaehlt hat
+const chat = { modus: 'auto', verlaeufe: {}, laeuft: null, nr: 0, autoModell: '', fest: '', ziel: '', immerDenken: false, ordner: '', rolle: '', aufwand: 'medium' }; // fest = Modell, das man ueber die Leiste gewaehlt hat
 const verlauf = () => (chat.verlaeufe[chat.modus] = chat.verlaeufe[chat.modus] || []);
 const chatModell = () => cfg.chatModel || cfg.defaultModel || '';
 // Auto und Chat koennen Bilder, Videos, Stimme erzeugen und Bilder angehaengt bekommen
@@ -138,11 +141,19 @@ const ROLLE_NAME = { schnell: 'Fast', coder: 'Code', denker: 'Reasoning', sehen:
 
 // Verlaeufe ueberstehen einen Neustart (nur auf diesem PC, im Glowline-Profil)
 const SPEICHER = 'glowline-chats';
+// Effort in Cowork: wie lange das Modell nachdenkt (gilt fuer Auto und ein fest gewaehltes Modell)
+const AUFWAND = [
+  { w: 'aus', n: 'Instant', info: 'No thinking – answers right away' },
+  { w: 'low', n: 'Low', info: 'Short thinking – quick answers' },
+  { w: 'medium', n: 'Medium', info: 'Balanced speed and depth' },
+  { w: 'high', n: 'High', info: 'Thinks carefully before it answers' },
+];
+const aufwandVon = () => AUFWAND.find((x) => x.w === chat.aufwand) || AUFWAND[2];
 function speichereChats() {
   try {
     const kopie = {};
     for (const [k, v] of Object.entries(chat.verlaeufe)) kopie[k] = v.filter((n) => !n.laeuft).slice(-200);
-    localStorage.setItem(SPEICHER, JSON.stringify({ verlaeufe: kopie, modus: chat.modus, fest: chat.fest, ziel: chat.ziel, rolle: chat.rolle, ordner: chat.ordner, zugriff: chat.zugriff, denken: chat.denken }));
+    localStorage.setItem(SPEICHER, JSON.stringify({ verlaeufe: kopie, modus: chat.modus, fest: chat.fest, ziel: chat.ziel, rolle: chat.rolle, ordner: chat.ordner, zugriff: chat.zugriff, aufwand: chat.aufwand }));
   } catch {}
 }
 try {
@@ -157,7 +168,8 @@ try {
   if (g && typeof g.ziel === 'string') chat.ziel = g.ziel;
   if (g) chat.rolle = typeof g.rolle === 'string' ? g.rolle : g.immerDenken ? 'denker' : '';
   if (g && ZUGRIFF.some((x) => x.z === g.zugriff)) chat.zugriff = g.zugriff;
-  if (g && g.denken === false) chat.denken = false;
+  // Effort (frueher nur Thinking an/aus im Manual-Modus): aus "Thinking aus" wird einmalig "Instant"
+  if (g && AUFWAND.some((x) => x.w === g.aufwand)) chat.aufwand = g.aufwand; else if (g && g.denken === false) chat.aufwand = 'aus';
   if (g && typeof g.ordner === 'string') chat.ordner = g.ordner;
 } catch {}
 
@@ -210,11 +222,26 @@ function setzeMenueAmKnopf(m, knopf, art) {
 }
 const setzeModellMenue = () => setzeMenueAmKnopf($('#chat-modell-menue'), $('#chat-modell'), 'mitte');
 $('#chat-modell').addEventListener('mousedown', (e) => e.stopPropagation());
-$('#chat-modell').addEventListener('click', async () => {
-  const m = $('#chat-modell-menue');
-  const zu = !m.classList.contains('versteckt');
+// Klick auf den Modell-Knopf: erst die Effort-Karte (wie ChatGPT), das Modell-Menue ist einen Klick weiter (Modellname mit ›)
+function zeichneChatEffort() {
+  const m = $('#chat-effort-menue');
+  const name = $('#chat-modell').firstChild ? $('#chat-modell').firstChild.textContent : 'Automatic';
+  m.replaceChildren(effortKarte({ namen: AUFWAND.map((x) => x.n), i: AUFWAND.indexOf(aufwandVon()), modell: name, infos: AUFWAND.map((x) => x.info),
+    wahl: (j) => { chat.aufwand = AUFWAND[j].w; speichereChats(); zeichneFest(); }, zuModell: oeffneChatModelle }));
+}
+$('#chat-modell').addEventListener('click', () => {
+  const e = $('#chat-effort-menue'), m = $('#chat-modell-menue');
+  const zu = !e.classList.contains('versteckt') || !m.classList.contains('versteckt');
   for (const x of document.querySelectorAll('.menue')) x.classList.add('versteckt');
   if (zu) return;
+  zeichneChatEffort();
+  e.classList.remove('versteckt');
+  setzeMenueAmKnopf(e, $('#chat-modell'), 'mitte');
+});
+$('#chat-effort-menue').addEventListener('mousedown', (e) => e.stopPropagation());
+async function oeffneChatModelle() {
+  const m = $('#chat-modell-menue');
+  for (const x of document.querySelectorAll('.menue')) x.classList.add('versteckt');
   zeichneModellMenue();
   m.classList.remove('versteckt');
   setzeModellMenue();
@@ -222,7 +249,7 @@ $('#chat-modell').addEventListener('click', async () => {
   if (m.classList.contains('versteckt')) return;
   zeichneModellMenue();
   setzeModellMenue();
-});
+}
 
 // Umschalter Cowork | Studio oben in der Mitte: wandert in den Kopf der sichtbaren Ansicht, der Zeiger gleitet mit
 function umschalterZeigen(wo) {
@@ -332,20 +359,6 @@ function zeichneModusMenue() {
     chat.fest = chat.fest || (meineModelle()[0] || {}).id || (letzte && letzte.modell) || chat.autoModell || '';
     if (!chat.fest) setTimeout(() => $('#chat-modell').click(), 0);
   });
-  // Manual: Denken an/aus (wie der Thinking-Schalter in ChatGPT); Menue bleibt offen
-  if (modusVon().r === 'manuell') {
-    m.appendChild(elem('div', 'm-trenner'));
-    // Zeile mit dem einen Schalter-Design (label.schalter); Klick irgendwo in der Zeile schaltet um
-    const z = elem('div', 'mm-schalter');
-    z.innerHTML = `<svg viewBox="0 0 24 24">${MODI_ANTWORT.find((x) => x.r === 'denker').i}</svg>`;
-    const t = elem('span'); t.append(elem('b', null, 'Thinking'), elem('small', null, 'Think before answering'));
-    const sw = elem('label', 'schalter'), cb = elem('input'); cb.type = 'checkbox'; cb.checked = chat.denken !== false;
-    sw.append(cb, elem('span'));
-    cb.addEventListener('change', () => { chat.denken = cb.checked; speichereChats(); zeichneChat(); });
-    z.addEventListener('click', (e) => { if (!sw.contains(e.target)) cb.click(); });
-    z.append(t, sw);
-    m.appendChild(z);
-  }
 }
 function oeffneModusMenue(knopf) {
   const m = $('#chat-modus-menue');
@@ -434,11 +447,14 @@ function zeichneFest() {
   };
   // links: wie Cowork antwortet (Auto/Fast/Code/Think) – klappt ein Menue auf; dazu das Ziel mit ✕
   const modus = modusVon();
+  // "Cowork picks a model for every message" stimmt bei Manual nicht – dann ganz weg
+  const fuss = document.querySelector('.chat-fussnote');
+  if (fuss) fuss.style.display = chat.fest ? 'none' : '';
   const mk = kreisKnopf(null, null, 'How Cowork answers – ' + modus.info.toLowerCase());
   mk.id = 'chat-modus';
   mk.classList.add('klein', 'text');
   if (modus.r) mk.classList.add('an');
-  mk.innerHTML = `<svg viewBox="0 0 24 24">${modus.i}</svg><span>${modus.r === 'manuell' && chat.denken !== false ? 'Manual · Thinking' : modus.t}</span>${PFEIL_AB}`;
+  mk.innerHTML = `<svg viewBox="0 0 24 24">${modus.i}</svg><span>${modus.t}</span>${PFEIL_AB}`;
   mk.addEventListener('mousedown', (e) => e.stopPropagation());
   mk.addEventListener('click', () => oeffneModusMenue(mk));
   box.appendChild(mk);
@@ -450,6 +466,8 @@ function zeichneFest() {
   m.innerHTML = '';
   if (chat.fest) m.append(elem('b', null, (meineModelle().find((x) => x.id === chat.fest && x.name) || {}).name || modellAnzeige(chat.fest)));
   else m.append(elem('span', null, id ? modellAnzeige(id) : 'Automatic'));
+  m.append(elem('span', 'ek-stufe', aufwandVon().n));
+  m.title = 'Effort and model – click to change';
   m.insertAdjacentHTML('beforeend', PFEIL_AB);
 }
 
@@ -634,7 +652,7 @@ async function zeichneAutoRollen(neu) {
 function sterneZeilenEinst(box) {
   const l = cwAbschnitt(box, 'Glowline models', '· in Cowork and Claude Code');
   l.classList.add('sterne-liste');
-  const stand = (x) => elem('span', 'stern-stand' + (x.da ? ' bereit' : ''), x.laedt != null ? `${x.laedt} %` : x.fehler ? 'Retry on next start' : x.da ? 'Ready' : `${zahl(x.gb, 1)} GB`);
+  const stand = (x) => elem('span', 'stern-stand' + (x.da ? ' bereit' : ''), x.laedt != null ? `${x.update ? 'Updating ' : ''}${x.laedt} %` : x.fehler ? 'Retry on next start' : x.da ? 'Ready' : `${zahl(x.gb, 1)} GB`);
   for (const x of (liste && liste.sterne) || []) {
     if (x.stern === 'void') continue;
     const z = cwZeile('stern', x.name, `${x.info} · ${x.modell}`, stand(x));
@@ -654,7 +672,7 @@ function sterneZeilenEinst(box) {
     zeichneAutoRollen();
   });
   const name = elem('span', 'stern-name');
-  name.append(elem('b', null, 'Void'), cwMarke('Uncensored'));
+  name.append(elem('b', null, v ? v.name : 'Void 2'), cwMarke('Uncensored'));
   const rechts = v ? [stand(v), sw] : sw;
   const z = cwZeile('schild', name, v ? `Security and pentesting · ${v.modell}` : 'Security and pentesting, uncensored', rechts);
   z.dataset.stern = 'void';
@@ -855,6 +873,24 @@ function zeichneChat() {
   box.scrollTop = box.scrollHeight;
 }
 
+// Warten auf die erste Antwort: pro Nachricht zufaellig eine Lade-Animation. Die Nachricht wird beim Streamen oft neu
+// gezeichnet – darum merkt sich jede Nachricht ihre Art, und die Animation laeuft ueber die Uhrzeit weiter statt neu zu starten
+const LADE_ARTEN = [['welle', 3], ['stern', 0], ['raster', 9], ['ring', 8], ['puls', 1], ['saeulen', 4]];
+const ladeArt = new WeakMap();
+function ladeElem(n) {
+  if (!ladeArt.has(n)) ladeArt.set(n, LADE_ARTEN[Math.floor(Math.random() * LADE_ARTEN.length)]);
+  const [art, punkte] = ladeArt.get(n);
+  const l = elem('span', 'lade ' + art);
+  for (let i = 0; i < punkte; i++) {
+    const p = elem('i');
+    if (art === 'ring') { p.style.transform = `rotate(${i * 45}deg)`; p.style.opacity = String(0.2 + (i / 8) * 0.8); }
+    l.appendChild(p);
+  }
+  l.style.setProperty('--t', -(Date.now() % 8400) + 'ms'); // 8,4 s = Vielfaches aller Laufzeiten
+  l.setAttribute('aria-label', 'Loading');
+  return l;
+}
+
 function nachrichtElem(n) {
   const z = elem('div', 'nachricht ' + n.role + (n.fehler ? ' fehler' : ''));
   if (n.role === 'user') {
@@ -874,7 +910,8 @@ function nachrichtElem(n) {
     z.appendChild(d);
   }
   const inhalt = elem('div', 'inhalt');
-  inhalt.innerHTML = n.fehler ? esc(n.fehler) : markdown(n.content || (n.laeuft && !n.medien && !n.datei ? '…' : ''));
+  inhalt.innerHTML = n.fehler ? esc(n.fehler) : markdown(n.content || '');
+  if (!n.fehler && !n.content && n.laeuft && !n.medien && !n.datei && !n.denken) inhalt.appendChild(ladeElem(n));
   z.appendChild(inhalt);
   // Notizen aus dem Obsidian-Vault, die mitgeschickt wurden – Klick oeffnet sie in Obsidian
   if (n.notizen && n.notizen.length) {
@@ -1030,6 +1067,7 @@ function chatMedienElem(n) {
 
 // von Cowork auf dem PC gespeicherte Datei(en): Name, Ort, Oeffnen / Im Ordner zeigen
 const ANSEHBAR = /\.(html?|txt|md|json|csv|xml|svg|css|png|jpe?g|webp|gif|log|ini|ya?ml)$/i;
+const dateiIkon = () => { const i = elem('span', 'datei-icon svg'); i.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>'; return i; };
 function chatDateiElem(n) {
   const d = n.datei;
   const box = elem('div', 'n-datei');
@@ -1038,7 +1076,7 @@ function chatDateiElem(n) {
     const z = elem('div', 'datei-zeile datei-frage');
     const info = elem('div', 'datei-info');
     info.append(elem('b', null, d.bearbeite ? `Change ${d.bearbeite}?` : 'Create a file?'), elem('small', null, `Cowork wants to ${d.bearbeite ? 'change a file' : 'save a new file'} in ${d.ordner}`));
-    z.append(elem('span', 'datei-icon', '📄'), info);
+    z.append(dateiIkon(), info);
     const knopf = (text, ja, klasse) => { const b = elem('button', klasse || null, text); b.addEventListener('click', () => window.api.chatErlaubnis({ id: chat.laeuft, ja })); z.appendChild(b); };
     knopf('Don\'t allow', false);
     knopf('Allow', true, 'haupt');
@@ -1047,7 +1085,9 @@ function chatDateiElem(n) {
   }
   if (n.laeuft) {
     const st = elem('div', 'n-status');
-    st.append(elem('span', 'datei-icon', '📄'), elem('span', null, (d.status || 'Writing the file…') + (d.ordner ? ' → ' + d.ordner : '')));
+    const stift = elem('span', 'stift');
+    stift.innerHTML = '<svg viewBox="0 0 24 24"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/><path d="m15 5 3 3"/></svg>';
+    st.append(stift, elem('span', null, (d.status || 'Writing the file…') + (d.ordner ? ' → ' + d.ordner : '')));
     box.appendChild(st);
     return box;
   }
@@ -1055,7 +1095,7 @@ function chatDateiElem(n) {
     const z = elem('div', 'datei-zeile');
     const info = elem('div', 'datei-info');
     info.append(elem('b', null, f.name), elem('small', null, `${d.geaendert ? 'Updated' : 'Saved'} in ${d.ordner} · ${f.groesse < 1024 ? f.groesse + ' B' : Math.round(f.groesse / 1024) + ' KB'}`));
-    z.append(elem('span', 'datei-icon', '📄'), info);
+    z.append(dateiIkon(), info);
     const knopf = (text, tun) => { const b = elem('button', null, text); b.addEventListener('click', tun); z.appendChild(b); };
     if (ANSEHBAR.test(f.pfad)) knopf('Open', () => window.api.dateiOeffnen(f.pfad));
     knopf('Show in folder', () => window.api.dateiZeigen(f.pfad));
@@ -1339,7 +1379,7 @@ function sendeChat(vorgabe) {
     id, model, system: [(!fest && MODI[chat.modus].system) || cfg.chatSystem || '', chat.ziel ? `The user's goal for this conversation: ${chat.ziel}\nKeep your answers focused on this goal.` : ''].filter(Boolean).join('\n\n'),
     nachrichten: v.filter((n) => n !== antwort && !n.fehler && !n.lokal).map(fuerModell),
     medien: mitStudio, anhang, letztesMedium: vorher, erzwinge: vorgabe && vorgabe.erzwinge,
-    letzteDatei: letzteDatei(), datei: !!(vorgabe && vorgabe.datei), ordner: chat.ordner || undefined, zugriff: zugriffVon().z, denken: fest ? chat.denken !== false : undefined, gehirn: true,
+    letzteDatei: letzteDatei(), datei: !!(vorgabe && vorgabe.datei), ordner: chat.ordner || undefined, zugriff: zugriffVon().z, aufwand: chat.aufwand, gehirn: true,
     agenten: (vorgabe && vorgabe.agenten) || 0,
     auto: istAuto, vorigeRolle: voriges && voriges.rolle, rolle: (vorgabe && vorgabe.rolle) || chat.rolle || undefined, bildFrage: istAuto ? bildImGespraech(v.slice(0, -2)) : null,
   });

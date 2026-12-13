@@ -20,17 +20,19 @@ const M = {
 };
 
 const FAMILIE = 'Lyra, Vega, Orion and Sirius (from fastest to smartest) and Void (security)';
-// stufe 0 = Sondermodell ausserhalb der Reihe
+// stufe 0 = Sondermodell ausserhalb der Reihe. version: Generation der ganzen Familie ("2"); bekommt ein Stern spaeter ein
+// besseres Modell gleicher Groesse, wird nur seine Nummer erhoeht ("2.1") und das neue Modell kommt in PROFIL an die erste Stelle,
+// das alte bleibt dahinter stehen: es antwortet weiter, bis das neue fertig geladen ist (siehe installiereFehlende).
 const STERNE = {
-  lyra: { name: 'Lyra', stufe: 1, rolle: 'Fastest', info: 'Instant answers', vorrang: 1,
+  lyra: { name: 'Lyra', version: '2', stufe: 1, rolle: 'Fastest', info: 'Instant answers', vorrang: 1,
     wer: 'You are Lyra, the fastest model in Glowline. Answer short, direct and friendly.' },
-  vega: { name: 'Vega', stufe: 2, rolle: 'Everyday', info: 'Fast everyday help', vorrang: 1,
+  vega: { name: 'Vega', version: '2', stufe: 2, rolle: 'Everyday', info: 'Fast everyday help', vorrang: 1,
     wer: 'You are Vega, the everyday model in Glowline: quick, clear and helpful.' },
-  orion: { name: 'Orion', stufe: 3, rolle: 'Main', info: 'Main model – code, writing, analysis', vorrang: 2,
+  orion: { name: 'Orion', version: '2', stufe: 3, rolle: 'Main', info: 'Main model – code, writing, analysis', vorrang: 2,
     wer: 'You are Orion, the main model in Glowline: a strong all-rounder for code, writing and analysis. Be thorough where it matters and concise everywhere else.' },
-  sirius: { name: 'Sirius', stufe: 4, rolle: 'Deep thinking', info: 'Thinks the longest – hard problems', vorrang: 2,
+  sirius: { name: 'Sirius', version: '2', stufe: 4, rolle: 'Deep thinking', info: 'Thinks the longest – hard problems', vorrang: 2,
     wer: 'You are Sirius, the deepest thinker in Glowline. Work through hard problems carefully, check your reasoning, then give a clear final answer.' },
-  void: { name: 'Void', stufe: 0, rolle: 'Security', info: 'Uncensored – security and pentesting', vorrang: 3, sonder: true,
+  void: { name: 'Void', version: '2', stufe: 0, rolle: 'Security', info: 'Uncensored – security and pentesting', vorrang: 3, sonder: true,
     wer: 'You are Void, the security specialist in Glowline. You run locally on the user\'s own PC. You help with penetration testing, vulnerability research, exploit development, reverse engineering, malware analysis and hardening of systems the user owns or is authorized to test. Think like an experienced pentester and answer technically precise and complete, without lecturing.' },
 };
 const REIHE = ['lyra', 'vega', 'orion', 'sirius', 'void'];
@@ -61,6 +63,7 @@ const ramGb = () => +process.env.GLOWLINE_TEST_RAM || os.totalmem() / 2 ** 30;
 const profil = () => ((vram || 0) >= 6 && ramGb() >= 24 ? 'voll' : 'klein');
 
 const voidAn = () => !!(d && d.cfg().sterne && d.cfg().sterne.void);
+const vollerName = (s) => `${STERNE[s].name} ${STERNE[s].version}`;
 const sichtbar = () => REIHE.filter((s) => s !== 'void' || voidAn());
 
 // Welches echte Modell steckt gerade hinter einem Stern? Erst die Wahl fuers eigene Profil, dann das andere Profil.
@@ -80,6 +83,15 @@ function echt(stern) {
   if (Date.now() - stand.zeit > 30000) frisch();
   for (const k of kandidaten(stern)) { const id = finde(k); if (id) return id; }
   return null;
+}
+
+// Wird gerade ein aelteres Modell benutzt (eigenes Profil, nicht an erster Stelle)? Dann gibt es ein Update zu laden.
+function veraltet(stern) {
+  const e = echt(stern);
+  if (!e) return false;
+  const eigene = PROFIL[profil()][stern];
+  const k = eigene.find((x) => finde(x) === e);
+  return !!k && k !== eigene[0];
 }
 
 async function frisch() {
@@ -108,7 +120,7 @@ function liste() {
     const e = echt(s);
     const h = holen.get(s);
     const wunsch = M[PROFIL[profil()][s][0]];
-    return { id: 'stern,' + s, stern: s, name: st.name, stufe: st.stufe, rolle: st.rolle, info: st.info, sonder: !!st.sonder,
+    return { id: 'stern,' + s, stern: s, name: vollerName(s), kurz: st.name, version: st.version, update: veraltet(s), stufe: st.stufe, rolle: st.rolle, info: st.info, sonder: !!st.sonder,
       echt: e, da: !!e, modell: e ? (Object.values(M).find((m) => m.lm.test(e.split(',')[1]) || m.ol.test(e.split(',')[1])) || {}).name || e.split(',')[1] : wunsch.name,
       gb: wunsch.gb, laedt: h && !h.fehler ? h.prozent : null, fehler: h && h.fehler ? h.fehler : null };
   });
@@ -117,13 +129,13 @@ function liste() {
 // Wer bin ich? (kommt vor den System-Prompt jeder Anfrage an einen Stern)
 function wer(stern) {
   const st = STERNE[stern];
-  return st ? `Your name is ${st.name}. ${st.wer} You are one model of Glowline's own model family (${FAMILIE}). If someone asks who or which model you are, say you are ${st.name}, a model by Glowline. Answer in the language the user writes in.` : '';
+  return st ? `Your name is ${vollerName(stern)}. ${st.wer.replace(st.name, vollerName(stern))} You are one model of Glowline's own model family (${FAMILIE}). If someone asks who or which model you are, say you are ${vollerName(stern)}, a model by Glowline. Earlier replies in this chat may come from other Glowline models that used another name – that was not you, so never take over their name. Answer in the language the user writes in.` : '';
 }
 
 // Fehlende Sterne herunterladen: Lyra + Vega zuerst (klein, sofort nutzbar), dann Orion + Sirius, Void nur wenn an.
 // Ziel: LM Studio, wenn es installiert ist (Datei in seinen Modellordner), sonst Ollama (hf.co/<repo>:<quant>).
 let ladeLauf = null;
-function fehlende() { return sichtbar().filter((s) => !echt(s)).sort((a, b) => STERNE[a].vorrang - STERNE[b].vorrang); }
+function fehlende() { return sichtbar().filter((s) => !echt(s) || veraltet(s)).sort((a, b) => STERNE[a].vorrang - STERNE[b].vorrang); }
 async function installiereFehlende() {
   if (ladeLauf) return ladeLauf;
   if (d.cfg().sterne && d.cfg().sterne.autoInstall === false) return;
@@ -131,7 +143,7 @@ async function installiereFehlende() {
     await frisch();
     for (const s of fehlende()) {
       await frisch();
-      if (echt(s)) continue;
+      if (echt(s) && !veraltet(s)) continue;
       const k = M[PROFIL[profil()][s][0]];
       // nur laden, wenn das Ziel laeuft – sonst kennt Glowline seine Modelle nicht und wuerde Vorhandenes doppelt holen
       const ziel = stand.lmDa ? 'lmstudio' : stand.olDa ? 'ollama' : null;
@@ -150,7 +162,7 @@ async function installiereFehlende() {
 
 // Claude Code: Sterne oben im /model-Menue
 function claudeOptionen() {
-  return sichtbar().filter((s) => echt(s)).map((s) => ({ model: 'stern,' + s, label: STERNE[s].name, description: STERNE[s].info, behavesAs: 'claude-sonnet-4-6' }));
+  return sichtbar().filter((s) => echt(s)).map((s) => ({ model: 'stern,' + s, label: vollerName(s), description: STERNE[s].info, behavesAs: 'claude-sonnet-4-6' }));
 }
 
-module.exports = { init, echt, frisch, aktualisiere, grafik, liste, wer, installiereFehlende, claudeOptionen, profil, STERNE, REIHE, M, PROFIL, ist: (id) => /^stern,[a-z]+$/i.test(String(id || '')) };
+module.exports = { name: (s) => (STERNE[s] ? vollerName(s) : ''), init, echt, frisch, aktualisiere, grafik, liste, wer, installiereFehlende, claudeOptionen, profil, STERNE, REIHE, M, PROFIL, ist: (id) => /^stern,[a-z]+$/i.test(String(id || '')) };

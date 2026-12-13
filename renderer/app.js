@@ -711,7 +711,62 @@ function effZeichne() {
   $('#kp-w-eff').classList.toggle('amb', ultra);
   $('#kp-ultra').classList.toggle('an', ultra);
   $('#kontext-pop').classList.toggle('ultra', ultra);
-  try { zeichneLeiste(); } catch {} // Effort-Feld in der Leiste
+  $('#ek-leiste').replaceChildren(effortKarte({ namen: stufen.map((x) => EFF_NAMEN[x]), i: ultra ? stufen.length - 1 : stufen.indexOf(w), titel: ultra ? 'Ultra Code' : '',
+    infos: stufen.map((x) => EFF_INFO[x]), modell: $('#modell-name').textContent || 'Model', wahl: (j) => effSetzen(stufen[j]), zuModell: modellFenster }));
+  try { zeichneLeiste(); } catch {} // Effort neben dem Modellnamen in der Leiste
+}
+// Effort-Karte im ChatGPT-Look (Leiste + Cowork): oben die Stufe (blau), darunter das Modell mit › (Klick = Modellwahl),
+// unten eine Spur mit Punkten je Stufe und weissem Knopf – ziehen, tippen oder Pfeiltasten; rastet auf der naechsten Stufe ein.
+// namen: Stufen-Namen, i: aktuelle Stufe, modell: Text unter dem Titel, wahl(j): Stufe gewaehlt, zuModell(): Modellwahl oeffnen
+function effortKarte({ namen, i, modell, titel, wahl, zuModell, infos }) {
+  const n = namen.length, k = elem('div', 'ek');
+  const t = elem('b', 'ek-titel', titel || namen[i]);
+  const m = elem('span', 'ek-modell');
+  m.tabIndex = 0; m.setAttribute('role', 'button');
+  m.append(elem('span', null, modell));
+  m.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>');
+  m.title = 'Pick another model';
+  const los = (e) => { e.stopPropagation(); zuModell(); };
+  m.addEventListener('click', los);
+  m.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); los(e); } });
+  const spur = elem('div', 'ek-spur');
+  spur.tabIndex = 0;
+  spur.setAttribute('role', 'slider'); spur.setAttribute('aria-valuemin', '0'); spur.setAttribute('aria-valuemax', String(n - 1));
+  const fuell = elem('i', 'ek-fuell'), knopf = elem('i', 'ek-knopf');
+  const punkte = namen.map((_, j) => { const d = elem('i', 'ek-punkt'); d.style.setProperty('--q', n > 1 ? j / (n - 1) : 0); return d; });
+  spur.append(fuell, ...punkte, knopf);
+  let jetzt = i;
+  const setze = (p, j) => {
+    spur.style.setProperty('--p', p);
+    punkte.forEach((d, x) => { d.classList.toggle('an', x / Math.max(1, n - 1) <= p + 0.001); d.classList.toggle('weg', x === j); });
+    spur.setAttribute('aria-valuenow', String(j)); spur.setAttribute('aria-valuetext', namen[j]);
+    t.textContent = j === i && titel ? titel : namen[j];
+    spur.title = (infos && infos[j]) || namen[j];
+  };
+  setze(n > 1 ? i / (n - 1) : 0, i);
+  const stufeBei = (x) => { const r = spur.getBoundingClientRect(); const p = Math.max(0, Math.min(1, (x - r.left - 16) / Math.max(1, r.width - 32))); return { p, j: Math.round(p * (n - 1)) }; };
+  const fertig = (j) => { setze(n > 1 ? j / (n - 1) : 0, j); if (j !== jetzt) { jetzt = j; wahl(j); } };
+  spur.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); spur.focus();
+    try { spur.setPointerCapture(e.pointerId); } catch {}
+    spur.classList.add('zieht');
+    const zieh = (ev) => { const { p, j } = stufeBei(ev.clientX); setze(p, j); };
+    zieh(e);
+    const los2 = (ev) => {
+      spur.classList.remove('zieht');
+      spur.removeEventListener('pointermove', zieh); spur.removeEventListener('pointerup', los2); spur.removeEventListener('pointercancel', los2);
+      fertig(stufeBei(ev.clientX).j);
+    };
+    spur.addEventListener('pointermove', zieh); spur.addEventListener('pointerup', los2); spur.addEventListener('pointercancel', los2);
+  });
+  spur.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    fertig(Math.max(0, Math.min(n - 1, jetzt + d)));
+  });
+  k.append(t, m, spur);
+  return k;
 }
 // Effort hat ein eigenes Feld in der Leiste und ein eigenes Fenster: Stufen als Liste mit kurzer Erklaerung, darunter Ultra Code
 const EFF_INFO = { minimal: 'Almost no thinking – fastest', low: 'Short thinking – quick answers', medium: 'Balanced speed and depth',
@@ -721,10 +776,10 @@ function effortFenster() {
   if (!pop.classList.contains('versteckt')) { schliesseMenues(); return; }
   schliesseMenues();
   pop.classList.remove('versteckt');
-  $('#f-effort').classList.add('offen');
+  $('#modell-chip').classList.add('offen');
   effZeichne();
   kpInfo();
-  menueUeber(pop, $('#f-effort'));
+  menueUeber(pop, $('#modell-chip'));
 }
 function kpInfo() {
   // Effort, Ultra Code, Context und Autocompact gelten fuer neue Tabs (nichts wird in laufende Tabs getippt)
@@ -2270,10 +2325,14 @@ $('#ampel').addEventListener('pointerleave', () => { if ($('#ampel').classList.c
 // (in der Fangphase: sonst schluckt das Terminal die Taste und schickt sie an das laufende Programm)
 window.addEventListener('keydown', (e) => { if (e.key === 'F11') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) window.api.fenster('voll'); } }, true);
 
-$('#modell-chip').addEventListener('click', async () => {
-  const offen = !$('#modelle').classList.contains('versteckt');
+// Modell-Knopf wie bei ChatGPT: kann das Tool einen Effort, oeffnet er die Effort-Karte (Modell einen Klick weiter), sonst die Modelle
+let effortImKnopf = false;
+$('#modell-chip').addEventListener('click', () => {
+  if (!$('#modelle').classList.contains('versteckt')) { schliesseMenues(); return; }
+  if (effortImKnopf) effortFenster(); else modellFenster();
+});
+async function modellFenster() {
   schliesseMenues();
-  if (offen) return;
   $('#modelle').classList.remove('versteckt');
   $('#modell-chip').classList.add('offen');
   menueUeber($('#modelle'), $('#modell-chip'));
@@ -2287,7 +2346,7 @@ $('#modell-chip').addEventListener('click', async () => {
   zeichneFavoriten();
   liste = await window.api.models();
   zeichneFavoriten();
-});
+}
 $('#m-alle').addEventListener('click', () => oeffneBib('meine'));
 $('#m-suche').addEventListener('input', () => zeichneFavoriten());
 $('#m-suche').addEventListener('keydown', (e) => {
@@ -3091,14 +3150,17 @@ function zeichneLeiste() {
   $('#tool-name').textContent = ansicht === 'artex' ? 'ARTEX' : ansicht === 'apps' ? 'Apps' : ansicht === 'studio' ? 'Studio · ' + BEREICHE[sz.bereich].name : ansicht === 'chat' ? 'Cowork' : sitzung ? WERKZEUG_NAME[sitzung.tool] : 'Tool';
   $('#modell-name').textContent = modelId ? kurzName : inApp ? 'no model' : sitzung && KONTO[sitzung.tool] && !imChat() && ansicht === 'terminal' ? 'own account'
     : sitzung && sitzung.tool === 'glowline' && !imChat() && ansicht === 'terminal' ? 'Auto' : 'no model';
-  $('#modell-chip').title = (modelId || '') + '\nClick: manage models';
+  $('#modell-chip').title = (modelId || '') + (effortImKnopf ? '\nClick: effort and model' : '\nClick: manage models');
   // Werkzeug-Logo (nur neu zeichnen, wenn es wechselt) und Effort neben dem Modellnamen
   const wTool = ['terminal'].includes(ansicht) && sitzung ? sitzung.tool : '';
   const wIkon = WERKZEUG_IKON[wTool] || IKON_TERMINAL;
   if ($('#tool-ikon').dataset.t !== (wTool || '-')) { $('#tool-ikon').innerHTML = wIkon; $('#tool-ikon').dataset.t = wTool || '-'; }
   const effTool = kpTool(), effAn = !!EFF_STUFEN[effTool] && !!modelId && (ansicht === 'terminal' || !sitzung);
-  $('#modell-eff').textContent = ''; // Effort hat jetzt ein eigenes Feld (#f-effort)
-  $('#f-effort').classList.toggle('versteckt', !effAn);
+  // Effort steht leiser neben dem Modellnamen; Klick auf den Knopf oeffnet die Effort-Karte (das alte Feld #f-effort bleibt aus)
+  effortImKnopf = effAn;
+  $('#f-effort').classList.add('versteckt');
+  const effText = effAn ? (effTool === 'claude' && cfg.ultracode ? 'Ultra' : EFF_NAMEN[effWert(effTool)]) : '';
+  if ($('#modell-eff').textContent !== effText) $('#modell-eff').textContent = effText;
   $('#ultra-chip').classList.toggle('versteckt', !(effAn && effTool === 'claude'));
   $('#ultra-chip').classList.toggle('an', !!cfg.ultracode);
   if (effAn) { const u = effTool === 'claude' && cfg.ultracode, t = u ? 'Ultra' : EFF_NAMEN[effWert(effTool)]; if ($('#effort-wert').textContent !== t) { $('#effort-wert').innerHTML = u ? BLITZ + 'Ultra' : t; $('#effort-wert').classList.toggle('amb', u); } }

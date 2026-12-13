@@ -38,8 +38,8 @@ const WEG_ANTWORT = new Set(['content-encoding', 'content-length', 'transfer-enc
 const WOLKEN_IDS = ['abo', 'chatgpt', 'anthropic', 'openai', 'openrouter', 'gemini', 'deepseek', 'groq', 'mistral', 'xai'];
 const WOLKE = new RegExp(`^(${WOLKEN_IDS.join('|')}|kette),(.+)$`);
 // Glowline-Sterne ("stern,orion"): main.js meldet, welches echte Modell gerade dahinter steckt (sterne.js)
-let sternLoeser = null, sternWer = null;
-function setzeSterne(loeser, wer) { sternLoeser = loeser; sternWer = wer; }
+let sternLoeser = null, sternWer = null, sternName = null;
+function setzeSterne(loeser, wer, name) { sternLoeser = loeser; sternWer = wer; sternName = name || null; }
 function teileModell(name) {
   const st = /^stern,([a-z]+)$/i.exec(String(name || ''));
   if (st) {
@@ -221,7 +221,7 @@ class StatsProxy extends EventEmitter {
     if (model) {
       const t = teileModell(model);
       if (t.fehlt) {
-        const n = t.stern[0].toUpperCase() + t.stern.slice(1);
+        const n = (sternName && sternName(t.stern)) || t.stern[0].toUpperCase() + t.stern.slice(1);
         res.writeHead(503, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: `${n} is not installed yet – Glowline downloads it on start (Settings → Models shows the progress). Pick another model until then.` } }));
         return;

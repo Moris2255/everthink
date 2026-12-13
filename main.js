@@ -336,7 +336,7 @@ async function subagentenLauf({ anzahl, msgs, system, frageText, fest, mitGehirn
 }
 
 // aus: wohin die Antwort geht (Fenster oder Terminal); ordner: Standardordner fuer Dateien (Terminal: aktueller Ordner)
-async function chatSenden({ id, model: modellId, system, nachrichten, medien, anhang, erzwinge, letztesMedium, auto: istAuto, bildFrage, vorigeRolle, rolle: vorgabeRolle, letzteDatei, datei: dateiErzwingen, ordner: standardOrdner, zugriff, denken: denkenWunsch, gehirn: mitGehirn, agenten: agentenWunsch, agent }, aus = (p) => sende('chat', p)) {
+async function chatSenden({ id, model: modellId, system, nachrichten, medien, anhang, erzwinge, letztesMedium, auto: istAuto, bildFrage, vorigeRolle, rolle: vorgabeRolle, letzteDatei, datei: dateiErzwingen, ordner: standardOrdner, zugriff, denken: denkenWunsch, aufwand, gehirn: mitGehirn, agenten: agentenWunsch, agent }, aus = (p) => sende('chat', p)) {
   const ac = new AbortController();
   chats.set(id, ac);
   const melde = (p) => aus({ id, ...p });
@@ -371,6 +371,8 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
     let { b, w, model, stern } = chatZiel(modellId);
     // lokales Modell: der Studio-Motor gibt vorher den Grafikspeicher frei
     if (!w) await Promise.race([studio.frei(), new Promise((ok) => setTimeout(ok, 1500))]);
+    // Manual: fest gewaehltes Modell -> andere geladene Sprachmodelle raus (Auto wechselt bewusst zwischen mehreren)
+    if (!w && !istAuto) await nurEinModell(b, model);
     // Auto: Frage zu einem Bild ("was ist darauf?") geht ans Sehen-Modell statt ans Studio
     let bild = null;
     if (istAuto) {
@@ -462,6 +464,15 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
       letzte.content = w && w.format === 'anthropic'
         ? [{ type: 'image', source: { type: 'base64', media_type: typ, data: daten } }, { type: 'text', text: letzte.content }]
         : [{ type: 'text', text: letzte.content }, { type: 'image_url', image_url: { url: `data:${typ};base64,${daten}` } }];
+    }
+    // Effort aus Cowork (Instant/Low/Medium/High) – gilt fuer Auto und ein festes Modell, nur bei lokalen Modellen
+    if (b === 'lmstudio' || b === 'ollama') {
+      if (aufwand === 'aus') {
+        const caps = autoChat.faehigkeiten(modellId);
+        ohneDenken = b === 'lmstudio' || (!!caps && caps.includes('thinking'));
+        if (/qwen/i.test(String(model)) && !/\/no_think/.test(system || '')) system = [system, '/no_think'].filter(Boolean).join('\n\n');
+      } else if (aufwand === 'low') system = [system, 'Keep your thinking short and answer quickly.'].filter(Boolean).join('\n\n');
+      else if (aufwand === 'high') system = [system, 'Take your time: think the problem through carefully and check your reasoning before you answer.'].filter(Boolean).join('\n\n');
     }
     let zuletzt = 0;
     const t = await streameChat({ b, w, model, stern }, system, msgs, {
@@ -583,6 +594,31 @@ function lmUmladen() {
     return erg;
   })().finally(() => { lmUmladenLaeuft = null; });
   return lmUmladenLaeuft;
+}
+
+// Cowork Manual: nur EIN lokales Sprachmodell im Speicher. Wer das Modell wechselt, bekommt das vorige entladen –
+// sonst liegen zwei Instanzen im Grafikspeicher und der PC haengt. Was ein offener Terminal-Tab gerade benutzt, bleibt.
+async function nurEinModell(backend, model) {
+  if (!backend || istWolke(backend) || backend === 'kette') return [];
+  const inTabs = new Set(agentListe.filter((a) => a.model && ptys.has(Number(a.tab.slice(1)))).map((a) => { const t = teileModell(a.model); return t.backend + ',' + t.model; }));
+  const bleibt = (id) => id === backend + ',' + model || inTabs.has(id);
+  const weg = [];
+  if (cfg.backends.lmstudio) {
+    try {
+      for (const m of (await holeJson(cfg.backends.lmstudio + '/api/v0/models', { zeit: 2500 })).data || []) {
+        if (m.state === 'loaded' && m.type !== 'embeddings' && !bleibt('lmstudio,' + m.id)) weg.push('lmstudio,' + m.id);
+      }
+    } catch {}
+  }
+  if (cfg.backends.ollama) {
+    try {
+      for (const m of (await holeJson(cfg.backends.ollama + '/api/ps', { zeit: 2500 })).models || []) {
+        if (!/embed/i.test(m.name) && !bleibt('ollama,' + m.name)) weg.push('ollama,' + m.name);
+      }
+    } catch {}
+  }
+  await Promise.all(weg.map((id) => modellLaden(id, false).catch(() => {})));
+  return weg;
 }
 
 async function modellLaden(id, laden) {
@@ -3363,7 +3399,7 @@ async function testLauf(ordner) {
       await warte(800);
       e.reihenfolge = (cfg.kette.reihenfolge || []).slice(0, 2).join(',') === 'gemini,openrouter';
       // Modell-Menue: Feld mit Modus-Knoepfen + Anbietern; Klick auf „Only cloud“ stellt um
-      await js(`schliesseBib(); $('#modell-chip').click()`); await warte(1500);
+      await js(`schliesseBib(); modellFenster()`); await warte(1500);
       e.chip = await js(`modellAnzeige('kette,auto') + '|' + istWolkeId('kette,auto')`);
       e.mini = await js(`document.querySelectorAll('#m-kette .mk-modus option').length + '|' + document.querySelectorAll('#m-kette .mk-anbieter').length + '|' + !!document.querySelector('#m-kette .mk-zeile')`);
       await bild('kette-menue');
@@ -3677,7 +3713,7 @@ async function testLauf(ordner) {
       // Fotos der Leiste mit festen Beispielwerten (Claude Code / Codex / PowerShell, Modell, Context halb voll) – Modern und Classic
       const zeig = (tool, name) => js(`(() => { zeichneLeiste = () => {}; const t = ${JSON.stringify(tool)};
         $('#tool-ikon').innerHTML = WERKZEUG_IKON[t] || IKON_TERMINAL; $('#tool-name').textContent = ${JSON.stringify(name)};
-        $('#modell-name').textContent = t === 'shell' ? 'no model' : 'qwen4-35b-a3b-uncensored'; $('#modell-eff').textContent = ''; $('#f-effort').classList.toggle('versteckt', t === 'shell'); $('#ultra-chip').classList.toggle('versteckt', t !== 'claude'); $('#effort-wert').textContent = 'High'; $('#modell-punkt').classList.toggle('an', t !== 'shell');
+        $('#modell-name').textContent = t === 'shell' ? 'no model' : 'qwen4-35b-a3b-uncensored'; $('#modell-eff').textContent = t === 'shell' ? '' : 'High'; effortImKnopf = t !== 'shell'; $('#f-effort').classList.add('versteckt'); $('#ultra-chip').classList.toggle('versteckt', t !== 'claude'); $('#effort-wert').textContent = 'High'; $('#modell-punkt').classList.toggle('an', t !== 'shell');
         $('#kontext').textContent = '54k / 128k'; $('#kontext-b').style.width = '42%'; $('#tps').textContent = '38.5'; $('#vram').textContent = '7.1 / 8.0 GB'; $('#strom').textContent = '16 W'; $('#erstes').textContent = '0.8s'; $('#ausgabe').textContent = '512 tok'; return 1; })()`);
       await js(`zeigeTerminal(); 1`); await warte(600);
       for (const d of ['modern', 'classic']) {
@@ -3723,19 +3759,19 @@ async function testLauf(ordner) {
       await js(`$('#tool-chip').click(); 1`); await warte(500); await bild('leistebild-menue-tools');
       await js(`klappAuf = 'agenten'; zeigeKlapp(); 1`); await warte(300); await bild('leistebild-menue-tools-agenten');
       const ikonen = await js(`[...document.querySelectorAll('#tools > button')].filter((b) => getComputedStyle(b).display !== 'none').map((b) => { const k = b.querySelector(':scope > .t-ikon'), r = k && k.getBoundingClientRect(); return r && Math.round(r.width) >= 28 && Math.round(r.height) === Math.round(r.width) ? 1 : 0; }).join('')`);
-      await js(`schliesseMenues(); $('#modell-chip').click(); 1`); await warte(2500);
+      await js(`schliesseMenues(); modellFenster(); 1`); await warte(2500);
       await js(`(() => { const lm = (n, q, an) => ({ id: 'lmstudio,' + n, name: n, params: '', quant: q, size: 5e9, loaded: an, vram: an ? 7.1e9 : 0, ctx: an ? 131072 : 0 });
         liste = { ollama: { models: [] }, lmstudio: { models: [lm('qwen4-35b-a3b-uncensored', 'Q4_K_M', true), lm('qwen4-35b-a3b', 'Q4_K_M', false), lm('glm-4.6v-flash', 'Q4_K_M', false), lm('qwen3.5-9b', 'Q6_K', false), lm('lfm3-1.7b', 'Q8_0', false)] }, wolke: {} };
         cfg.favoriten = alleModelle().map((m) => m.id); mSeite = 'lokal'; zeichneFavoriten(); return 1; })()`); await warte(400); await bild('leistebild-menue-modelle');
       await js(`schliesseMenues(); kontextRegler(); 1`); await warte(500); await bild('leistebild-menue-kontext');
       await js(`schliesseMenues(); effortFenster(); 1`); await warte(500); await bild('leistebild-menue-effort');
       // jedes Fenster sitzt mittig ueber seinem Knopf (ausser es stoesst an den Rand)
-      const mitte = await js(`(async () => { const o = []; for (const [k, m, auf] of [['#modell-chip', '#modelle', () => $('#modell-chip').click()], ['#f-effort', '#effort-pop', effortFenster], ['#f-kontext', '#kontext-pop', kontextRegler]]) {
+      const mitte = await js(`(async () => { const o = []; for (const [k, m, auf] of [['#modell-chip', '#modelle', modellFenster], ['#modell-chip', '#effort-pop', effortFenster], ['#f-kontext', '#kontext-pop', kontextRegler]]) {
         schliesseMenues(); auf(); await new Promise((f) => setTimeout(f, 400)); const c = $(k).getBoundingClientRect(), p = $(m).getBoundingClientRect();
         const rand = p.left <= 17 || innerWidth - p.right <= 17; o.push(k + ':' + (rand || Math.abs((c.left + c.right) / 2 - (p.left + p.right) / 2) <= 1.5 ? 'mittig' : Math.round((c.left + c.right) / 2 - (p.left + p.right) / 2)) + ':' + Math.round(c.top - p.bottom)); }
         schliesseMenues(); return o.join(' '); })()`);
       // Abstaende: in jedem Fenster beginnen alle Texte am linken Rand auf EINER Linie, oben = unten Innenabstand
-      const linien = await js(`(async () => { const o = {}; for (const [m, auf] of [['#effort-pop', effortFenster], ['#kontext-pop', kontextRegler], ['#modelle', () => $('#modell-chip').click()], ['#tools', () => $('#tool-chip').click()]]) {
+      const linien = await js(`(async () => { const o = {}; for (const [m, auf] of [['#kontext-pop', kontextRegler], ['#modelle', modellFenster], ['#tools', () => $('#tool-chip').click()]]) { // Effort-Karte ist mittig gesetzt (ChatGPT-Look), keine linke Linie
         schliesseMenues(); auf(); await new Promise((f) => setTimeout(f, 450)); const pop = $(m), p = pop.getBoundingClientRect(); const xs = new Set(); let oben = 1e9, unten = 0;
         const w = document.createTreeWalker(pop, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (!n.textContent.trim()) continue; const el = n.parentElement; if (!el.offsetWidth || getComputedStyle(el).visibility === 'hidden' || +getComputedStyle(el).opacity === 0) continue;
           if (el.closest('button, input, .kp-stufen > span:not([data-info]), .m-knopf, .m-stern')) { if (!el.closest('#effort-pop .kp-stufen span, #tools > button, .m-zeile')) continue; }
@@ -3743,7 +3779,7 @@ async function testLauf(ordner) {
           if (b.left - p.left < 70 && !el.closest('.m-zeile .m-info, #tools small, .m-zeile .m-name')) xs.add(Math.round((b.left - p.left) * 2) / 2); }
         o[m] = { x: [...xs].sort((a, b) => a - b), oben: Math.round(oben - p.top), unten: Math.round(p.bottom - unten) }; }
         schliesseMenues(); return JSON.stringify(o); })()`);
-      const lin = JSON.parse(linien), K = lin['#kontext-pop'], linOk = Object.values(lin).every((f) => f.x[0] === 21) && ['#effort-pop', '#tools'].every((k) => Math.abs(lin[k].oben - K.oben) <= 1) && Math.abs(lin['#effort-pop'].unten - K.unten) <= 1;
+      const lin = JSON.parse(linien), K = lin['#kontext-pop'], linOk = ['#kontext-pop', '#tools'].every((k) => lin[k].x[0] === 21) && lin['#modelle'].oben > 0 && ['#tools'].every((k) => Math.abs(lin[k].oben - K.oben) <= 1);
       console.log('FENSTER LINIEN', linOk ? 'ok' : 'FEHLT', linien);
       console.log('FENSTER MITTIG', /^(\S+:mittig:8 ?){3}$/.test(mitte + ' ') ? 'ok' : 'FEHLT', mitte);
       await js(`schliesseMenues(); 1`);
@@ -3963,7 +3999,7 @@ async function testLauf(ordner) {
       await seite('kontext', `$('#f-kontext').click()`);
       await js(`document.body.click(); $('#kontext-pop').classList.add('versteckt')`).catch(() => {});
       await seite('tools', `$('#tool-chip').click()`); await js(`$('#tools').classList.add('versteckt'); $('#tool-chip').classList.remove('offen')`).catch(() => {});
-      await seite('modelle', `$('#modell-chip').click()`); await js(`$('#modelle').classList.add('versteckt'); $('#modell-chip').classList.remove('offen')`).catch(() => {});
+      await seite('modelle', `modellFenster()`); await js(`$('#modelle').classList.add('versteckt'); $('#modell-chip').classList.remove('offen')`).catch(() => {});
       await seite('verlauf', `verlaufZeigen(true)`); await js(`verlaufZeigen(false)`).catch(() => {});
       for (const t of ['allgemein', 'agenten', 'clis', 'apps', 'system', 'meine', 'laden', 'downloads', 'cowork', 'konten', 'stats'])
         await seite('s-' + t, ['allgemein', 'agenten', 'clis', 'apps', 'system'].includes(t) ? `oeffneEinstellungen('${t}')` : `oeffneBib('${t}')`);
@@ -3983,7 +4019,7 @@ async function testLauf(ordner) {
       await seite('update', `updatePopup({ version: '9.9.9', notizen: '### Test\\n- eins' }, true)`); await js(`updatePopupZu()`).catch(() => {});
       await js(`cfg.design = 'classic'; designAnwenden('classic')`); await warte(600); await bild('m-classic-leiste');
       await js(`$('#f-kontext').click()`); await warte(600); await bild('m-classic-kontext'); await js(`$('#kontext-pop').classList.add('versteckt'); cfg.design = 'modern'; designAnwenden('modern')`);
-      const lage = JSON.parse(await js(`(async () => { const o = []; for (const [k, m] of [['#tool-chip', '#tools'], ['#modell-chip', '#modelle']]) { schliesseMenues(); $(k).click(); await new Promise((f) => setTimeout(f, 400)); const c = $(k).getBoundingClientRect(), b = $(m).getBoundingClientRect(); o.push({ k, mitte: Math.round((b.left + b.width / 2) - (c.left + c.width / 2)), rand: b.left >= 15 && b.right <= innerWidth - 15, buendig: Math.round(innerWidth - b.right - (innerWidth - $('#einst-chip').getBoundingClientRect().right)), l: Math.round(b.left), r: Math.round(b.right), w: innerWidth, ueber: Math.round(c.top - b.bottom) }); } schliesseMenues(); return JSON.stringify(o); })()`));
+      const lage = JSON.parse(await js(`(async () => { const o = []; for (const [k, m] of [['#tool-chip', '#tools'], ['#modell-chip', effortImKnopf ? '#effort-pop' : '#modelle']]) { schliesseMenues(); $(k).click(); await new Promise((f) => setTimeout(f, 400)); const c = $(k).getBoundingClientRect(), b = $(m).getBoundingClientRect(); o.push({ k, mitte: Math.round((b.left + b.width / 2) - (c.left + c.width / 2)), rand: b.left >= 15 && b.right <= innerWidth - 15, buendig: Math.round(innerWidth - b.right - (innerWidth - $('#einst-chip').getBoundingClientRect().right)), l: Math.round(b.left), r: Math.round(b.right), w: innerWidth, ueber: Math.round(c.top - b.bottom) }); } schliesseMenues(); return JSON.stringify(o); })()`));
       console.log('MENUE UEBER KNOPF', lage.every((l) => l.rand && l.ueber >= 4 && l.ueber <= 12 && (Math.abs(l.mitte) <= 2 || l.k === '#modell-chip' || l.l === 16)) ? 'ok' : 'FEHLT', JSON.stringify(lage));
       // Meldungen unten rechts sind komplett aus: hinweis() zeigt nichts mehr an
       await js(`zeigeTerminal(); hinweis('Could not start the LM Studio server – open LM Studio → Developer → Start Server', 8000); 1`); await warte(600); await bild('m-hinweis');
@@ -4607,7 +4643,7 @@ async function testLauf(ordner) {
         } else e.dim = 'kein Bild';
       }
       // Menue darueber bleibt deckend
-      await js(`document.querySelector('#modell-chip').click()`); await warte(400);
+      await js(`modellFenster()`); await warte(400);
       e.menue = await js(`getComputedStyle(document.querySelector('#modelle')).backgroundColor`);
       await js(`schliesseMenues(); 1`);
       await js(`oeffneEinstellungen('allgemein')`); await warte(500);
@@ -4861,7 +4897,7 @@ async function testLauf(ordner) {
       await js(`(() => { for (const a of agenten.slice(1)) a.kopf.querySelector('.agent-zu').click(); return 1; })()`); await warte(1500);
       e.zu = await js(`agenten.length + '|' + el.classList.contains('mehrere') + '|' + (aktiv === agenten[0]) + '|' + el.querySelectorAll('.ag-feld').length`) + '|' + ids.every((id) => !ptys.has(id));
       // Modell-Menue: Local | Cloud
-      await js(`document.querySelector('#modell-chip').click(); 1`); await warte(500);
+      await js(`modellFenster(); 1`); await warte(500);
       e.seiten = await js(`document.querySelectorAll('#m-seite button').length + '|' + document.querySelector('#m-seite button.an').dataset.seite + '|' + document.querySelector('#m-kette').classList.contains('versteckt')`);
       await js(`document.querySelector('#m-seite [data-seite="wolke"]').click(); 1`); await warte(300);
       e.wolke = await js(`mSeite + '|' + !document.querySelector('#m-kette').classList.contains('versteckt') + '|' + !document.querySelector('#modelle').classList.contains('versteckt')`);
@@ -4927,7 +4963,7 @@ async function testLauf(ordner) {
       // alle Ansichten fotografieren (Groessen-Check)
       await js(`zeigeTerminal()`); await warte(800); await bild('a-terminal');
       await js(`document.querySelector('#tool-chip').click()`); await warte(500); await bild('a-tools'); await js(`schliesseMenues()`);
-      await js(`document.querySelector('#modell-chip').click()`); await warte(500); await bild('a-modelle');
+      await js(`modellFenster()`); await warte(500); await bild('a-modelle');
       // Ampel oben links: so sieht sie beim Drueberfahren / nach dem ersten Tipp aus
       await js(`document.body.classList.remove('ohne-fokus'); $('#ampel').classList.add('offen'); 1`); await warte(400);
       console.log('AMPEL', await js(`[...document.querySelectorAll('#ampel .ampel')].map((b) => b.dataset.fenster + ':' + Math.round(b.getBoundingClientRect().width) + ':' + getComputedStyle(b).backgroundColor).join(' ') + ' titel=' + getComputedStyle($('#titel-text')).display`));
@@ -5887,7 +5923,7 @@ async function testLauf(ordner) {
     await warte(4000);
     await bild('w6-meine');
     console.log('GRUPPEN', await js(`[...document.querySelectorAll('#b-liste .m-gruppe')].map((g) => g.textContent).join(' | ')`));
-    await js(`schliesseBib(); zeigeWorkspace('chat'); setzeChatModell(${JSON.stringify(process.env.GLOWLINE_TEST_MODELL || '')}); document.querySelector('#modell-chip').click()`);
+    await js(`schliesseBib(); zeigeWorkspace('chat'); setzeChatModell(${JSON.stringify(process.env.GLOWLINE_TEST_MODELL || '')}); modellFenster()`);
     await warte(1500);
     await bild('w7-chat-modell');
     app.quit();
@@ -6003,12 +6039,12 @@ async function testLauf(ordner) {
     cfg.backends.lmstudio = 'http://127.0.0.1:' + attrappe.address().port; proxy.vorLm = null;
     const post = (model) => fetch(`http://127.0.0.1:${cfg.port}/s/test/auto/v1/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'who are you?' }] }) });
     const r1 = await post('stern,orion');
-    const pOk = r1.status === 200 && gesehen && gesehen.json.model === 'qwen/qwen4-35b-a3b' && /^Your name is Orion\. You are Orion/.test(gesehen.json.messages[0].content);
+    const pOk = r1.status === 200 && gesehen && gesehen.json.model === 'qwen/qwen4-35b-a3b' && /^Your name is Orion 2\. You are Orion 2,/.test(gesehen.json.messages[0].content);
     erg.proxy = r1.status + ' ' + (gesehen && gesehen.json.model) + ' ' + (gesehen && String(gesehen.json.messages[0].content).slice(0, 40));
     sterne.aktualisiere({ ...falsch, lmstudio: { ...falsch.lmstudio, models: falsch.lmstudio.models.filter((m) => !/qwen3\.5/.test(m.name)) } });
     const r2 = await post('stern,sirius');
     const fehltText = (await r2.json().catch(() => ({}))).error || {};
-    const fOk = r2.status === 503 && /Sirius is not installed/.test(fehltText.message || '');
+    const fOk = r2.status === 503 && /Sirius 2 is not installed/.test(fehltText.message || '');
     erg.fehlt = r2.status + ' ' + fehltText.message;
     sterne.aktualisiere(falsch);
     // Chat-Ziel (Cowork) behaelt den Stern
@@ -6034,10 +6070,28 @@ async function testLauf(ordner) {
     erg.auto = ['schnell', 'coder', 'denker', 'sehen'].map((x) => x + '=' + ro[x].id).join(' ');
     // Oberflaeche: Cowork-Modellmenue (Sterne oben), Settings → Cowork (Glowline models + Void-Schalter)
     await js(`zeigeWorkspace(); cfg.coworkModelle = [{ name: 'Mein Qwen', id: 'lmstudio,qwen/qwen4-35b-a3b' }]; window.api.models().then((l) => { liste = l; })`); await warte(1200);
-    await js(`document.querySelector('#chat-modell').click()`); await warte(1200);
+    // Effort-Karte (ChatGPT-Look): Klick auf den Modell-Knopf zeigt erst den Effort, das Modell ist einen Klick weiter
+    await js(`chat.aufwand = 'medium'; zeichneFest(); document.querySelector('#chat-modell').click()`); await warte(700);
+    await bild('effort-cowork');
+    const ek1 = JSON.parse(await js(`JSON.stringify((() => { const m = document.querySelector('#chat-effort-menue'), r = m.getBoundingClientRect(), k = document.querySelector('#chat-modell').getBoundingClientRect();
+      return { auf: !m.classList.contains('versteckt'), titel: m.querySelector('.ek-titel').textContent, punkte: m.querySelectorAll('.ek-punkt').length, modell: !!m.querySelector('.ek-modell').textContent, mitte: Math.round(r.left + r.width / 2 - (k.left + k.width / 2)), breite: Math.round(r.width) }; })())`));
+    await js(`(() => { const s = document.querySelector('#chat-effort-menue .ek-spur'); s.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); })()`); await warte(300);
+    const ek2 = await js(`chat.aufwand + '|' + document.querySelector('#chat-modell').textContent`);
+    // ziehen: ganz nach links = Instant
+    await js(`(() => { const s = document.querySelector('#chat-effort-menue .ek-spur'), r = s.getBoundingClientRect(), y = r.top + 16;
+      s.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.right - 10, clientY: y, pointerId: 7, bubbles: true }));
+      s.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 40, clientY: y, pointerId: 7, bubbles: true }));
+      s.dispatchEvent(new PointerEvent('pointerup', { clientX: r.left + 2, clientY: y, pointerId: 7, bubbles: true })); })()`); await warte(300);
+    const ek3 = await js(`chat.aufwand + '|' + document.querySelector('#chat-effort-menue .ek-titel').textContent`);
+    await bild('effort-cowork-instant');
+    await js(`document.querySelector('#chat-effort-menue .ek-modell').click()`); await warte(1200);
     await bild('sterne-menue');
+    const ek4 = await js(`!document.querySelector('#chat-modell-menue').classList.contains('versteckt') && document.querySelector('#chat-effort-menue').classList.contains('versteckt')`);
+    const eOk = ek1.auf && ek1.titel === 'Medium' && ek1.punkte === 4 && ek1.modell && Math.abs(ek1.mitte) <= 1 && ek1.breite === 264 && /^high\|.*High/.test(ek2) && ek3 === 'aus|Instant' && ek4 === true;
+    erg.effort = JSON.stringify(ek1) + ' ' + ek2 + ' ' + ek3 + ' ' + ek4;
+    await js(`chat.aufwand = 'medium'; speichereChats(); zeichneFest(); 1`);
     const menue = await js(`[...document.querySelectorAll('#chat-modell-menue > button > span')].map((s) => s.textContent).join(',')`);
-    const mOk = menue.startsWith('Lyra,Vega,Orion,Sirius,') && menue.includes('Mein Qwen');
+    const mOk = menue.startsWith('Lyra 2,Vega 2,Orion 2,Sirius 2,') && menue.includes('Mein Qwen');
     erg.menue = menue;
     await js(`schliesseMenues(); oeffneBib('cowork')`); await warte(3000);
     await bild('sterne-einst');
@@ -6048,6 +6102,40 @@ async function testLauf(ordner) {
     cfg.sterne.void = false;
     const sOk = /lyra:Ready vega:Ready orion:Ready sirius:Ready void:/.test(einst) && voidAn;
     erg.einst = einst + ' void→' + voidAn;
+    // Leiste: Effort-Karte am Modell-Knopf, "Modell ›" oeffnet das Modell-Fenster
+    await js(`schliesseBib(); schliesseMenues(); effortFenster(); 1`); await warte(700);
+    await bild('effort-leiste');
+    const el = JSON.parse(await js(`JSON.stringify((() => { const p = document.querySelector('#effort-pop'); return { auf: !p.classList.contains('versteckt'), titel: p.querySelector('.ek-titel').textContent, punkte: p.querySelectorAll('.ek-punkt').length, alt: getComputedStyle(document.querySelector('#kp-r-eff')).display, breite: Math.round(p.getBoundingClientRect().width) }; })())`));
+    await js(`document.querySelector('#effort-pop .ek-modell').click()`); await warte(800);
+    el.modelle = await js(`!document.querySelector('#modelle').classList.contains('versteckt') && document.querySelector('#effort-pop').classList.contains('versteckt')`);
+    await js(`schliesseMenues(); 1`);
+    const lOk = el.auf && el.punkte === 5 && el.alt === 'none' && el.breite === 264 && el.modelle === true;
+    erg.leiste = JSON.stringify(el);
+    console.log('EFFORT KARTE', eOk && lOk ? 'ok' : 'FEHLT', erg.effort, erg.leiste);
+    // Manual: Modellwechsel entlaedt das vorige Modell (nicht Einbettung, nicht was ein Terminal-Tab benutzt)
+    {
+      const geladen = [{ id: 'sirius-echt', state: 'loaded', type: 'llm' }, { id: 'vega-echt', state: 'loaded', type: 'llm' }, { id: 'tab-modell', state: 'loaded', type: 'llm' }, { id: 'nomic-embed', state: 'loaded', type: 'embeddings' }, { id: 'aus-modell', state: 'not-loaded', type: 'llm' }];
+      const fake = require('http').createServer((q, r) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ data: geladen })); });
+      await new Promise((ok) => fake.listen(0, '127.0.0.1', ok));
+      const vorher = { ...cfg.backends }, listeVorher = agentListe;
+      cfg.backends = { ...cfg.backends, lmstudio: 'http://127.0.0.1:' + fake.address().port, ollama: 'http://127.0.0.1:9' };
+      const aufrufe = [];
+      lmsAttrappe = (x) => { aufrufe.push(x.join(' ')); return 'ok'; };
+      ptys.set(99999, {}); agentListe = [{ tab: 't99999', model: 'lmstudio,tab-modell' }];
+      const weg = await nurEinModell('lmstudio', 'vega-echt');
+      ptys.delete(99999); agentListe = listeVorher; lmsAttrappe = null; cfg.backends = vorher; fake.close();
+      // Cowork: Fussnote "Cowork picks a model" nur bei Auto, Lade-Animation statt "…"
+      const ui = JSON.parse(await js(`(async () => { zeigeWorkspace('chat'); chat.fest = 'stern,vega'; zeichneFest(); const beiManual = getComputedStyle(document.querySelector('.chat-fussnote')).display;
+        chat.fest = ''; zeichneFest(); const beiAuto = document.querySelector('.chat-fussnote').style.display;
+        const arten = new Set(); for (let i = 0; i < 60; i++) { const e = nachrichtElem({ role: 'assistant', content: '', laeuft: true }).querySelector('.lade'); if (e) arten.add(e.className); }
+        const n = { role: 'assistant', content: '', laeuft: true }; const a1 = nachrichtElem(n).querySelector('.lade').className, a2 = nachrichtElem(n).querySelector('.lade').className;
+        const stift = !!chatDateiElem({ laeuft: true, datei: { status: 'Writing…', ordner: 'Desktop' } }).querySelector('.stift svg');
+        return JSON.stringify({ beiManual, beiAuto, arten: arten.size, gleich: a1 === a2, stift }); })()`));
+      const nOk = weg.join(',') === 'lmstudio,sirius-echt' && aufrufe.join('|') === 'unload sirius-echt' && ui.beiManual === 'none' && ui.beiAuto === '' && ui.arten >= 5 && ui.gleich && ui.stift;
+      await js(`(() => { const v = document.querySelector('#chat-verlauf'); v.innerHTML = ''; document.querySelector('#chat').classList.remove('leer'); for (const [art] of LADE_ARTEN) { const n = { role: 'assistant', content: '', laeuft: true }; ladeArt.set(n, LADE_ARTEN.find((x) => x[0] === art)); const e = nachrichtElem(n); e.querySelector('.inhalt').append(' ' + art); v.appendChild(e); } v.appendChild(chatDateiElem({ laeuft: true, datei: { status: 'Writing index.html…', ordner: 'Desktop' } })); return 1; })()`);
+      await warte(500); await bild('lade-arten');
+      console.log('NUR EIN MODELL', nOk ? 'ok' : 'FEHLT', weg.join(','), aufrufe.join('|'), JSON.stringify(ui));
+    }
     console.log('STERNE', zOk && tOk && vOk && pOk && fOk && cOk && ccOk && aOk && mOk && sOk ? 'ok' : 'FEHLT', JSON.stringify({ zOk, tOk, vOk, pOk, fOk, cOk, ccOk, aOk, mOk, sOk, profil: sterne.profil(), ...erg }));
     app.quit();
     return;
@@ -6089,7 +6177,7 @@ async function testLauf(ordner) {
     // Cowork-Ansicht ohne echten Modell-Lauf: leer, mit erfundenem Verlauf, Plus-Menue
     await js(`(() => { chat.verlaeufe.auto = []; chat.fest = ''; zeigeWorkspace('auto'); })()`);
     await warte(800); await bild('c1-leer');
-    await js(`document.querySelector('#chat-modell').click()`); await warte(900); await bild('c1b-modelle');
+    await js(`oeffneChatModelle()`); await warte(900); await bild('c1b-modelle');
     console.log('MODELLMENUE', await js(`(() => { const m = document.querySelector('#chat-modell-menue').getBoundingClientRect(), k = document.querySelector('#chat-modell').getBoundingClientRect();
       return (m.top > k.bottom ? 'unter dem Knopf' : 'UEBER') + ' | rechts ' + Math.round(m.right - k.right) + ' | zeilen ' + document.querySelectorAll('#chat-modell-menue > button').length + ' | leiste ' + getComputedStyle(document.querySelector('#leiste')).display; })()`));
     await js(`(() => { const sterneAlt = liste && liste.sterne; liste = { ollama: { models: [{ id: 'ollama,gemma4:12b', name: 'gemma4:12b', params: '12B', size: 8.1e9 }] }, lmstudio: { models: [{ id: 'lmstudio,qwen4-35b-a3b', name: 'qwen4-35b-a3b', params: '35B', size: 21e9, loaded: true }, { id: 'lmstudio,text-embedding-nomic', name: 'text-embedding-nomic' }] }, wolke: {} };
@@ -6106,7 +6194,7 @@ async function testLauf(ordner) {
     await js(`document.querySelector('#cw-werkzeug').click()`); await warte(700); await bild('c1e-werkzeug');
     console.log('WERKZEUG', await js(`(() => { const t = document.querySelector('#tools'), r = t.getBoundingClientRect(), k = document.querySelector('#cw-werkzeug').getBoundingClientRect(); return (t.classList.contains('versteckt') ? 'ZU' : 'offen') + ' | unter Knopf ' + (Math.round(r.top - k.bottom)) + ' | links ' + Math.round(r.left); })()`));
     await js(`schliesseMenues(); 1`);
-    await js(`document.querySelector('#chat-modell').click(); 1`); await warte(500);
+    await js(`oeffneChatModelle(); 1`); await warte(500);
     const mk = (JSON.parse(await js(`JSON.stringify((() => { const m = document.querySelector('#chat-modell'); const r = document.querySelector('#chat-modell-menue').getBoundingClientRect(), k = m.getBoundingClientRect(), u = document.querySelector('.chat-unten').getBoundingClientRect(); return { mitte: Math.round((r.left + r.right) / 2 - (k.left + k.right) / 2), rechtsRaus: Math.round(r.right - u.right) }; })())`)));
     console.log('MODELLMENUE MITTIG', Math.abs(mk.mitte) <= 1 ? 'ok' : 'FEHLT', JSON.stringify(mk));
     // Permissions zwischen Ordner und Befehlen: Menue mittig am Knopf, Wahl bleibt, Nachfrage-Karte mit Allow
@@ -6131,7 +6219,7 @@ async function testLauf(ordner) {
     await js(`schliesseBib(); 1`);
     // Bild: Modell-Menue nur mit eigenen Namen (kein Automatic, keine Gruppen-Zeile, kein Modellname daneben)
     await js(`(async () => { window._mmAlt = cfg.coworkModelle; cfg.coworkModelle = [{ name: 'Qwen-4', id: 'ollama,gemma4:12b' }, { name: 'Qwen-4 Uncensored Long Name', id: 'lmstudio,qwen4-35b-a3b' }, { name: 'LFM-3', id: 'ollama,gemma4:12b' }];
-      chat.fest = 'ollama,gemma4:12b'; zeichneChat(); document.querySelector('#chat-modell').click(); await new Promise((r) => setTimeout(r, 500)); return 1; })()`);
+      chat.fest = 'ollama,gemma4:12b'; zeichneChat(); oeffneChatModelle(); await new Promise((r) => setTimeout(r, 500)); return 1; })()`);
     await bild('c1j-meine-menue');
     const mmMenue = await js(`(() => { const m = document.querySelector('#chat-modell-menue'); const r = [...m.children].filter((x) => !x.matches('.mm-stern, .mm-linie')).map((x) => x.textContent.trim()).join(' / ') + '|' + m.querySelectorAll('.m-gruppe').length; schliesseMenues(); cfg.coworkModelle = window._mmAlt; chat.fest = ''; zeichneChat(); return r; })()`);
     console.log('MEINE MENUE', /^Qwen-4 \/ Qwen-4 Uncensored Long Name \/ LFM-3\|0$/.test(mmMenue.replace(/✓/g, '')) ? 'ok' : 'FEHLT', mmMenue);
@@ -6145,11 +6233,10 @@ async function testLauf(ordner) {
       [...document.querySelectorAll('#chat-modus-menue > button')].find((b) => b.textContent.startsWith('Manual')).click(); await w(300);
       const nachManual = chat.fest + '|' + document.querySelector('#chat-modus span').textContent;
       document.querySelector('#chat-modus').click(); await w(300);
-      const schalter = !!document.querySelector('#chat-modus-menue .mm-schalter .schalter input:checked');
-      document.querySelector('#chat-modus-menue .mm-schalter b').click(); await w(200);
-      const aus = chat.denken + '|' + document.querySelector('#chat-modus span').textContent;
+      const schalter = !document.querySelector('#chat-modus-menue .mm-schalter'); // Thinking-Schalter ist raus: Effort sitzt am Modell-Knopf
+      const aus = chat.aufwand + '|' + document.querySelector('#chat-modus span').textContent;
       await bild_('c1i-manual');
-      schliesseMenues(); chat.denken = true; chat.fest = ''; speichereChats(); zeichneChat();
+      schliesseMenues(); chat.fest = ''; speichereChats(); zeichneChat();
       // Bug 8.1.32: Name tippen, dann "Add model" -> Name weg
       const alt = cfg.coworkModelle; cfg.coworkModelle = [{ name: '', id: '' }];
       oeffneBib('cowork'); await w(1500);
@@ -6159,7 +6246,7 @@ async function testLauf(ordner) {
       cfg.coworkModelle = alt; window.api.setConfig({ coworkModelle: alt || [] }); schliesseBib();
       return { zeilen, nachManual, schalter, aus, nachDazu };
     })()`.replace('await bild_(\'c1i-manual\');', ''));
-    console.log('MANUAL', man.zeilen === 'Auto,Fast,Code,Think,Manual' && man.nachManual === 'ollama,gemma4:12b|Manual · Thinking' && man.schalter && man.aus === 'false|Manual' && man.nachDazu === 'Mein Fast/|Mein Fast' ? 'ok' : 'FEHLT', JSON.stringify(man));
+    console.log('MANUAL', man.zeilen === 'Auto,Fast,Code,Think,Manual' && man.nachManual === 'ollama,gemma4:12b|Manual' && man.schalter && man.aus === 'medium|Manual' && man.nachDazu === 'Mein Fast/|Mein Fast' ? 'ok' : 'FEHLT', JSON.stringify(man));
     await js(`chat.fest = 'ollama,gemma4:12b'; zeichneChat(); document.querySelector('#chat-modus').click(); 1`); await warte(500); await bild('c1i-manual');
     await js(`schliesseMenues(); chat.fest = ''; speichereChats(); zeichneChat(); 1`);
     // Pfeil dreht beim Aufklappen nach oben; Stile hinter dem Bedien-Block duerfen nicht verloren gehen; Ueberschrift wechselt
@@ -6171,10 +6258,6 @@ async function testLauf(ordner) {
       document.querySelector('#chat-zugriff').click(); await w(400); const zg = dreh('chat-zugriff'); schliesseMenues(); await w(400);
       return [zu, auf, wieder, zg, dreh('chat-zugriff')].join(' / ');
     })()`);
-    const sw = await js(`(async () => { chat.fest = 'ollama,gemma4:12b'; zeichneChat(); document.querySelector('#chat-modus').click(); await new Promise((r) => setTimeout(r, 400));
-      const z = document.querySelector('#chat-modus-menue .mm-schalter').getBoundingClientRect(), k = document.querySelector('#chat-modus-menue .mm-schalter .schalter').getBoundingClientRect();
-      const r = { oben: +(k.top - z.top).toFixed(1), unten: +(z.bottom - k.bottom).toFixed(1), h: k.height }; schliesseMenues(); chat.fest = ''; zeichneChat(); return JSON.stringify(r); })()`);
-    console.log('SCHALTER MITTIG', Math.abs(JSON.parse(sw).oben - JSON.parse(sw).unten) <= 0.5 ? 'ok' : 'FEHLT', sw);
     // Abstands-Check: alle Abstaende in Cowork auf einen Blick
     const ab = JSON.parse(await js(`JSON.stringify((() => {
       const r = (s) => document.querySelector(s).getBoundingClientRect(), R = Math.round;
@@ -6308,7 +6391,7 @@ async function testLauf(ordner) {
   await bild('3-laeuft');
   await warte(30000);
   await bild('4-fertig');
-  await js(`document.querySelector('#modell-chip').click()`);
+  await js(`modellFenster()`);
   await warte(1500);
   await bild('5-modelle');
   await js(`document.querySelector('#tool-chip').click()`);
@@ -6357,7 +6440,7 @@ async function testLauf(ordner) {
   await js(`(() => { const z = [...document.querySelectorAll('#b-liste .m-zeile')].find((x) => x.title.startsWith('lmstudio,')); if (z) z.querySelector('.m-stern').click(); })()`);
   await warte(500);
   await bild('9-alle-modelle');
-  await js(`schliesseBib(); document.querySelector('#modell-chip').click()`);
+  await js(`schliesseBib(); modellFenster()`);
   await warte(1500);
   console.log('FAVORITEN', await js(`document.querySelectorAll('#m-liste .m-zeile').length + ' | ' + [...document.querySelectorAll('#m-liste .m-gruppe')].map((g) => g.textContent).join(', ')`));
   await bild('10-favoriten');
@@ -6541,7 +6624,7 @@ if (!process.env.GLOWLINE_TEST && !app.requestSingleInstanceLock()) {
     });
     autoChat.init({ cfg: () => cfg });
     sterne.init({ cfg: () => cfg, modellListe: () => modellListe(false), herunterladen: sternHolen, melde: () => sende('sterne', sterne.liste()) });
-    setzeSterne((s) => sterne.echt(s), (s) => sterne.wer(s));
+    setzeSterne((s) => sterne.echt(s), (s) => sterne.wer(s), (s) => sterne.name(s));
     // fehlende Sterne still nachladen (nicht im Selbsttest, nicht in Glowline Link – dort liegen die Modelle auf dem PC)
     if (!LINK_APP && !process.env.GLOWLINE_TEST) setTimeout(() => sterne.installiereFehlende().catch(() => {}), 20000);
     einrichtung.init({
