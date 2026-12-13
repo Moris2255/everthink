@@ -735,8 +735,11 @@ function effortKarte({ namen, i, modell, titel, wahl, zuModell, infos }) {
   const fuell = elem('i', 'ek-fuell'), knopf = elem('i', 'ek-knopf');
   const punkte = namen.map((_, j) => { const d = elem('i', 'ek-punkt'); d.style.setProperty('--q', n > 1 ? j / (n - 1) : 0); return d; });
   spur.append(fuell, ...punkte, knopf);
-  let jetzt = i;
+  let jetzt = i, gezeigt = i;
+  // ploppig: Knopf federt beim Einrasten, Titel huepft beim Stufenwechsel (Animation neu starten per Reflow)
+  const plopp = (el, kl) => { el.classList.remove(kl); void el.offsetWidth; el.classList.add(kl); };
   const setze = (p, j) => {
+    if (j !== gezeigt) { gezeigt = j; plopp(t, 'hupf'); if (spur.classList.contains('zieht')) plopp(knopf, 'tick'); }
     spur.style.setProperty('--p', p);
     punkte.forEach((d, x) => { d.classList.toggle('an', x / Math.max(1, n - 1) <= p + 0.001); d.classList.toggle('weg', x === j); });
     spur.setAttribute('aria-valuenow', String(j)); spur.setAttribute('aria-valuetext', namen[j]);
@@ -745,7 +748,7 @@ function effortKarte({ namen, i, modell, titel, wahl, zuModell, infos }) {
   };
   setze(n > 1 ? i / (n - 1) : 0, i);
   const stufeBei = (x) => { const r = spur.getBoundingClientRect(); const p = Math.max(0, Math.min(1, (x - r.left - 16) / Math.max(1, r.width - 32))); return { p, j: Math.round(p * (n - 1)) }; };
-  const fertig = (j) => { setze(n > 1 ? j / (n - 1) : 0, j); if (j !== jetzt) { jetzt = j; wahl(j); } };
+  const fertig = (j) => { setze(n > 1 ? j / (n - 1) : 0, j); plopp(knopf, 'rast'); if (j !== jetzt) { jetzt = j; wahl(j); } };
   spur.addEventListener('pointerdown', (e) => {
     e.preventDefault(); spur.focus();
     try { spur.setPointerCapture(e.pointerId); } catch {}
@@ -2402,7 +2405,7 @@ function warneKlein(id, tool) {
 function modellAnzeige(id) {
   if (id === 'kette,auto') return 'Cloud chain';
   const st = /^stern,([a-z]+)$/.exec(id || '');
-  if (st) return st[1][0].toUpperCase() + st[1].slice(1);
+  if (st) { const x = liste && Array.isArray(liste.sterne) && liste.sterne.find((y) => y.stern === st[1]); return x ? x.name : st[1][0].toUpperCase() + st[1].slice(1) + ' 2'; }
   const m = istWolkeId(id) && alleModelle().find((x) => x.id === id);
   return m ? m.name : anzeigeName(id).name;
 }
