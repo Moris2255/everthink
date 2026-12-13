@@ -1757,3 +1757,34 @@ html[data-start] body:not([data-ansicht]) :is(#mitte, #leiste) { visibility: hid
 .stats-reset { height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--leise); font: 500 12px var(--sans); cursor: pointer; transition: background .15s, color .15s; }
 .stats-reset:hover { background: var(--bg3); color: var(--text); }
 .stats-reset.sicher { background: #3a2220; color: #ff8a80; }
+
+/* ---------- Orbit: runder Knopf oben rechts in der Effort-Karte (Planet + Bahn + Mond), an = Mond kreist ---------- */
+.ek.mit-orbit { position: relative; }
+.ek-orbit { position: absolute; top: -6px; right: -6px; width: 28px; height: 28px; min-width: 28px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--leise); display: grid; place-items: center; cursor: pointer; transition: background .2s, color .2s; }
+.ek-orbit:hover { background: var(--f-4, #2a2a2a); color: var(--weiss); }
+.ek-orbit .orbit-ikon { width: 28px; height: 28px; overflow: visible; }
+.orbit-ikon .o-bahn { fill: none; stroke: currentColor; stroke-width: 1.7; opacity: .7; stroke-dasharray: 63; }
+.orbit-ikon .o-planet { fill: currentColor; transform-box: view-box; transform-origin: 18px 18px; }
+.orbit-ikon .o-mond { fill: currentColor; transform-box: view-box; transform-origin: 18px 18px; }
+.ek-orbit.an { color: #4da3ff; background: rgba(10, 132, 255, .16); }
+.ek-orbit.an:hover { background: rgba(10, 132, 255, .26); color: #7cbcff; }
+.ek-orbit.an .o-bahn { opacity: .75; }
+.ek-orbit.an .o-mond, .orbit-mini .o-mond { animation: o-dreh 3.2s linear infinite; }
+/* Einschalten: Planet ploppt auf, die Bahn zeichnet sich, der Mond schiesst zwei Runden herum, ein Lichtring geht nach aussen */
+.ek-orbit.start .o-planet { animation: o-plopp .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+.ek-orbit.start .o-bahn { animation: o-bahn .7s ease-out .1s both; }
+.ek-orbit.start .o-mond { animation: o-anlauf 1.2s cubic-bezier(.2, .7, .3, 1) .15s both, o-dreh 3.2s linear 1.35s infinite; }
+.ek-orbit.start::after { content: ''; position: absolute; inset: 0; border-radius: 999px; box-shadow: 0 0 0 2px #4da3ff; animation: o-welle .9s ease-out both; pointer-events: none; }
+@keyframes o-dreh { to { transform: rotate(360deg); } }
+@keyframes o-anlauf { from { transform: rotate(-90deg) scale(.3); opacity: 0; } 25% { opacity: 1; } to { transform: rotate(630deg) scale(1); } }
+@keyframes o-plopp { from { transform: scale(.2); } 60% { transform: scale(1.25); } to { transform: scale(1); } }
+@keyframes o-bahn { from { stroke-dashoffset: 63; opacity: 0; } to { stroke-dashoffset: 0; opacity: .75; } }
+@keyframes o-welle { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
+.ek-orbit-info { margin-top: 8px; font: 500 11px/14px var(--sans); color: var(--leise); text-align: center; }
+.ek-orbit-info.an { color: #4da3ff; }
+.ek-orbit-info.fehler { color: #ff8a80; }
+/* im Modell-Knopf: kleiner kreisender Mond, solange Orbit im sichtbaren Tab laeuft */
+.orbit-mini { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 4px; color: #4da3ff; }
+.orbit-mini.versteckt { display: none; }
+.orbit-mini .orbit-ikon { width: 16px; height: 16px; overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .orbit-ikon * { animation: none !important; } .ek-orbit.start::after { animation: none; } }

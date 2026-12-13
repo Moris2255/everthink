@@ -1,5 +1,5 @@
 /* ========== Erscheinungsbild "Light" ==========
-   Erzeugt von build/hell-block.js – NICHT von Hand ändern. 194 Regeln aus style.css + modern.css umgerechnet.
+   Erzeugt von build/hell-block.js – NICHT von Hand ändern. 200 Regeln aus style.css + modern.css umgerechnet.
    Handarbeit: build/hell/*.css */
 :root.hell { color-scheme: light; }
 
@@ -115,6 +115,12 @@
 .hell :is(button, select, summary):focus-visible { outline: 2px solid #0000004d; }
 .hell #m-suche:focus { border-color: #bfbdba; }
 .hell .stats-reset.sicher { background: #e3cdcc; color: #ff3524; }
+.hell .ek-orbit:hover { background: var(--f-4, #dadada); }
+.hell .ek-orbit.an { color: #0074f0; }
+.hell .ek-orbit.an:hover { color: #208dff; }
+.hell .ek-orbit-info.an { color: #0074f0; }
+.hell .ek-orbit-info.fehler { color: #ff3524; }
+.hell .orbit-mini { color: #0074f0; }
 
 /* ---------- aus renderer/modern.css ---------- */
 html.modern.hell { --bg: #f6f6f6; --bg2: #ededed; --bg3: #e3e3e3; --f-4: #dadada; --linie: #dedede; --text: #221e18; --weiss: #15120e; --leise: #7e7a75; --sehrleise: #adaaa6; --akzent: #221e18; --creme: #221e18; --auf-creme: #f6f6f6; --k-rand-hover: #d1d1d1; --k-rand-an: #bababa; }
@@ -225,3 +231,9 @@ html.modern.hell :is(.chat-modi, .kette-modi, .s-formate, .anzahl-knoepfe, [id="
 .hell .ek-punkt { background: #0000002e; }
 .hell .ek-punkt.an { background: #ffffff8c; }
 .hell .ek-modell:hover, .hell .ek-modell:focus-visible { color: #1d1c1a; }
+/* Orbit-Knopf (Effort-Karte) und Mini-Mond im Modell-Knopf */
+.hell .ek-orbit:hover { background: #0000000f; color: #1c1c1e; }
+.hell .ek-orbit.an, .hell .orbit-mini, .hell .ek-orbit-info.an { color: #0a66d6; }
+.hell .ek-orbit.an { background: #0a84ff1f; }
+.hell .ek-orbit.start::after { box-shadow: 0 0 0 2px #0a84ff; }
+.hell .ek-orbit-info.fehler { color: #c62828; }

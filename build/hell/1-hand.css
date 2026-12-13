@@ -21,3 +21,9 @@ html.modern.hell :is(.chat-modi, .kette-modi, .s-formate, .anzahl-knoepfe, [id="
 .hell .ek-punkt { background: #0000002e; }
 .hell .ek-punkt.an { background: #ffffff8c; }
 .hell .ek-modell:hover, .hell .ek-modell:focus-visible { color: #1d1c1a; }
+/* Orbit-Knopf (Effort-Karte) und Mini-Mond im Modell-Knopf */
+.hell .ek-orbit:hover { background: #0000000f; color: #1c1c1e; }
+.hell .ek-orbit.an, .hell .orbit-mini, .hell .ek-orbit-info.an { color: #0a66d6; }
+.hell .ek-orbit.an { background: #0a84ff1f; }
+.hell .ek-orbit.start::after { box-shadow: 0 0 0 2px #0a84ff; }
+.hell .ek-orbit-info.fehler { color: #c62828; }

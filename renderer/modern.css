@@ -1,6 +1,6 @@
 /* ========== Design "Modern" ==========
    Erzeugt von build/modern-block.js – NICHT von Hand ändern.
-   Hand-Teile: build/modern/*.css · Raster: 648 Regeln aus style.css auf das Größen-System gerundet.
+   Hand-Teile: build/modern/*.css · Raster: 651 Regeln aus style.css auf das Größen-System gerundet.
    Schrift 11/13/15/20/28 · Ecken 8/12/16/Pille · Abstände 2/4/8/12/16/24/32 */
 
 /* ---------- 0-system.css ---------- */
@@ -685,6 +685,9 @@ html.modern .stats-name { gap: 8px; }
 html.modern .stats-name .cw-marke { padding: 0 8px; font-size: 11px; }
 html.modern .stats-kopf-rechts { gap: 8px; }
 html.modern .stats-reset { padding: 0 12px; border-radius: 999px; font: 500 13px var(--sans); }
+html.modern .ek-orbit { padding: 0; border-radius: 999px; }
+html.modern .ek-orbit.start::after { border-radius: 999px; }
+html.modern .ek-orbit-info { font: 500 11px/14px var(--sans); }
 
 /* ---------- Bedienelemente (aus den Listen in bedien-block.js) ---------- */
 /* 1 Klick-Knopf: Pille 36, weich gefüllt · Hauptaktion creme · Gefahr rot getönt */

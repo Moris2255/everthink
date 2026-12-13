@@ -1343,7 +1343,7 @@ ipcMain.handle('pty:spawn', async (_e, o) => {
     geplant = true;
     setTimeout(() => { sende('pty:data', id, puffer); puffer = ''; geplant = false; }, 8);
   });
-  p.onExit(({ exitCode }) => { laufEnde(); compactPunkt.delete(tab); tabKontext.delete(tab); ptys.delete(id); blase.weg(tab); aktivitaet.delete(tab); tabDateienWeg(tab); setTimeout(() => sende('pty:exit', id, exitCode), 20); });
+  p.onExit(({ exitCode }) => { laufEnde(); orbit.weg(tab); compactPunkt.delete(tab); tabKontext.delete(tab); ptys.delete(id); blase.weg(tab); aktivitaet.delete(tab); tabDateienWeg(tab); setTimeout(() => sende('pty:exit', id, exitCode), 20); });
   ptys.set(id, p);
   blase.werkzeug(tab, o.tool);
   if (o.model) cfg.defaultModel = o.model;
@@ -1352,14 +1352,14 @@ ipcMain.handle('pty:spawn', async (_e, o) => {
   speichereConfig();
   return { id, tab, cwd, fehlt };
 });
-ipcMain.on('pty:write', (_e, id, d) => { const p = ptys.get(id); if (p) { p.write(d); blase.eingabe('t' + id, d); eingabeMerken('t' + id, d); } });
+ipcMain.on('pty:write', (_e, id, d) => { const p = ptys.get(id); if (p) { p.write(d); blase.eingabe('t' + id, d); eingabeMerken('t' + id, d); orbit.eingabe('t' + id, d); } });
 ipcMain.on('pty:resize', (_e, id, c, r) => { const p = ptys.get(id); if (p && c > 0 && r > 0) try { p.resize(c, r); } catch {} });
 // ganzen Baum beenden: manche Werkzeuge (z. B. Cline) laufen sonst nach dem Wechsel im Hintergrund weiter
 function ptyWeg(p) {
   try { execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 5000 }); } catch {}
   try { p.kill(); } catch {}
 }
-ipcMain.on('pty:kill', (_e, id) => { const p = ptys.get(id); if (p) { ptys.delete(id); ptyWeg(p); } blase.weg('t' + id); aktivitaet.delete('t' + id); tabDateienWeg('t' + id); });
+ipcMain.on('pty:kill', (_e, id) => { const p = ptys.get(id); if (p) { ptys.delete(id); ptyWeg(p); } orbit.weg('t' + id); blase.weg('t' + id); aktivitaet.delete('t' + id); tabDateienWeg('t' + id); });
 
 // ---------- Mehrere Agents: Zustand je Agent (Agent-Leiste, Aufleuchten) und die Bridge zwischen ihnen ----------
 // Arbeitet ein Agent? Der Proxy weiss es genau (Anfragen mit Werkzeugen, blase.js). Ohne Proxy (z. B. Codex mit
@@ -1447,12 +1447,72 @@ const bruecke = require('./bruecke').erstellen({
   test: !!process.env.GLOWLINE_TEST,
 });
 agenten.setzeBruecke(bruecke);
+
+// ---------- Orbit: Agent verbessert in Runden, ein getrennter Pruefer entscheidet, wann es reicht (orbit.js) ----------
+// Pruefer (Settings → Agents → Orbit reviewer): lokal (Standard, kostet nichts), Claude-Abo (claude -p, Sonnet) oder API-Schluessel
+const orbit = require('./orbit').erstellen({
+  lesen: (tab, n) => fensterJs(`brueckeLesen(${JSON.stringify(tab)}, ${+n || 120})`),
+  zustellen: (tab, t) => fensterJs(`orbitZustellen(${JSON.stringify(tab)}, ${JSON.stringify(t)})`),
+  ordner: (tab) => (agentListe.find((a) => a.tab === tab) || {}).cwd || cfg.lastDir || HOME,
+  pruefen: (x) => (orbitPrueferTest ? orbitPrueferTest(x) : orbitPruefen(x)),
+  melden: (z) => sende('orbit', z),
+  test: !!process.env.GLOWLINE_TEST,
+});
+let orbitPrueferTest = null; // nur im Selbsttest: erfundener Pruefer
+const istLokal = (id) => /^(ollama|lmstudio|stern),/.test(String(id || ''));
+async function orbitLokalModell(tab) {
+  const a = agentListe.find((x) => x.tab === tab);
+  if (a && istLokal(a.model)) return a.model; // dasselbe Modell wie der Agent: kein zweites Modell im Grafikspeicher
+  if (istLokal(cfg.defaultModel)) return cfg.defaultModel;
+  const l = await modellListe(false);
+  const alle = [...(l.lmstudio.models || []), ...(l.ollama.models || [])];
+  const m = alle.find((x) => x.loaded) || alle[0];
+  if (!m) throw new Error('No local model found – pick another reviewer in Settings → Agents');
+  return m.id;
+}
+const ORBIT_API = [['anthropic', /sonnet/i], ['openai', /^gpt-?\d/i], ['gemini', /pro/i], ['openrouter', /^(anthropic\/claude.*sonnet|openai\/gpt-?\d|google\/gemini.*pro)/i], ['deepseek', /reason|chat/i], ['xai', /grok/i], ['mistral', /large/i], ['groq', /./]];
+async function orbitApiModell() {
+  for (const [id, gern] of ORBIT_API) {
+    if (!konten.schluessel(konten.WOLKEN[id].key)) continue;
+    const l = await konten.anbieterModelle(id).catch(() => []);
+    const m = l.find((x) => gern.test(x.model)) || l[0];
+    if (m) return id + ',' + m.model;
+  }
+  throw new Error('No API key connected – add one in Settings → Models → Accounts, or pick another reviewer');
+}
+// Claude-Abo: eine einzelne Antwort ueber claude -p (Sonnet schont das Opus-Limit), ohne Werkzeuge, MCP und Projektdateien
+function claudeDrucken(text, signal) {
+  return new Promise((ok, nein) => {
+    const env = { ...process.env };
+    for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY']) delete env[k];
+    const p = spawn('claude', ['-p', '--model', 'sonnet', '--output-format', 'text', '--no-session-persistence', '--safe-mode', '--strict-mcp-config'], { shell: true, cwd: os.tmpdir(), env, windowsHide: true });
+    let aus = '', fehler = '';
+    const stopp = () => { try { execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 5000 }); } catch {} };
+    const zeit = setTimeout(() => { stopp(); nein(new Error('The Claude subscription reviewer took too long')); }, 6 * 60000);
+    if (signal) signal.addEventListener('abort', () => { clearTimeout(zeit); stopp(); nein(new Error('aborted')); }, { once: true });
+    p.stdout.on('data', (d) => { aus += d; });
+    p.stderr.on('data', (d) => { fehler += d; });
+    p.on('error', (e) => { clearTimeout(zeit); nein(new Error('Claude Code not found: ' + e.message)); });
+    p.on('close', (code) => { clearTimeout(zeit); code === 0 ? ok(aus) : nein(new Error((fehler || aus || 'claude -p failed').trim().slice(-300))); });
+    p.stdin.end(text);
+  });
+}
+async function orbitPruefen({ tab, system, text, signal }) {
+  const art = cfg.orbitPruefer || 'lokal';
+  if (art === 'abo') return { text: await claudeDrucken(system + '\n\n' + text, signal), modell: 'Claude Sonnet (subscription)' };
+  const id = art === 'api' ? await orbitApiModell() : await orbitLokalModell(tab);
+  const r = await messTab.run('orbit', () => streameChat(chatZiel(id), system, [{ role: 'user', content: text }], { signal, maxTokens: 16000 }));
+  return { text: r.text, modell: id };
+}
+ipcMain.handle('orbit:setzen', (_e, tab, an) => orbit.setzen(String(tab), !!an));
+ipcMain.handle('orbit:stand', () => orbit.stand());
 // Zustand ans Fenster schicken, wenn er sich aendert; braucht ein Agent dich und Glowline ist hinten: Taskleiste blinkt
 let letzterZustand = '', fragenVorher = 0;
 setInterval(() => {
   const z = {};
   for (const id of ptys.keys()) {
     const tab = 't' + id, x = agentZustand(tab), w = bruecke.wartend(tab);
+    orbit.takt(tab, x);
     z[tab] = w ? { ...x, wartend: w } : x;
   }
   const s = JSON.stringify(z);
@@ -3692,6 +3752,69 @@ async function testLauf(ordner) {
       await js(`Object.assign(cfg, ${JSON.stringify({ effort: alt.effort, ultracode: alt.ultracode, autocompact: alt.autocompact, lmKontext: alt.lmKontext })}); 1`);
       console.log('C2', aufOk && setzOk && ultraOk && startOk && leerOk && toolOk && einst === 'an' ? 'ok' : 'FEHLT', JSON.stringify({ aufOk, ep, auf, setzOk, gesetzt, ultraOk, pixel, u, startOk,
         teile: [/--effort xhigh/.test(zC), einstC.ultracode, /model_reasoning_effort=''xhigh''/.test(zX), (/model_auto_compact_token_limit=\d+/.exec(zX) || [''])[0], /--effort/.test(b2.args[b2.args.length - 1]), b2.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, compactPunkt.get('t93')], pct: b.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, punkt91: compactPunkt.get('t91'), zX: zX.slice(-160), b2pct: b2.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, leerOk, zuFrueh, ipcOk, sofort, wartetBeiAnfrage, tb, toolOk, codex, oc, einst }));
+    }
+    if (was.includes('orbit')) {
+      // Orbit: Motor mit erfundenem Pruefer (Plateau, gut genug, Fehler, eigene Eingabe ignorieren), dann Knopf + Animation + Settings
+      const O = require('./orbit');
+      const motor = async (noten, { wirft } = {}) => {
+        const zust = [], fragen = [];
+        let arbeit = false, k = 0;
+        const m = O.erstellen({ test: true, lesen: () => 'screen text', ordner: () => app.getPath('userData'), melden: () => {},
+          zustellen: (tab, t) => { zust.push(t); arbeit = true; setTimeout(() => { arbeit = false; }, 250); return true; },
+          pruefen: async ({ text }) => { fragen.push(text); if (wirft) throw new Error('kein Modell'); const n = noten[Math.min(k++, noten.length - 1)]; return { text: typeof n === 'string' ? n : JSON.stringify(n), modell: 'test' }; } });
+        m.setzen('t71', true);
+        m.eingabe('t71', 'Build a sna'); m.eingabe('t71', 'kx\x7fe game'); m.eingabe('t71', '\r');
+        arbeit = true; setTimeout(() => { arbeit = false; }, 300);
+        const t0 = Date.now();
+        while (Date.now() - t0 < 15000 && (m.stand().t71 || {}).an) { m.takt('t71', { art: arbeit ? 'arbeitet' : 'ruhe' }); if (zust.length === 1 && !m._x) { m._x = 1; m.eingabe('t71', 'ignore me\r'); } await warte(100); }
+        return { s: m.stand().t71, zust, fragen, aufgabe: m._tabs.get('t71').aufgabe };
+      };
+      const a = await motor([{ score: 5, done: false, problems: ['no score display'], next: 'add a score' }, { score: 7, problems: [] }, { score: 7 }, { score: 6 }]);
+      const b = await motor(['<think>hmm {x}</think> Verdict: {"score": 9, "done": true, "problems": [],}']);
+      const c = await motor([], { wirft: true });
+      const motorOk = a.s.phase === 'fertig' && a.s.text === 'Done · no more progress (7/10 after 4 rounds)' && a.zust.length === 3 && /^Orbit · round 2: .*5\/10/.test(a.zust[0]) && /- no score display/.test(a.zust[0]) && /Next: add a score/.test(a.zust[0])
+        && a.aufgabe === 'Build a snake game' && /TASK \(what the user asked for\):\nBuild a snake game/.test(a.fragen[1]) && /round 1: 5\/10 – no score display/.test(a.fragen[1])
+        && b.s.text === 'Done · 9/10 after 1 round' && !b.zust.length && c.s.phase === 'fehler' && /kein Modell/.test(c.s.text) && !c.s.an;
+      // echte Verdrahtung: Tab t77 mit Proxy-Zustand (blase), Zustellen ins Fenster abgefangen, erfundener Pruefer
+      await js(`window.__oz = []; window.__ozAlt = orbitZustellen; orbitZustellen = (t, x) => (window.__oz.push(t + ' ' + x), true); window.__s = sitzung; sitzung = { tool: 'claude', kennung: 't77', beendet: false, id: null, model: 'ollama,test:1b' }; schliesseMenues(); effortFenster(); 1`);
+      await warte(400);
+      const knopf = JSON.parse(await js(`JSON.stringify({ da: !!$('#ek-leiste .ek-orbit'), an: $('#ek-leiste .ek-orbit').classList.contains('an'), h: $('#ek-leiste .ek-orbit').getBoundingClientRect().height, mini: $('#orbit-mini') ? $('#orbit-mini').classList.contains('versteckt') : 'fehlt' })`));
+      await bild('orbit-aus');
+      await js(`$('#ek-leiste .ek-orbit').click()`); await warte(350);
+      const start = JSON.parse(await js(`JSON.stringify({ an: $('#ek-leiste .ek-orbit').classList.contains('an'), start: $('#ek-leiste .ek-orbit').classList.contains('start'), info: ($('#ek-leiste .ek-orbit-info') || {}).textContent, mini: $('#orbit-mini').classList.contains('versteckt') })`));
+      await bild('orbit-start');
+      await warte(1800);
+      await bild('orbit-an');
+      let noten = [{ score: 6, problems: ['too slow'], next: 'make it faster' }, { score: 9, done: true }], nk = 0;
+      orbitPrueferTest = async () => { await warte(600); return { text: JSON.stringify(noten[Math.min(nk++, 1)]), modell: 'test' }; };
+      ptys.set(77, { fake: true, write() {} });
+      orbit.eingabe('t77', 'Make the game better\r');
+      const T = blase.tab('t77');
+      T.seit = Date.now(); T.laeuft = 1; await warte(1200); T.laeuft = 0; T.seit = 0;
+      let runde2 = null; const t1 = Date.now();
+      while (Date.now() - t1 < 12000) {
+        const s = orbit.stand().t77 || {};
+        if (s.phase === 'arbeitet' && s.runde === 2 && !runde2) {
+          await warte(300);
+          runde2 = await js(`($('#ek-leiste .ek-orbit-info') || {}).textContent`); await bild('orbit-runde2');
+          T.seit = Date.now(); T.laeuft = 1; await warte(1200); T.laeuft = 0; T.seit = 0;
+        }
+        if (s.phase === 'fertig') break;
+        await warte(200);
+      }
+      await warte(400);
+      const ende = JSON.parse(await js(`JSON.stringify({ oz: window.__oz, info: ($('#ek-leiste .ek-orbit-info') || {}).textContent, an: $('#ek-leiste .ek-orbit').classList.contains('an'), mini: $('#orbit-mini').classList.contains('versteckt') })`));
+      await bild('orbit-fertig');
+      orbitPrueferTest = null; ptys.delete(77); blase.weg('t77'); orbit.weg('t77');
+      await js(`orbitZustellen = window.__ozAlt; schliesseMenues(); sitzung = window.__s; 1`);
+      const flussOk = start.an && start.start && start.info === 'Orbit on · send your task' && !start.mini && runde2 === 'Round 2 · working · last 6/10'
+        && ende.oz.length === 1 && /^t77 Orbit · round 2: .*6\/10.*\n- too slow\nNext: make it faster$/s.test(ende.oz[0]) && ende.info === 'Done · 9/10 after 2 rounds' && !ende.an && ende.mini;
+      // Settings: eine Zeile "Orbit reviewer" mit Local / Claude subscription / API key, Standard lokal
+      await js(`oeffneEinstellungen('agenten')`); await warte(600);
+      const einst = await js(`(() => { const s = document.querySelector('.einst-orbit select'); return s ? s.value + '|' + [...s.options].map((o) => o.textContent).join(',') : 'fehlt'; })()`);
+      await js(`schliesseBib()`);
+      const ok = motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
+      console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
     }
     if (was.includes('statsneu')) {
       // Most used models: kurze Namen, Sterne mit Namen, orange Uncensored; Reset (zweimal klicken) setzt nur die Modelle auf 0

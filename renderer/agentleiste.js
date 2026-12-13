@@ -158,6 +158,14 @@ function tabBefehl(tab, text, info) {
   if (info) hinweis(`${a.name}: ${info}`);
   return true;
 }
+// Orbit schickt die Kritik des Pruefers als naechste Nachricht (wie eingefuegt, dann Enter) – ohne Meldung
+function orbitZustellen(tab, text) {
+  const a = agentMitKennung(tab);
+  if (!a || !a.sitzung || a.sitzung.beendet) return false;
+  a.term.paste(a.term.modes.bracketedPasteMode ? text : text.replace(/\s*\n\s*/g, ' '));
+  setTimeout(() => { if (a.sitzung && a.sitzung.kennung === tab && !a.sitzung.beendet) window.api.write(a.sitzung.id, '\r'); }, 250);
+  return true;
+}
 function brueckeZustellen(tab, text, von) {
   const a = agentMitKennung(tab);
   if (!a || !a.sitzung || a.sitzung.beendet) return false;

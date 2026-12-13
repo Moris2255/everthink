@@ -743,13 +743,13 @@ function effZeichne() {
   $('#kp-ultra').classList.toggle('an', ultra);
   $('#kontext-pop').classList.toggle('ultra', ultra);
   $('#ek-leiste').replaceChildren(effortKarte({ namen: stufen.map((x) => EFF_NAMEN[x]), i: ultra ? stufen.length - 1 : stufen.indexOf(w), titel: ultra ? 'Ultra Code' : '',
-    infos: stufen.map((x) => EFF_INFO[x]), modell: $('#modell-name').textContent || 'Model', wahl: (j) => effSetzen(stufen[j]), zuModell: modellFenster }));
+    infos: stufen.map((x) => EFF_INFO[x]), modell: $('#modell-name').textContent || 'Model', wahl: (j) => effSetzen(stufen[j]), zuModell: modellFenster, orbit: orbitFuerKarte() }));
   try { zeichneLeiste(); } catch {} // Effort neben dem Modellnamen in der Leiste
 }
 // Effort-Karte im ChatGPT-Look (Leiste + Cowork): oben die Stufe (blau), darunter das Modell mit › (Klick = Modellwahl),
 // unten eine Spur mit Punkten je Stufe und weissem Knopf – ziehen, tippen oder Pfeiltasten; rastet auf der naechsten Stufe ein.
 // namen: Stufen-Namen, i: aktuelle Stufe, modell: Text unter dem Titel, wahl(j): Stufe gewaehlt, zuModell(): Modellwahl oeffnen
-function effortKarte({ namen, i, modell, titel, wahl, zuModell, infos }) {
+function effortKarte({ namen, i, modell, titel, wahl, zuModell, infos, orbit }) {
   const n = namen.length, k = elem('div', 'ek');
   const t = elem('b', 'ek-titel', titel || namen[i]);
   const m = elem('span', 'ek-modell' + (zuModell ? '' : ' still'));
@@ -802,8 +802,59 @@ function effortKarte({ namen, i, modell, titel, wahl, zuModell, infos }) {
     fertig(Math.max(0, Math.min(n - 1, jetzt + d)));
   });
   k.append(t, m, spur);
+  if (orbit) orbitTeile(k, orbit);
   return k;
 }
+// ---------- Orbit (orbit.js in main): der Agent verbessert sein Ergebnis in Runden, ein getrennter Pruefer entscheidet ----------
+// Schalter = runder Knopf oben rechts in der Effort-Karte (Planet, Bahn, kleiner Mond). An: der Mond kreist. Nur fuer Agent-Tabs.
+const ORBIT_SVG = '<svg class="orbit-ikon" viewBox="0 0 36 36" aria-hidden="true"><circle class="o-bahn" cx="18" cy="18" r="10"/><circle class="o-planet" cx="18" cy="18" r="4.6"/><g class="o-mond"><circle cx="28" cy="18" r="2.6"/></g></svg>';
+let orbitStaende = {}, orbitStartTab = null;
+const orbitTab = () => (sitzung && !sitzung.beendet && sitzung.kennung && sitzung.tool && sitzung.tool !== 'shell' ? sitzung.kennung : null);
+const ORBIT_PRUEFER = { lokal: 'a local model', abo: 'your Claude subscription', api: 'your API key' };
+function orbitFuerKarte() {
+  const tab = orbitTab();
+  return tab ? { tab, o: orbitStaende[tab] || null } : null;
+}
+function orbitInfo(o) {
+  if (!o) return '';
+  if (!o.an) return o.text || '';
+  if (o.phase === 'bereit') return 'Orbit on · send your task';
+  if (o.phase === 'prueft') return `Round ${o.runde} · reviewing…`;
+  return `Round ${o.runde} · working` + (o.score != null ? ` · last ${o.score}/10` : '');
+}
+function orbitTeile(k, { tab, o }) {
+  const an = !!(o && o.an);
+  k.classList.add('mit-orbit');
+  const b = elem('button', 'ek-orbit klein' + (an ? ' an' : '') + (an && orbitStartTab === tab ? ' start' : ''));
+  b.innerHTML = ORBIT_SVG;
+  b.setAttribute('aria-pressed', String(an));
+  b.setAttribute('aria-label', 'Orbit');
+  b.title = an ? 'Orbit is on – click to stop'
+    : `Orbit – the agent keeps improving its result; a separate reviewer (${ORBIT_PRUEFER[cfg.orbitPruefer || 'lokal']}) decides when it’s good enough. Settings → Agents picks the reviewer`;
+  b.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    orbitStartTab = an ? null : tab;
+    const z = await window.api.orbitSetzen(tab, !an);
+    if (z) orbitStaende[tab] = z; else delete orbitStaende[tab];
+    effZeichne(); orbitMini();
+    if (!an) setTimeout(() => { if (orbitStartTab === tab) { orbitStartTab = null; document.querySelectorAll('.ek-orbit.start').forEach((x) => x.classList.remove('start')); } }, 1600);
+  });
+  k.prepend(b);
+  const info = orbitInfo(o);
+  if (info) k.append(elem('small', 'ek-orbit-info' + (o && o.phase === 'fehler' ? ' fehler' : o && o.an ? ' an' : ''), info));
+}
+// kleiner kreisender Mond im Modell-Knopf, solange Orbit im sichtbaren Tab laeuft
+function orbitMini() {
+  const c = $('#modell-chip');
+  if (!c) return;
+  let m = $('#orbit-mini');
+  if (!m) { m = elem('span', 'orbit-mini versteckt'); m.id = 'orbit-mini'; m.innerHTML = ORBIT_SVG; $('#modell-name').before(m); }
+  const tab = orbitTab(), o = tab && orbitStaende[tab];
+  m.classList.toggle('versteckt', !(o && o.an));
+  m.title = o && o.an ? orbitInfo(o) : '';
+}
+window.api.onOrbit((z) => { orbitStaende = z || {}; orbitMini(); if (!$('#effort-pop').classList.contains('versteckt')) effZeichne(); });
+window.api.orbitStand().then((z) => { orbitStaende = z || {}; orbitMini(); }).catch(() => {});
 // Effort hat ein eigenes Feld in der Leiste und ein eigenes Fenster: Stufen als Liste mit kurzer Erklaerung, darunter Ultra Code
 const EFF_INFO = { minimal: 'Almost no thinking – fastest', low: 'Short thinking – quick answers', medium: 'Balanced speed and depth',
   high: 'Thinks carefully before it answers', xhigh: 'Thinks longer for hard tasks', max: 'Deepest thinking – slowest' };
@@ -1064,6 +1115,7 @@ const EINST_IKON = {
   'Agents work together': '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
   'Context for LM Studio models': '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
   'Compact while idle': '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+  'Orbit reviewer': '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><circle cx="20" cy="12" r="1.6" fill="currentColor"/>',
   'Let Claude use Glowline': '<path d="M4 3l7 17 2.5-7.5L21 10z"/>',
   'Glowline Brain': '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
 };
@@ -1292,6 +1344,10 @@ function zeichneEinstellungen() {
     zeile('Compact while idle', ['Summarizes full agents before you need them', 'When a Claude Code agent is done and its context is nearly full, Glowline summarizes it right away – so your next message doesn’t wait for it'],
       anAus('leerlaufCompact', 'an', 'aus', ![false, 'aus'].includes(cfg.leerlaufCompact),
         (n) => n ? 'Idle agents get compacted before you need them' : 'Agents compact only when they have to')).classList.add('einst-leerlauf');
+    // Orbit (Knopf in der Effort-Karte): wer prueft, ob das Ergebnis gut genug ist – ein anderes Modell als der Agent
+    zeile('Orbit reviewer', ['Who checks the work in Orbit mode', 'Orbit (the planet button on the Effort card): the agent keeps improving its result and a separate reviewer decides when it’s good enough. Local costs nothing; the Claude subscription uses Sonnet and counts against your limits; API uses your first connected key'],
+      auswahl('orbitPruefer', [['lokal', 'Local model'], ['abo', 'Claude subscription'], ['api', 'API key']], ['lokal', 'abo', 'api'].includes(cfg.orbitPruefer) ? cfg.orbitPruefer : 'lokal',
+        (n) => `Orbit reviewer: ${n}`)).classList.add('einst-orbit');
 
     // Glowline steuern (MCP): Claude darf das Fenster sehen und bedienen – aus, bis man es einschaltet
     {
@@ -3109,6 +3165,7 @@ const vor = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? `${s}s ag
 const schoeneSkala = (v) => { for (const x of [50, 100, 150, 200, 300, 400, 500, 1000]) if (v <= x) return x; return Math.ceil(v / 500) * 500; };
 
 function zeichneLeiste() {
+  try { orbitMini(); } catch {}
   const m = stats.get(aktiveKennung());
   const leiste = $('#leiste');
   const l = hauptLauf(m);

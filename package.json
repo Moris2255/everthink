@@ -1,7 +1,7 @@
 {
   "name": "glowline",
   "productName": "Glowline",
-  "version": "8.1.57",
+  "version": "8.1.58",
   "description": "Glowline - local AI workspace: terminal, chat and studio for local models",
   "author": "Moris2255",
   "license": "MIT",
@@ -46,6 +46,7 @@
       "studio.js",
       "agenten.js",
       "bruecke.js",
+      "orbit.js",
       "steuerung.js",
       "einrichtung.js",
       "erstellen.js",
