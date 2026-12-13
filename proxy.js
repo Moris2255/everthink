@@ -51,6 +51,7 @@ function teileModell(name) {
   return m ? { backend: m[1], model: m[2] } : { backend: null, model: name };
 }
 const istWolke = (b) => WOLKEN_IDS.includes(b);
+const uebersetzer = require('./uebersetzer');
 // Werkzeuge mit eigenem Google-Login (Gemini CLI): Glowline reicht Anfragen samt Login unveraendert durch und misst nur
 const DURCH = { google: 'https://cloudcode-pa.googleapis.com', googleapi: 'https://generativelanguage.googleapis.com' };
 const gemessen = (pfad) => GEMESSEN.has(pfad) || /:(stream)?generateContent$/i.test(pfad);
@@ -281,21 +282,26 @@ class StatsProxy extends EventEmitter {
     // Bubble oben am Bildschirm: arbeitet gerade ein Agent?
     if (st && this.blase) { try { this.blase.start(st, json, pfad); } catch {} }
 
-    let oben;
+    let oben, ueb = null;
     for (let i = 0; ; i++) {
       const v = versuche ? versuche[i] : null;
       const kopfJetzt = { ...kopf };
       const letzter = !versuche || i === versuche.length - 1;
       // in dieser Anfrage gerade gesperrt (z. B. Tageslimit des ganzen Kontos): die anderen Modelle des Anbieters gar nicht erst fragen
       if (v && i > 0 && !letzter && v.wolke !== false && this.kette.gesperrt(v.backend + ',' + v.model)) continue;
-      let ziel;
+      let ziel, koerper = null;
       try {
         if (v) {
           backend = v.backend; model = json.model = v.model;
           // Ollama-eigener Wert (Denken aus) – Cloud-Anbieter kennen ihn nicht
           if (v.wolke !== false && json.reasoning_effort === 'none') delete json.reasoning_effort;
           if (st) { st.backend = backend; st.model = model; }
-          ziel = v.basis ? v.basis + pfad + url.search : zielFuer(backend, kopfJetzt);
+          if (v.uebers) {
+            // Anbieter kann nur OpenAI-Chat: Anfrage uebersetzen, Antwort weiter unten zurueck (Claude Code merkt nichts)
+            delete kopfJetzt['anthropic-version']; delete kopfJetzt['anthropic-beta'];
+            koerper = JSON.stringify(uebersetzer.anfrage(json, v.model, backend));
+            ziel = v.basis ? v.basis + '/v1/chat/completions' : this.wolke(backend, '/v1/chat/completions', kopfJetzt);
+          } else ziel = v.basis ? v.basis + pfad + url.search : zielFuer(backend, kopfJetzt);
         } else ziel = zielFuer(backend, kopfJetzt);
         if (backend === 'lmstudio' && model && req.method === 'POST' && this.vorLm) {
           const ctx = await this.vorLm(model).catch(() => null);
@@ -309,7 +315,7 @@ class StatsProxy extends EventEmitter {
         oben = await holeOhneFrist(ziel, {
           method: req.method,
           headers: kopfJetzt,
-          body: req.method === 'GET' || req.method === 'HEAD' ? undefined : json ? JSON.stringify(json) : roh,
+          body: req.method === 'GET' || req.method === 'HEAD' ? undefined : koerper || (json ? JSON.stringify(json) : roh),
           signal: ac.signal,
         });
       } catch (e) {
@@ -327,11 +333,27 @@ class StatsProxy extends EventEmitter {
         return;
       }
       if (v) this.kette.erfolg(tab, v);
+      if (v && v.uebers) ueb = v;
       break;
     }
 
+    // uebersetzter Anbieter: ganze Antwort ohne Stream umbauen
+    const ctRoh = oben.headers.get('content-type') || '';
+    if (ueb && !ctRoh.includes('event-stream')) {
+      const text = await oben.text().catch(() => '');
+      let j = null;
+      try { j = JSON.parse(text); } catch {}
+      const a = j ? uebersetzer.antwort(j, ueb.model) : null;
+      res.writeHead(a ? 200 : 502, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(a || { type: 'error', error: { type: 'api_error', message: `${ueb.name} sent an answer Glowline could not read` } }));
+      if (st) { if (a) this.verbrauch(st, a.usage); this.beende(st, a ? 'ok' : 'fehler'); }
+      return;
+    }
+    const zurueck = ueb ? uebersetzer.strom(ueb.model) : null;
+
     const rk = {};
     oben.headers.forEach((v, k) => { if (!WEG_ANTWORT.has(k)) rk[k] = v; });
+    if (zurueck) rk['content-type'] = 'text/event-stream; charset=utf-8';
     res.writeHead(oben.status, rk);
     if (!oben.body) { res.end(); if (st) this.beende(st, oben.ok ? 'ok' : 'fehler'); return; }
 
@@ -384,6 +406,7 @@ class StatsProxy extends EventEmitter {
           if (retten.fertig && st) st.gerettet = true;
         }
         if (!istWolke(backend) && !durch && backend !== 'kette') stueck = vollUebersetzen(stueck);
+        if (zurueck) { const t = zurueck.rein(Buffer.from(roh)); if (!t) continue; stueck = Buffer.from(t); }
         schreibe(stueck);
         letzte = Date.now();
         if (ping) ende = (ende + Buffer.from(stueck).toString('latin1')).slice(-4);
@@ -409,6 +432,7 @@ class StatsProxy extends EventEmitter {
     }
     if (ping) clearInterval(ping);
     if (filter && filter.rest) res.write(filter.rest);
+    if (zurueck) { const t = zurueck.schluss(); if (t) { res.write(t); if (st) for (const z of t.split('\n')) if (z.startsWith('data:')) this.ereignis(st, z.slice(5).trim()); } }
     res.end();
     if (!st) return;
     if (!oben.ok) return this.beende(st, 'fehler', fehlerText(ganz) || `HTTP ${oben.status}`);

@@ -3413,7 +3413,7 @@ async function testLauf(ordner) {
       // Cloud-Kette: Anbieter A am Limit (429) -> B antwortet; B faellt aus -> lokaler Notnagel C; alle weg -> 503
       const e = {};
       const http = require('http');
-      const zaehler = { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, g: 0 };
+      const zaehler = { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, g: 0, h: 0, i: 0 };
       const fake = http.createServer((q, r) => {
         const id = q.url.split('/')[1];
         zaehler[id]++;
@@ -3423,6 +3423,17 @@ async function testLauf(ordner) {
           try { e['modell_' + id] = JSON.parse(body).model; e['verlauf_' + id] = JSON.parse(body).messages.length; e['re_' + id] = 'reasoning_effort' in JSON.parse(body); } catch {}
           if (id === 'a') { r.writeHead(429, { 'content-type': 'application/json', 'retry-after': '120' }); return r.end('{"error":{"message":"rate limit"}}'); }
           if (id === 'd') { r.writeHead(400, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"Unrecognized request argument supplied: foo"}}'); }
+          if (id === 'i') { r.writeHead(429, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"Rate limit exceeded: free-models-per-day"}}'); }
+          if (id === 'h') { // nur OpenAI-Chat: Glowline muss Claude Codes Anfrage uebersetzt schicken und die Antwort zurueck
+            e.hPfad = q.url; try { e.hBody = JSON.parse(body); } catch {}
+            r.writeHead(200, { 'content-type': 'text/event-stream' });
+            return r.end('data: {"choices":[{"delta":{"content":"hi from h"}}]}\n\n'
+              + 'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"Bash","arguments":""}}]}}]}\n\n'
+              + 'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"command\\":"}}]}}]}\n\n'
+              + 'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"ls\\"}"}}]}}]}\n\n'
+              + 'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}\n\n'
+              + 'data: {"choices":[],"usage":{"prompt_tokens":1234,"completion_tokens":56}}\n\ndata: [DONE]\n\n');
+          }
           if (id === 'e') { r.writeHead(429, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"Rate limit exceeded: free-models-per-day"}}'); }
           if (id === 'f') { r.writeHead(400, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"API key not valid. Please pass a valid API key."}}'); }
           if (id === 'b' && zaehler.b > 1) { r.writeHead(500, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"down"}}'); }
@@ -3473,6 +3484,21 @@ async function testLauf(ordner) {
       e.get = (await fetch(`http://127.0.0.1:${cfg.port}/s/tK/kette/v1/models`).then((r) => r.status)) !== 503;
       kette.test = [kette.test[0], { backend: 'fa', model: 'm-a', name: 'Provider A', basis: `http://127.0.0.1:${fp}/a` }].slice(1);
       e.alleWeg = (await frage()).startsWith('503|');
+      // Claude Code (/v1/messages): erster Anbieter am Tageslimit -> naechster kann nur OpenAI-Chat (Groq, Mistral …) -> uebersetzt
+      kette.test = [{ backend: 'fi', model: 'm-i', name: 'Provider I', basis: `http://127.0.0.1:${fp}/i` }, { backend: 'fh', model: 'm-h', name: 'Provider H', uebers: true, basis: `http://127.0.0.1:${fp}/h` }];
+      const cc = await fetch(`http://127.0.0.1:${cfg.port}/s/tK/kette/v1/messages?beta=true`, { method: 'POST', headers: { 'content-type': 'application/json', 'anthropic-version': '2023-06-01', 'x-api-key': 'glowline' },
+        body: JSON.stringify({ model: 'kette,auto', max_tokens: 32000, stream: true, system: [{ type: 'text', text: 'You are Claude Code' }],
+          tools: [{ name: 'Bash', description: 'run', input_schema: { $schema: 'x', type: 'object', properties: { command: { type: 'string' } } } }],
+          messages: [{ role: 'user', content: 'list files' }, { role: 'assistant', content: [{ type: 'text', text: 'ok' }, { type: 'tool_use', id: 'toolu_9', name: 'Bash', input: { command: 'pwd' } }] },
+            { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_9', content: 'C:/x' }, { type: 'text', text: 'now ls' }] }] }) });
+      const ccText = await cc.text();
+      const hb = e.hBody || {};
+      e.uebersetzt = cc.status === 200 && zaehler.i === 1 && zaehler.h === 1 && e.hPfad === '/h/v1/chat/completions'
+        && hb.model === 'm-h' && hb.messages.map((m) => m.role).join(',') === 'system,user,assistant,tool,user' && hb.messages[2].tool_calls[0].function.arguments === '{"command":"pwd"}'
+        && hb.messages[3].tool_call_id === 'toolu_9' && hb.tools[0].function.name === 'Bash' && !('$schema' in hb.tools[0].function.parameters) && hb.max_tokens === 32000
+        && /event: message_start/.test(ccText) && /"text_delta","text":"hi from h"/.test(ccText) && /"type":"tool_use","id":"call_1","name":"Bash"/.test(ccText)
+        && /"partial_json":"\{\\"command\\":"/.test(ccText) && /"stop_reason":"tool_use"/.test(ccText) && /"output_tokens":56/.test(ccText) && /event: message_stop/.test(ccText);
+      if (!e.uebersetzt) e.ccText = ccText.slice(0, 1500) + ' | ' + JSON.stringify(hb).slice(0, 600);
       kette.test = null;
       // Ein/Aus: „Cloud chain“ im Modell-Menue nur wenn an
       cfg.kette = { modus: 'aus' };
@@ -3527,7 +3553,7 @@ async function testLauf(ordner) {
       }
       cfg.kette = vorher; kette.melden = altMelden; speichereConfig();
       fake.close();
-      const ok = e.erste === '200|hi from b' && e.kontext && e.hinweis1 && e.zweite === '200|hi from c' && e.aGesperrt && e.hinweis2 && e.dritte === '200|hi from c'
+      const ok = e.uebersetzt && e.erste === '200|hi from b' && e.kontext && e.hinweis1 && e.zweite === '200|hi from c' && e.aGesperrt && e.hinweis2 && e.dritte === '200|hi from c'
         && e.ohneNeuenHinweis && e.vierte === '200|hi from c' && e.vierte2 === '200|hi from c' && e.fehler400 && e.tageslimit && e.schluessel400 && e.ohneNone && e.get && e.alleWeg && e.ausListe && e.ausAntwort && e.anListe && e.zu === '4|0|true|cloud-lokal' && e.seite === '8|4|true|cloud-lokal' && e.keyFeld && e.chip === 'Cloud chain|true' && e.reihenfolge && /^ohneWahl\|[1-9]\d*\|true$/.test(e.mini) && e.miniModus && e.zustand && e.claude;
       console.log('KETTE', ok ? 'ok' : 'FEHLT', JSON.stringify(e));
     }

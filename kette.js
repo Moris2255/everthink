@@ -21,7 +21,9 @@ const WAHL = {
 const OR_GRATIS = 6; // so viele Gratis-Modelle von OpenRouter nacheinander
 // welche Anfragen ein Anbieter versteht (lokal: Ollama / LM Studio koennen alle)
 const PFADE = { anthropic: ['/v1/messages'], openrouter: ['/v1/chat/completions', '/v1/messages'], openai: ['/v1/chat/completions', '/v1/responses'] };
-const pfadPasst = (id, pfad) => (PFADE[id] || ['/v1/chat/completions']).includes(pfad);
+const nativ = (id, pfad) => (PFADE[id] || ['/v1/chat/completions']).includes(pfad);
+// Claude Code (/v1/messages) geht ueberall: wer nur OpenAI-Chat kann, bekommt die Anfrage uebersetzt (uebersetzer.js)
+const pfadPasst = (id, pfad) => nativ(id, pfad) || pfad === '/v1/messages';
 
 const MIN = 60000, STUNDE = 3600000;
 function bisMorgen() {
@@ -89,7 +91,7 @@ class Kette {
     const ids = e.reihenfolge.filter((id) => konten.WOLKEN[id] && e.an(id) && pfadPasst(id, pfad) && !this.gesperrt(id + ',*') && konten.schluessel(konten.WOLKEN[id].key));
     const listen = await Promise.all(ids.map((id) => Promise.race([this.modelle(id).catch(() => []), new Promise((ok) => setTimeout(() => ok([]), 4000))])));
     const aus = [];
-    ids.forEach((id, i) => { for (const m of listen[i]) if (!this.gesperrt(id + ',' + m)) aus.push({ backend: id, model: m, name: konten.WOLKEN[id].name, wolke: true }); });
+    ids.forEach((id, i) => { for (const m of listen[i]) if (!this.gesperrt(id + ',' + m)) aus.push({ backend: id, model: m, name: konten.WOLKEN[id].name, wolke: true, ...(nativ(id, pfad) ? {} : { uebers: true }) }); });
     if (e.modus === 'cloud-lokal') {
       const l = await this.lokal();
       const m = /^(ollama|lmstudio),(.+)$/.exec(l);
