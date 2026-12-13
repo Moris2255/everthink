@@ -6092,8 +6092,8 @@ async function testLauf(ordner) {
     await js(`document.querySelector('#chat-modell').click()`); await warte(900); await bild('c1b-modelle');
     console.log('MODELLMENUE', await js(`(() => { const m = document.querySelector('#chat-modell-menue').getBoundingClientRect(), k = document.querySelector('#chat-modell').getBoundingClientRect();
       return (m.top > k.bottom ? 'unter dem Knopf' : 'UEBER') + ' | rechts ' + Math.round(m.right - k.right) + ' | zeilen ' + document.querySelectorAll('#chat-modell-menue > button').length + ' | leiste ' + getComputedStyle(document.querySelector('#leiste')).display; })()`));
-    await js(`(() => { liste = { ollama: { models: [{ id: 'ollama,gemma4:12b', name: 'gemma4:12b', params: '12B', size: 8.1e9 }] }, lmstudio: { models: [{ id: 'lmstudio,qwen4-35b-a3b', name: 'qwen4-35b-a3b', params: '35B', size: 21e9, loaded: true }, { id: 'lmstudio,text-embedding-nomic', name: 'text-embedding-nomic' }] }, wolke: {} };
-      zeichneModellMenue(); setzeModellMenue(); })()`); await warte(400); await bild('c1c-modelle-liste');
+    await js(`(() => { const sterneAlt = liste && liste.sterne; liste = { ollama: { models: [{ id: 'ollama,gemma4:12b', name: 'gemma4:12b', params: '12B', size: 8.1e9 }] }, lmstudio: { models: [{ id: 'lmstudio,qwen4-35b-a3b', name: 'qwen4-35b-a3b', params: '35B', size: 21e9, loaded: true }, { id: 'lmstudio,text-embedding-nomic', name: 'text-embedding-nomic' }] }, wolke: {} };
+      liste.sterne = sterneAlt; zeichneModellMenue(); setzeModellMenue(); })()`); await warte(400); await bild('c1c-modelle-liste'); // Menue zeigt nur noch die Sterne
     console.log('MODELLLISTE', await js(`[...document.querySelectorAll('#chat-modell-menue > button span')].map((x) => x.textContent).join(' / ')`));
     await js(`document.querySelectorAll('#chat-modell-menue > button')[1].click(); 1`); await warte(300);
     console.log('FEST', await js(`chat.fest + ' | chip: ' + document.querySelector('#chat-chips').textContent + ' | rechts: ' + document.querySelector('#chat-modell').textContent`));
@@ -6122,7 +6122,7 @@ async function testLauf(ordner) {
     // My models: in Settings benannte Modelle stehen allein im Modell-Menue, der Knopf zeigt den Namen
     const mmTest = await js(`(async () => {
       const alt = cfg.coworkModelle; cfg.coworkModelle = [{ name: 'Schnell', id: 'ollama,gemma4:12b' }, { name: '', id: '' }];
-      zeichneModellMenue(); const zeilen = [...document.querySelectorAll('#chat-modell-menue > button > span')].map((s) => s.textContent);
+      zeichneModellMenue(); const zeilen = [...document.querySelectorAll('#chat-modell-menue > button:not(.mm-stern) > span')].map((s) => s.textContent);
       chat.fest = 'ollama,gemma4:12b'; zeichneChat(); const knopf = document.querySelector('#chat-modell b') && document.querySelector('#chat-modell b').textContent;
       oeffneBib('cowork'); await new Promise((r) => setTimeout(r, 1500)); const settings = document.querySelectorAll('#auto-rollen .meine-zeile').length + '|' + !!document.querySelector('#auto-rollen .meine-dazu');
       cfg.coworkModelle = alt; chat.fest = ''; speichereChats(); zeichneChat(); return zeilen.join(',') + '|' + knopf + '|' + settings;
@@ -6133,7 +6133,7 @@ async function testLauf(ordner) {
     await js(`(async () => { window._mmAlt = cfg.coworkModelle; cfg.coworkModelle = [{ name: 'Qwen-4', id: 'ollama,gemma4:12b' }, { name: 'Qwen-4 Uncensored Long Name', id: 'lmstudio,qwen4-35b-a3b' }, { name: 'LFM-3', id: 'ollama,gemma4:12b' }];
       chat.fest = 'ollama,gemma4:12b'; zeichneChat(); document.querySelector('#chat-modell').click(); await new Promise((r) => setTimeout(r, 500)); return 1; })()`);
     await bild('c1j-meine-menue');
-    const mmMenue = await js(`(() => { const m = document.querySelector('#chat-modell-menue'); const r = [...m.children].map((x) => x.textContent.trim()).join(' / ') + '|' + m.querySelectorAll('.m-gruppe').length; schliesseMenues(); cfg.coworkModelle = window._mmAlt; chat.fest = ''; zeichneChat(); return r; })()`);
+    const mmMenue = await js(`(() => { const m = document.querySelector('#chat-modell-menue'); const r = [...m.children].filter((x) => !x.matches('.mm-stern, .mm-linie')).map((x) => x.textContent.trim()).join(' / ') + '|' + m.querySelectorAll('.m-gruppe').length; schliesseMenues(); cfg.coworkModelle = window._mmAlt; chat.fest = ''; zeichneChat(); return r; })()`);
     console.log('MEINE MENUE', /^Qwen-4 \/ Qwen-4 Uncensored Long Name \/ LFM-3\|0$/.test(mmMenue.replace(/✓/g, '')) ? 'ok' : 'FEHLT', mmMenue);
     console.log('MEINE MODELLE', mmTest === 'Schnell|Schnell|2|true' ? 'ok' : 'FEHLT', mmTest);
     // Manual im Antwort-Menue: festes Modell + Thinking-Schalter; Settings "Add model" behaelt den eben getippten Namen

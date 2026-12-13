@@ -180,34 +180,20 @@ function zeichneModellMenue() {
     return m.appendChild(b);
   };
   // kein "Automatic" hier: zurueck zu Auto geht ueber das Antwort-Menue links (Auto/Fast/Code/Think/Manual)
-  // Glowline-Sterne immer ganz oben (Lyra → Sirius, Void nur wenn eingeschaltet); echtes Modell im Tooltip
-  const sterneZeilen = () => {
-    for (const x of sternModelle()) {
-      const b = zeile(null, x.name, x.laedt != null ? x.laedt + ' %' : x.da ? x.rolle : 'Not installed', chat.fest === x.id, () => waehleModell(x.id));
-      b.classList.add('mm-stern');
-      if (!x.da) b.classList.add('mm-fehlt');
-      b.title = x.da ? `${x.info} · ${x.params}` : x.params;
-    }
-  };
+  // nur die Glowline-Sterne (Lyra → Sirius, Void nur wenn eingeschaltet), schlicht: nur Namen, Rolle + echtes Modell im Tooltip;
+  // rechts steht nur etwas, solange ein Stern noch laedt oder fehlt. Darunter die eigenen "My models", sonst nichts.
+  m.classList.add('nur-namen');
+  const sterne = sternModelle();
+  if (!sterne.length) { m.appendChild(elem('div', 'm-gruppe', 'Loading models…')); return; }
+  for (const x of sterne) {
+    const b = zeile(null, x.name, x.laedt != null ? x.laedt + ' %' : x.da ? '' : 'Not installed', chat.fest === x.id, () => waehleModell(x.id));
+    b.classList.add('mm-stern');
+    if (!x.da) b.classList.add('mm-fehlt');
+    b.title = x.da ? `${x.rolle} · ${x.params}` : x.params;
+  }
   const meine = meineModelle().filter((x) => !/^stern,/.test(x.id));
-  if (meine.length) {
-    // eigene Modelle: nur der vergebene Name (der echte Modellname steht im Tooltip), keine Ueberschrift
-    m.classList.add('nur-namen');
-    sterneZeilen();
-    if (sternModelle().length) m.appendChild(elem('div', 'mm-linie'));
-    for (const x of meine) zeile(null, x.name || modellAnzeige(x.id), '', chat.fest === x.id, () => waehleModell(x.id)).title = modellAnzeige(x.id);
-    return;
-  }
-  m.classList.remove('nur-namen');
-  if (!liste) { m.appendChild(elem('div', 'm-gruppe', 'Loading models…')); return; }
-  if (sternModelle().length) { m.appendChild(elem('div', 'm-gruppe', 'Glowline')); sterneZeilen(); }
-  const lokal = sortiere(alleModelle().filter((x) => istLokal(x) && !x.stern && !/embed/i.test(x.id)));
-  const wolke = sortiere(alleModelle().filter((x) => !istLokal(x) && fav().includes(x.id)));
-  for (const [name, l] of [['On your PC', lokal], ['Cloud', wolke]]) {
-    if (!l.length) continue;
-    m.appendChild(elem('div', 'm-gruppe', name));
-    for (const x of l) zeile(null, anzeigeName(x.name).name, [x.params, x.size ? gb(x.size) : null].filter(Boolean).join(' · ') || (x.loaded ? 'loaded' : ''), chat.fest === x.id, () => waehleModell(x.id));
-  }
+  if (meine.length) m.appendChild(elem('div', 'mm-linie'));
+  for (const x of meine) zeile(null, x.name || modellAnzeige(x.id), '', chat.fest === x.id, () => waehleModell(x.id)).title = modellAnzeige(x.id);
 }
 // Menue darunter; passt es unten nicht ins Fenster, darueber. art 'mitte': mittig am Knopf (16 px vom Fensterrand),
 // 'links': linke Kante am Knopf (wie das Zugriffs-Menue der ChatGPT-App), nie links aus der Eingabe-Karte heraus

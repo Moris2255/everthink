@@ -386,7 +386,7 @@ details.denken div { max-height: 220px; overflow-y: auto; padding: 8px 0 0 12px;
 :is(#chat-modus-menue, #chat-zugriff-menue, .s-menue) > button > span b { font-weight: 500; }
 :is(#chat-modus-menue, #chat-zugriff-menue, .s-menue) > button > span small { font-size: 11px; color: var(--sehrleise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :is(#chat-modus-menue, #chat-zugriff-menue, .s-menue) > button.aktuell svg.mm-haken { stroke: var(--weiss); margin-left: auto; }
-#chat-modell-menue { width: 320px; max-height: 360px; overflow-y: auto; scrollbar-width: thin; }
+#chat-modell-menue { width: 320px; max-height: 360px; overflow-y: auto; scrollbar-width: none; } /* keine Leiste: ragte mit ihrem Pfeil ueber die runde Ecke */
 :is(#chat-plus-menue, #chat-modell-menue, #chat-modus-menue, #chat-zugriff-menue, .s-menue) > button { display: flex; align-items: center; gap: 12px; width: 100%; height: 36px; padding: 0 12px; border-radius: var(--k-rund); color: var(--text); font-size: 13px; text-align: left; flex: none; }
 :is(#chat-plus-menue, #chat-modell-menue, #chat-modus-menue, #chat-zugriff-menue, .s-menue) > button:hover { background: var(--bg3); }
 :is(#chat-plus-menue, #chat-modell-menue, #chat-modus-menue, #chat-zugriff-menue, .s-menue) > button svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--leise); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -1415,7 +1415,7 @@ body.durchsicht .raster.mehrere .ag-feld { background: transparent; }
 :is(#chat-modus-menue, .s-menue) .mm-schalter > span small { font-size: 11px; color: var(--sehrleise); }
 
 /* Modell-Menue mit eigenen Namen: schmaler, kein Symbol-Platz links, Name bekommt die ganze Breite */
-#chat-modell-menue.nur-namen { width: 240px; }
+#chat-modell-menue.nur-namen { width: 200px; }
 #chat-modell-menue.nur-namen > button > i.mm-platz:first-child { display: none; }
 #chat-modell-menue.nur-namen > button > span { flex: 1; }
 /* Glowline-Sterne: Trennlinie im Modell-Menue, noch fehlende Sterne leiser, Stand rechts in den Settings */
