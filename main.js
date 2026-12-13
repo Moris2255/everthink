@@ -1469,6 +1469,7 @@ const orbit = require('./orbit').erstellen({
   test: !!process.env.GLOWLINE_TEST,
 });
 let orbitPrueferTest = null; // nur im Selbsttest: erfundener Pruefer
+const ORBIT_CHAT_RUNDEN = 5; // Cowork: eine Antwort braucht weniger Runden als Agent-Arbeit
 const istLokal = (id) => /^(ollama|lmstudio|stern),/.test(String(id || ''));
 async function orbitLokalModell(tab) {
   const a = agentListe.find((x) => x.tab === tab);
@@ -1519,6 +1520,19 @@ async function orbitPruefen({ tab, system, text, signal }) {
 }
 ipcMain.handle('orbit:setzen', (_e, tab, an) => orbit.setzen(String(tab), !!an));
 ipcMain.handle('orbit:stand', () => orbit.stand());
+// Cowork: eine Antwort pruefen (gleicher Pruefer wie im Terminal: Settings → Orbit reviewer)
+ipcMain.handle('orbit:chat', async (_e, { frage, antwort, runde, verlauf }) => {
+  const O = require('./orbit');
+  const text = ['USER MESSAGE:\n' + String(frage || '').slice(0, 8000), `ROUND ${runde} of at most ${ORBIT_CHAT_RUNDEN}.`,
+    (verlauf || []).length ? 'YOUR EARLIER ROUNDS:\n' + verlauf.map((v) => `round ${v.runde}: ${v.score}/10 – ${(v.problems || []).join('; ') || 'no problems listed'}`).join('\n') : '',
+    'ANSWER TO CHECK:\n' + String(antwort || '').slice(0, 24000)].filter(Boolean).join('\n\n');
+  try {
+    const frag = (t) => (orbitPrueferTest ? orbitPrueferTest({ tab: 'chat', system: O.SYSTEM_CHAT, text: t }) : orbitPruefen({ tab: 'chat', system: O.SYSTEM_CHAT, text: t }));
+    let r = await frag(text), u = O.leseUrteil(r && r.text);
+    if (!u) { r = await frag(text + '\n\nAnswer with ONLY the JSON object.'); u = O.leseUrteil(r && r.text); }
+    return u ? { ...u, modell: (r && r.modell) || '' } : { fehler: 'The reviewer gave no usable verdict' };
+  } catch (e) { return { fehler: String((e && e.message) || e).slice(0, 160) }; }
+});
 // Zustand ans Fenster schicken, wenn er sich aendert; braucht ein Agent dich und Glowline ist hinten: Taskleiste blinkt
 let letzterZustand = '', fragenVorher = 0;
 setInterval(() => {
@@ -1569,7 +1583,8 @@ ipcMain.handle('konten:status', () => konten.status());
 ipcMain.handle('konten:setzen', (_e, id, wert) => { konten.setzeSchluessel(id, wert); return konten.status(); });
 ipcMain.on('link:oeffnen', (_e, url) => { if (/^https:\/\/[\w.-]+\//.test(String(url))) shell.openExternal(url); });
 // Ordner fuer neue Dateien: den aus "Choose folder" (ordnerFuer prueft ihn noch mit erlaubterOrt), sonst Desktop
-ipcMain.on('chat:senden', (_e, a) => chatSenden({ ...a, ordner: typeof a.ordner === 'string' && a.ordner ? a.ordner : null }));
+let chatTest = null; // nur im Selbsttest: erfundenes Cowork-Modell
+ipcMain.on('chat:senden', (_e, a) => chatTest ? chatTest(a) : chatSenden({ ...a, ordner: typeof a.ordner === 'string' && a.ordner ? a.ordner : null }));
 // Glowline-Gehirn: Stand (an/aus, Ordner, Obsidian da?), Antwort als Notiz speichern, an/aus, Obsidian installieren
 const gehirnStand = () => { const a = gehirn.aktiv(); return { aktiv: a, notizen: a ? gehirn.anzahlNotizen() : 0, obsidian: gehirn.obsidianStand() }; };
 ipcMain.handle('gehirn:vaults', () => gehirnStand());
@@ -3900,8 +3915,31 @@ async function testLauf(ordner) {
       await js(`oeffneEinstellungen('agenten')`); await warte(600);
       const einst = await js(`(() => { const s = document.querySelector('.einst-orbit select'); return s ? s.value + '|' + [...s.options].map((o) => o.textContent).join(',') : 'fehlt'; })()`);
       await js(`schliesseBib()`);
-      const ok = fehlerStopp && mondOk && motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
-      console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ fehlerStopp, d: d.s.text, mond, motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
+      // Orbit in Cowork: Plus-Menue -> Chip, Antwort wird geprueft (5/10), unsichtbar nachgebessert, dann 9/10 -> nur Frage + Endfassung bleiben
+      const cw = {};
+      {
+        const anfragen = []; let pk = 0;
+        chatTest = (a) => { anfragen.push(a); const n = anfragen.length; setTimeout(() => sende('chat', { id: a.id, text: 'Answer v' + n }), 150); setTimeout(() => sende('chat', { id: a.id, fertig: true }), 350); };
+        orbitPrueferTest = async () => { await warte(300); return { text: JSON.stringify([{ score: 5, problems: ['too vague'], next: 'add an example' }, { score: 9, done: true, problems: [] }][Math.min(pk++, 1)]), modell: 'test' }; };
+        await js(`zeigeWorkspace('chat'); window.__cwm = chat.modus; chat.modus = 'auto'; chat.verlaeufe[chat.modus] = []; zeichneChat(); 1`); await warte(600);
+        await js(`$('#chat-plus').click(); 1`); await warte(300);
+        cw.eintrag = await js(`(() => { const b = [...document.querySelectorAll('#chat-plus-menue button')].find((x) => /Orbit/.test(x.textContent)); if (!b) return false; b.click(); return true; })()`); await warte(300);
+        cw.chip = await js(`!!document.querySelector('#chat-chips .cw-orbit') && chat.orbit === true`);
+        await bild('orbit-cowork-an');
+        cw.vor = await js(`JSON.stringify({ modus: chat.modus, laeuft: chat.laeuft, model: chatModell(), fest: chat.fest })`);
+        await js(`$('#chat-text').value = 'Explain recursion'; sendeChat(); 1`);
+        const t0 = Date.now(); let gesehen = false;
+        while (Date.now() - t0 < 10000) { await warte(150); const z = await js(`!!chat.orbitLauf`); if (z) gesehen = true; if (gesehen && !z) break; }
+        await warte(300);
+        cw.stand = JSON.parse(await js(`JSON.stringify({ sicht: verlauf().map((n) => n.role + ':' + n.content.slice(0, 40)), info: (verlauf().slice(-1)[0] || {}).orbitText, an: !!chat.orbit, lauf: !!chat.orbitLauf, dom: document.querySelectorAll('#chat-verlauf .nachricht').length, zeile: !!document.querySelector('#chat-verlauf .cw-orbit-info') })`));
+        cw.zweite = anfragen.length === 2 && anfragen[1].nachrichten.some((m) => /A separate reviewer checked your answer – 5\/10/.test(JSON.stringify(m.content))) && anfragen[1].nachrichten.some((m) => m.role === 'assistant' && /Answer v1/.test(JSON.stringify(m.content)));
+        await bild('orbit-cowork-fertig');
+        cw.ok = cw.eintrag && cw.chip && cw.zweite && JSON.stringify(cw.stand.sicht) === '["user:Explain recursion","assistant:Answer v2"]' && cw.stand.info === 'Orbit · 9/10 after 2 rounds' && !cw.stand.an && !cw.stand.lauf && cw.stand.dom === 2 && cw.stand.zeile;
+        chatTest = null; orbitPrueferTest = null;
+        await js(`chat.verlaeufe[chat.modus] = []; chat.modus = window.__cwm || chat.modus; zeichneChat(); zeigeTerminal(); 1`);
+      }
+      const ok = cw.ok && fehlerStopp && mondOk && motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
+      console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ cw, fehlerStopp, d: d.s.text, mond, motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
     }
     if (was.includes('statsneu')) {
       // Most used models: kurze Namen, Sterne mit Namen, orange Uncensored; Reset (zweimal klicken) setzt nur die Modelle auf 0
@@ -4229,6 +4267,108 @@ async function testLauf(ordner) {
       for (const s of alle) for (const e of s.raus) if (!(MODERN ? e.h === (/klein\b/.test(e.n) ? 28 : 36) && (e.rund === '999px' || (e.tag === 'INPUT' && e.rund === '12px')) : e.h === (/klein\b/.test(e.n) ? 26 : 30) && e.rund === '8px') && !ERLAUBT.test(e.n)) falsch.set(e.n + ' h' + e.h + ' r' + e.rund, s.wo);
       console.log('KNOPFCHECK', falsch.size ? 'FEHLT' : 'ok', alle.reduce((n, s) => n + s.raus.length, 0) + ' Elemente auf ' + alle.length + ' Seiten', JSON.stringify([...falsch]));
 
+    }
+    if (was.includes('mitte')) {
+      // MITTE: jeder sichtbare Knopf auf allen Seiten und in allen Menues – sitzt sein Inhalt (Text + Symbol) mittig?
+      // Zeilen mit Knoepfen, die erst beim Drueberfahren kommen (Load, ☆ …), werden echt mit der Maus angefahren.
+      const zoom = win.webContents.getZoomFactor();
+      const MISS = `(wurzelSel, wo) => {
+        const raus = [];
+        const sichtbar = (e) => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false; let x = e; while (x && x.nodeType === 1) { const st = getComputedStyle(x); if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity === 0) return false; x = x.parentElement; } return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+        const name = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\\s+/).join('.') : '') + (e.parentElement ? ' in ' + (e.parentElement.id ? '#' + e.parentElement.id : '.' + String(e.parentElement.className || '').split(' ')[0]) : '');
+        const wurzel = wurzelSel ? document.querySelector(wurzelSel) : document;
+        if (!wurzel) return raus;
+        for (const e of wurzel.querySelectorAll('button, .chip, [role=button]')) {
+          if (!sichtbar(e)) continue;
+          const r = e.getBoundingClientRect();
+          if (r.height > 60 || r.width < 12) continue; // Karten/Kacheln und Mini-Punkte sind keine Knoepfe in diesem Sinn
+          const st = getComputedStyle(e);
+          const bl = parseFloat(st.borderLeftWidth), br = parseFloat(st.borderRightWidth), bt = parseFloat(st.borderTopWidth), bb = parseFloat(st.borderBottomWidth);
+          const box = { l: r.left + bl, r: r.right - br, t: r.top + bt, b: r.bottom - bb };
+          const teile = [];
+          const lauf = (n) => {
+            for (const c of n.childNodes) {
+              if (c.nodeType === 3) {
+                if (!c.textContent.trim()) continue;
+                const rg = document.createRange(); rg.selectNodeContents(c);
+                for (const q of rg.getClientRects()) if (q.width > 0.5 && q.height > 0.5) teile.push(q);
+              } else if (c.nodeType === 1) {
+                const cs = getComputedStyle(c);
+                if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'absolute' || cs.position === 'fixed' || +cs.opacity === 0) continue;
+                const tag = c.tagName.toLowerCase();
+                if (tag === 'svg' || tag === 'img' || tag === 'canvas' || (!c.childNodes.length && c.getBoundingClientRect().width > 0)) { const q = c.getBoundingClientRect(); if (q.width > 0.5 && q.height > 0.5) teile.push(q); }
+                else lauf(c);
+              }
+            }
+          };
+          lauf(e);
+          if (!teile.length) continue;
+          const u = { l: Math.min(...teile.map((q) => q.left)), r: Math.max(...teile.map((q) => q.right)), t: Math.min(...teile.map((q) => q.top)), b: Math.max(...teile.map((q) => q.bottom)) };
+          const dy = (u.t + u.b) / 2 - (box.t + box.b) / 2;
+          const pl = parseFloat(st.paddingLeft), pr = parseFloat(st.paddingRight);
+          const links = /^(start|left)$/.test(st.textAlign) && !/center/.test(st.justifyContent);
+          const flexStart = /flex|grid/.test(st.display) && !/center|space/.test(st.justifyContent) && !/center/.test(st.placeContent || '');
+          const eng = (u.r - u.l) + pl + pr >= (box.r - box.l) - 3; // Knopf so breit wie sein Inhalt
+          const dx = (u.l + u.r) / 2 - (box.l + box.r) / 2;
+          const pruefX = Math.abs(pl - pr) < 1.5 && r.width <= 200 && (eng || !(links || flexStart));
+          const fehler = [];
+          if (Math.abs(dy) > 2) fehler.push('dy ' + dy.toFixed(1));
+          if (pruefX && Math.abs(dx) > 2) fehler.push('dx ' + dx.toFixed(1));
+          if (u.b > box.b + 1.5 || u.t < box.t - 1.5) fehler.push('ragt raus');
+          if (fehler.length) raus.push({ wo, n: name(e), t: (e.textContent || '').trim().slice(0, 20), f: fehler.join(', '), h: Math.round(r.height), w: Math.round(r.width) });
+        }
+        return raus;
+      }`;
+      const alle = [];
+      let gemessen = 0;
+      const miss = async (wo, wurzel = '') => {
+        const r = JSON.parse(await js(`JSON.stringify((${MISS})(${JSON.stringify(wurzel)}, ${JSON.stringify(wo)}))`));
+        gemessen++; alle.push(...r);
+      };
+      // jede Zeile mit versteckten Knoepfen anfahren (echte Maus), dann nur in dieser Zeile messen
+      const ueberfahre = async (wo, zeilenSel) => {
+        const ziele = JSON.parse(await js(`JSON.stringify([...document.querySelectorAll(${JSON.stringify(zeilenSel)})].map((z, i) => { z.dataset.mitteNr = i; const r = z.getBoundingClientRect(); return r.height > 4 && r.top >= 0 && r.bottom <= innerHeight && [...z.querySelectorAll('button')].some((b) => getComputedStyle(b).display === 'none' || getComputedStyle(b).opacity === '0') ? { i, x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }).filter(Boolean).slice(0, 25))`));
+        for (const z of ziele) {
+          win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(z.x * zoom), y: Math.round(z.y * zoom) }); await warte(120);
+          await miss(wo + ' (hover ' + z.i + ')', `[data-mitte-nr="${z.i}"]`);
+          if (z === ziele[0]) await bild('mitte-' + wo.replace(/[^a-z0-9-]+/gi, '_'));
+        }
+        win.webContents.sendInputEvent({ type: 'mouseMove', x: 2, y: 2 }); await warte(60);
+      };
+      const ZEILEN = '.m-zeile, .mk-zeile, .s-wk, .app-karte, .cli-karte, .konto, .am-zeile, .cw-zeile, .verlauf-zeile, .h-zeile, .ein-zeile, .einst-zeile, .dl-zeile, .menue-zeile';
+      await js(`schliesseMenues(); zeigeTerminal(); 1`); await warte(700);
+      await miss('leiste');
+      // Leisten-Menues
+      for (const [wo, oeffne, wurzel] of [['werkzeuge', `$('#tool-chip').click()`, '#tools'], ['agenten', `$('#tool-chip').click(); klappAuf = 'agenten'; zeigeKlapp()`, '#tools'],
+        ['modelle', `modellFenster()`, '#modelle'], ['kontext', `kontextRegler()`, '#kontext-pop'], ['effort', `effortFenster()`, '#effort-pop']]) {
+        await js(`schliesseMenues(); ${oeffne}; 1`); await warte(wo === 'modelle' ? 2500 : 600);
+        await miss(wo, wurzel); await ueberfahre(wo, wurzel + ' :is(' + ZEILEN + ')');
+        if (wo === 'modelle') {
+          const wolke = await js(`(() => { const b = [...document.querySelectorAll('#modelle button')].find((x) => /^cloud$/i.test(x.textContent.trim())); if (b) { b.click(); return 1; } return 0; })()`);
+          if (wolke) { await warte(900); await miss('modelle-cloud', '#modelle'); await ueberfahre('modelle-cloud', '#modelle :is(' + ZEILEN + ')'); }
+        }
+      }
+      await js(`schliesseMenues(); 1`);
+      // Settings + Bibliothek
+      for (const t of ['allgemein', 'agenten', 'clis', 'apps', 'system', 'meine', 'laden', 'downloads', 'cowork', 'konten', 'stats']) {
+        await js(`${['meine', 'laden', 'downloads', 'cowork', 'konten', 'stats'].includes(t) ? `oeffneBib('${t}')` : `oeffneEinstellungen('${t}')`}; 1`); await warte(900);
+        await miss('settings:' + t); await ueberfahre('settings:' + t, ZEILEN);
+      }
+      await js(`schliesseBib(); 1`); await warte(300);
+      // Cowork mit seinen Menues
+      await js(`zeigeWorkspace('chat'); 1`).catch(() => {}); await warte(900);
+      await miss('cowork');
+      const cwKnoepfe = await js(`[...document.querySelectorAll('.cw-wahl, #chat-plus')].filter((b) => b.getBoundingClientRect().width > 0).length`);
+      for (let i = 0; i < cwKnoepfe; i++) {
+        await js(`schliesseMenues(); [...document.querySelectorAll('.cw-wahl, #chat-plus')].filter((b) => b.getBoundingClientRect().width > 0)[${i}].click(); 1`); await warte(500);
+        await miss('cowork-menue ' + i, '#cw-menue'); await ueberfahre('cowork-menue ' + i, '#cw-menue > *');
+      }
+      await js(`schliesseMenues(); 1`);
+      // Studio-Bereiche
+      for (const b of JSON.parse(await js(`JSON.stringify(Object.keys(BEREICHE))`))) { await js(`zeigeStudio('${b}'); 1`); await warte(700); await miss('studio:' + b); }
+      await js(`zeigeTerminal(); 1`);
+      require('fs').writeFileSync(require('path').join(process.env.GLOWLINE_TEST, 'mitte.json'), JSON.stringify(alle, null, 1));
+      console.log('MITTE', alle.length ? 'FEHLT' : 'ok', gemessen + ' Messungen', alle.length + ' schief', JSON.stringify(alle.slice(0, 60)));
     }
     if (was.includes('hell')) {
       // Erscheinungsbild Light: Klasse, Seite hell, Terminal hell mit Mindestkontrast, CLIs starten hell, zurück auf Dark

@@ -1790,3 +1790,9 @@ html[data-start] body:not([data-ansicht]) :is(#mitte, #leiste) { visibility: hid
 .orbit-mini.versteckt { display: none; }
 .orbit-mini .orbit-ikon { width: 16px; height: 16px; overflow: visible; }
 @media (prefers-reduced-motion: reduce) { .orbit-ikon * { animation: none !important; } .ek-orbit.start::after { animation: none; } }
+
+/* Orbit in Cowork: Chip in der Eingabe + Zeile unter der Antwort (Mond kreist, solange Orbit arbeitet) */
+.cw-orbit > svg.orbit-ikon { width: 18px; height: 18px; flex: none; }
+.cw-orbit.laeuft .o-mond, .cw-orbit-info.laeuft .o-mond { animation: o-dreh 3.2s linear infinite; }
+.cw-orbit-info { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--leise); }
+.cw-orbit-info > svg.orbit-ikon { width: 16px; height: 16px; flex: none; }

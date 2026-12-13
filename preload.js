@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('api', {
   ketteAnzeige: () => ipcRenderer.invoke('kette:anzeige'),
   onKette: (cb) => ipcRenderer.on('kette', (_e, x) => cb(x)),
   orbitSetzen: (tab, an) => ipcRenderer.invoke('orbit:setzen', tab, an),
+  orbitChat: (x) => ipcRenderer.invoke('orbit:chat', x),
   orbitStand: () => ipcRenderer.invoke('orbit:stand'),
   onOrbit: (cb) => ipcRenderer.on('orbit', (_e, z) => cb(z)),
   kontoSetzen: (id, wert) => ipcRenderer.invoke('konten:setzen', id, wert),

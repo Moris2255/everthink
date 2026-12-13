@@ -1314,7 +1314,7 @@ html.modern #modelle .m-zeile .m-knopf { grid-area: k; }
 html.modern #modelle .m-zeile :is(.m-stern, .m-knopf) { display: none; }
 html.modern #modelle .m-zeile:is(:hover, :focus-within) :is(.m-stern, .m-knopf), html.modern #modelle .m-zeile .m-knopf:disabled { display: inline-flex; }
 html.modern #modelle .m-zeile:hover::after { display: none; }
-html.modern #modelle .m-zeile .m-knopf { height: var(--h-s); padding: 0 var(--a-3); background: #3a3a3c; color: var(--weiss); font: 500 var(--s-1) var(--sans); }
+html.modern #modelle .m-zeile .m-knopf { height: var(--h-s); padding: 0 var(--a-3); align-self: center; align-items: center; justify-content: center; line-height: 1; background: #3a3a3c; color: var(--weiss); font: 500 var(--s-1)/1 var(--sans); }
 html.modern #modelle .m-zeile .m-knopf:hover { background: #444446; }
 html.modern #modelle .m-leer { padding: var(--a-3); font-size: var(--s-1); color: var(--leise); }
 /* Cloud chain: eine Zeile wie jedes Modell (Klick = benutzen), darunter die Anbieter mit Punkt, ⚙ beim Drueberfahren */
