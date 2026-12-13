@@ -152,7 +152,11 @@ const aufwandVon = () => AUFWAND.find((x) => x.w === chat.aufwand) || AUFWAND[2]
 function speichereChats() {
   try {
     const kopie = {};
-    for (const [k, v] of Object.entries(chat.verlaeufe)) kopie[k] = v.filter((n) => !n.laeuft).slice(-200);
+    for (const [k, v] of Object.entries(chat.verlaeufe)) kopie[k] = v.filter((n) => !n.laeuft || n.orbit?.beste).slice(-200).map((n) => {
+      if (!n.orbit) return n;
+      const { orbit, orbitText, ...antwort } = n;
+      return orbit.beste || antwort; // kein laufender Orbit im gespeicherten Verlauf
+    });
     localStorage.setItem(SPEICHER, JSON.stringify({ verlaeufe: kopie, modus: chat.modus, fest: chat.fest, ziel: chat.ziel, rolle: chat.rolle, ordner: chat.ordner, zugriff: chat.zugriff, aufwand: chat.aufwand }));
   } catch {}
 }
@@ -469,7 +473,7 @@ function zeichneFest() {
     b.append(elem('span', null, o ? o.kurz || 'Orbit' : 'Orbit'));
     b.insertAdjacentHTML('beforeend', svgIkon('zu'));
     b.title = o ? 'Orbit is improving this answer – click to stop' : 'Orbit: a separate reviewer checks the next answer and it gets improved until it holds up – click to turn off';
-    b.addEventListener('click', () => { if (o) o.abbruch = true; chat.orbit = false; chat.orbitLauf = null; speichereChats(); zeichneChat(); });
+    b.addEventListener('click', () => { if (o) chatStoppen(); chat.orbit = false; speichereChats(); zeichneChat(); });
     box.appendChild(b);
   }
   // rechts: das Modell (fest gewaehlt = hell, sonst das zuletzt von Cowork gewaehlte, leiser) – klappt das Modell-Menue auf
@@ -1255,7 +1259,7 @@ function befehl(text) {
       lokaleAntwort('**Commands**\n\n' + BEFEHLE.map((x) => `- \`/${x.n}${x.arg ? ' ' + x.arg : ''}\` – ${x.info}`).join('\n'));
       break;
     case 'clear': $('#chat-neu').click(); chat.ziel = ''; speichereChats(); zeichneChat(); break;
-    case 'stop': if (chat.laeuft) window.api.chatStopp(chat.laeuft); else hinweis('Nothing is running'); break;
+    case 'stop': if (chat.laeuft) chatStoppen(); else hinweis('Nothing is running'); break;
     case 'retry': {
       const i = v.map((n) => n.role).lastIndexOf('user');
       if (i < 0 || chat.laeuft) { hinweis(chat.laeuft ? 'Wait for the answer first' : 'Nothing to retry'); break; }
@@ -1367,8 +1371,12 @@ function genanntesModell(text) {
   }
   return '';
 }
+function chatStoppen() {
+  if (chat.orbitLauf) chat.orbitLauf.abbruch = true;
+  if (chat.laeuft) window.api.chatStopp(chat.laeuft);
+}
 function sendeChat(vorgabe) {
-  if (chat.laeuft) { if (!vorgabe) window.api.chatStopp(chat.laeuft); return; }
+  if (chat.laeuft) { if (!vorgabe) chatStoppen(); return; }
   const text = vorgabe ? vorgabe.text : $('#chat-text').value.trim();
   if (!text) { if (chat.anhang) hinweis('Say what to do with the image, e.g. “upscale it” or “animate it”'); return; }
   // fest gewaehlt (Leiste) oder in der Nachricht genannt ("frag gemma: …") -> dieses Modell, sonst Auto
@@ -1384,13 +1392,14 @@ function sendeChat(vorgabe) {
   // Auto: welches Modell hat zuletzt geantwortet (Folgefragen bleiben beim Coder / Denker / beim Bild)
   const voriges = istAuto ? [...v].reverse().find((n) => n.role === 'assistant' && !n.fehler && !n.lokal) : null;
   // Orbit-Runde: Rueckmeldung des Pruefers geht unsichtbar an das Modell, die neue Antwort ersetzt die alte
-  if (vorgabe && vorgabe.ersetzt) vorgabe.ersetzt.versteckt = true;
-  v.push({ role: 'user', content: text, anhang, ...(vorgabe && vorgabe.orbit ? { versteckt: true } : {}) });
+  const ersetzt = vorgabe && vorgabe.ersetzt;
+  if (ersetzt) v.pop(); // orbitWeiter hat geprueft, dass dies noch die letzte Antwort ist
+  else v.push({ role: 'user', content: text, anhang });
   const antwort = { role: 'assistant', content: '', denken: '', laeuft: true, modell: istAuto ? '' : model, frage: text.slice(0, 120) };
   if (vorgabe && vorgabe.orbit) { antwort.orbit = vorgabe.orbit; antwort.orbitText = `Orbit · round ${vorgabe.orbit.runde} – improving the answer…`; }
   else if (chat.orbit && !vorgabe) {
     // Orbit gilt fuer genau diese Aufgabe und schaltet sich danach selbst aus
-    antwort.orbit = { frage: text, runde: 1, verlauf: [], best: 0, flach: 0 };
+    antwort.orbit = { frage: text, runde: 1, verlauf: [], best: -1, flach: 0 };
     chat.orbit = false; chat.orbitLauf = antwort.orbit; antwort.orbit.kurz = 'Orbit';
   }
   v.push(antwort);
@@ -1403,9 +1412,12 @@ function sendeChat(vorgabe) {
   chat.laeuft = id;
   chat.antwort = antwort;
   neueEingabe.add('chat');
+  // Nur die letzte Fassung und eine einzige Kritik mitsenden. Alte Entwuerfe vervielfachen sonst den Kontext.
+  const nachrichten = v.filter((n) => n !== antwort && !n.fehler && !n.lokal && !n.versteckt).map(fuerModell);
+  if (ersetzt) nachrichten.push(fuerModell(ersetzt), { role: 'user', content: text });
   window.api.chat({
     id, model, system: [(!fest && MODI[chat.modus].system) || cfg.chatSystem || '', chat.ziel ? `The user's goal for this conversation: ${chat.ziel}\nKeep your answers focused on this goal.` : ''].filter(Boolean).join('\n\n'),
-    nachrichten: v.filter((n) => n !== antwort && !n.fehler && !n.lokal).map(fuerModell),
+    nachrichten, orbitRunde: antwort.orbit?.runde || 0,
     medien: mitStudio, anhang, letztesMedium: vorher, erzwinge: vorgabe && vorgabe.erzwinge,
     letzteDatei: letzteDatei(), datei: !!(vorgabe && vorgabe.datei), ordner: chat.ordner || undefined, zugriff: zugriffVon().z, aufwand: chat.aufwand, gehirn: true,
     agenten: (vorgabe && vorgabe.agenten) || 0,
@@ -1419,21 +1431,31 @@ const ORBIT_CW_RUNDEN = 5;
 async function orbitWeiter(a) {
   const o = a.orbit;
   const ende = (text) => {
-    a.orbitText = text; delete a.orbit;
+    // Bei Fehler, Abbruch oder schlechterer Runde die beste bewertete Fassung behalten.
+    const v = Object.values(chat.verlaeufe).find((liste) => liste.includes(a));
+    const auswahl = o.beste || a;
+    auswahl.orbitText = text; delete auswahl.orbit;
+    if (v) v[v.indexOf(a)] = auswahl;
     if (chat.orbitLauf === o) chat.orbitLauf = null;
-    // Zwischenrunden aus dem Gespraech nehmen (das Modell sieht spaeter nur Frage + Endfassung)
-    const v = verlauf();
-    for (let i = v.length - 1; i >= 0; i--) if (v[i].versteckt && v[i].orbitTeil === o) v.splice(i, 1);
     speichereChats(); zeichneChat();
   };
   if (o.abbruch) return ende('Orbit stopped');
   if (a.fehler || !String(a.content || '').trim()) return ende('Orbit paused: the answer failed – ' + String(a.fehler || 'empty answer').slice(0, 80));
+  const aktuell = () => !o.abbruch && chat.orbitLauf === o && verlauf().at(-1) === a;
+  if (!aktuell()) return ende('Orbit stopped');
+  if (o.vorher === a.content.trim()) return ende('Orbit · answer unchanged');
+  const id = 'orbit-c' + ++chat.nr;
+  chat.laeuft = id;
   o.kurz = 'Orbit · checking'; a.orbitText = 'Orbit · a separate reviewer is checking this answer…'; zeichneChat();
-  const u = await window.api.orbitChat({ frage: o.frage, antwort: a.content, runde: o.runde, verlauf: o.verlauf }).catch((e) => ({ fehler: String(e && e.message || e) }));
-  if (o.abbruch) return ende('Orbit stopped');
+  const u = await window.api.orbitChat({ id, frage: o.frage, antwort: a.content, runde: o.runde, verlauf: o.verlauf }).catch((e) => ({ fehler: String(e && e.message || e) }));
+  if (chat.laeuft === id) chat.laeuft = null;
+  if (!aktuell()) return ende('Orbit stopped');
   if (!u || u.fehler) return ende('Orbit stopped: ' + ((u && u.fehler) || 'no reviewer'));
   o.verlauf.push({ runde: o.runde, score: u.score, problems: u.problems });
-  if (u.score > o.best) { o.best = u.score; o.flach = 0; } else o.flach++;
+  if (u.score > o.best || (u.done && u.score >= 8 && u.score === o.best)) {
+    const { orbit, orbitText, ...fassung } = a;
+    o.beste = fassung; o.best = u.score; o.flach = 0;
+  } else o.flach++;
   const nach = o.runde === 1 ? 'after 1 round' : `after ${o.runde} rounds`;
   if ((u.done && u.score >= 8) || u.score >= 9) return ende(`Orbit · ${u.score}/10 ${nach}`);
   if (o.flach >= 2) return ende(`Orbit · no more progress (${o.best}/10 ${nach})`);
@@ -1441,14 +1463,13 @@ async function orbitWeiter(a) {
   o.runde++;
   o.kurz = `Orbit · round ${o.runde}`;
   a.orbitText = `Orbit · round ${o.runde}: reviewer gave ${u.score}/10 – improving…`;
-  a.orbitTeil = o; // diese Fassung wird gleich ersetzt
+  o.vorher = a.content.trim();
   const text = `A separate reviewer checked your answer – ${u.score}/10.`
     + (u.problems.length ? '\nProblems:\n' + u.problems.map((x) => '- ' + x).join('\n') : '')
     + (u.next ? '\nNext: ' + u.next : '')
     + '\n\nWrite your complete improved answer now. It replaces your previous answer, so give the full answer, not only the changes, and do not mention the reviewer.';
   sendeChat({ text, orbit: o, ersetzt: a, modell: a.modell || undefined, ohneStudio: true });
-  const fb = verlauf().filter((n) => n.role === 'user' && n.versteckt).pop();
-  if (fb) fb.orbitTeil = o;
+  if (!chat.laeuft) ende('Orbit stopped: no model available');
 }
 
 window.api.onChat((p) => {
@@ -1507,11 +1528,12 @@ $('#chat-text').addEventListener('keydown', (e) => {
     if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); nimmBefehl(l[befehlWahl] || l[0]); return; }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('#chat-befehle').classList.add('versteckt'); return; }
   }
+  if (e.key === 'Escape' && chat.orbitLauf) { e.preventDefault(); e.stopPropagation(); chatStoppen(); return; }
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendeChat(); }
 });
 $('#chat-los').addEventListener('click', () => sendeChat());
 $('#chat-neu').addEventListener('click', () => {
-  if (chat.laeuft) window.api.chatStopp(chat.laeuft);
+  if (chat.laeuft) chatStoppen();
   chat.verlaeufe[chat.modus] = [];
   chat.anhang = null;
   speichereChats();

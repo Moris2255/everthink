@@ -68,6 +68,14 @@ function gitStat(ordner) {
   });
 }
 
+// Fuer kleine Cloud-Kontingente Anfang und Ende behalten, statt den ganzen Verlauf erneut zu senden.
+function kurz(text, limit) {
+  const s = String(text || '');
+  if (s.length <= limit) return s;
+  const n = Math.floor((limit - 3) / 2);
+  return s.slice(0, n) + '\n…\n' + s.slice(-n);
+}
+
 // Was der Pruefer zurueckgibt: das erste JSON-Objekt im Text (manche Modelle schreiben doch etwas drumherum)
 function leseUrteil(text) {
   const s = String(text || '').replace(/^[\s\S]*<\/think>/, '');
@@ -77,9 +85,9 @@ function leseUrteil(text) {
   try { j = JSON.parse(m[0]); } catch {
     try { j = JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1')); } catch { return null; }
   }
-  const score = Math.max(0, Math.min(10, Math.round(Number(j.score))));
-  if (!isFinite(score)) return null;
-  const problems = (Array.isArray(j.problems) ? j.problems : []).map((p) => String(p).trim()).filter(Boolean).slice(0, 5);
+  if (!j || !/^(?:[0-9](?:\.\d+)?|10(?:\.0+)?)$/.test(String(j.score).trim()) || !['number', 'string'].includes(typeof j.score)) return null;
+  const score = Math.round(Number(j.score));
+  const problems = (Array.isArray(j.problems) ? j.problems : []).map((p) => String(p).trim().slice(0, 300)).filter(Boolean).slice(0, 5);
   return { score, done: j.done === true || j.done === 'true', problems, next: String(j.next || '').trim().slice(0, 1200) };
 }
 
@@ -135,6 +143,11 @@ function erstellen(deps) {
     if ((d === '\x1b' || d === '\x03') && (o.phase === 'arbeitet' || o.phase === 'prueft')) { gestoppt(o); return; }
     if (Date.now() < o.selbstBis) return; // das hat Orbit selbst geschickt
     const zeilen = eingabeZerlegen(o.eingabe, d);
+    // Bei einer neuen Eingabe kein veraltetes Urteil in die laufende Eingabe einfuegen.
+    if (o.phase === 'prueft' && (o.eingabe.puffer.trim() || zeilen.some((z) => z.trim()))) {
+      gestoppt(o);
+      return;
+    }
     if (/[^\x1b]/.test(d.replace(/\x1b\[[IO]/g, '').replace(/\x1b\[<[\d;]+[mM]/g, ''))) o.letzteEingabe = Date.now();
     for (const z of zeilen) {
       const t = z.trim();
@@ -167,29 +180,34 @@ function erstellen(deps) {
     melde();
     try {
       const ordner = deps.ordner(tab);
+      // Zum API-Pruefer nur begrenzte Ausschnitte je Quelle, damit die Aufgabe sichtbar bleibt.
+      const klein = deps.sparsam?.();
       const [schirm, dateien, stat] = await Promise.all([
         Promise.resolve(deps.lesen(tab, 120)).catch(() => ''),
-        Promise.resolve().then(() => geaenderteDateien(ordner, o.start)),
+        Promise.resolve().then(() => geaenderteDateien(ordner, o.start, klein ? { proDatei: 2400, gesamt: 5200 } : {})),
         gitStat(ordner),
       ]);
+      if (ac.signal.aborted || tabs.get(tab) !== o || !o.an) return;
       // Agent ist an einem API-Fehler haengengeblieben (Limit, Anfrage zu gross …): keine Runde werten und nichts nachschicken –
       // jede weitere Runde scheitert genauso und kostet nur Pruefer-Anfragen
       if (agentGestoppt(schirm)) { gestoppt(o); return; }
       const fehler = agentFehler(schirm);
       if (fehler) { o.an = false; o.phase = 'fehler'; o.text = 'Orbit paused: ' + fehler; melde(); return; }
       const teile = [
-        'TASK (what the user asked for):\n' + (o.aufgabe || '(not captured – work out the task from the screen below)'),
+        'TASK (what the user asked for):\n' + (kurz(o.aufgabe, klein ? 2500 : 8000) || '(not captured – work out the task from the screen below)'),
         `ROUND ${o.runde} of at most ${MAX_RUNDEN}.`,
-        o.verlauf.length ? 'YOUR EARLIER ROUNDS:\n' + o.verlauf.map((v) => `round ${v.runde}: ${v.score}/10 – ${v.problems.join('; ') || 'no problems listed'}`).join('\n') : '',
-        'AGENT SCREEN (last lines of its terminal):\n```\n' + String(schirm || '').slice(-9000) + '\n```',
-        stat ? 'GIT DIFF STAT:\n```\n' + stat + '\n```' : '',
+        o.verlauf.length ? 'YOUR EARLIER ROUNDS:\n' + kurz(o.verlauf.map((v) => `round ${v.runde}: ${v.score}/10 – ${v.problems.join('; ') || 'no problems listed'}`).join('\n'), 800) : '',
+        'AGENT SCREEN (last lines of its terminal):\n```\n' + String(schirm || '').slice(klein ? -2400 : -9000) + '\n```',
+        stat ? 'GIT DIFF STAT:\n```\n' + kurz(stat, klein ? 600 : 3000) + '\n```' : '',
         dateien.length ? 'FILES CHANGED SINCE ORBIT STARTED:\n' + dateien.map((d) => d.text == null ? '### ' + d.name : `### ${d.name}\n\`\`\`\n${d.text}\n\`\`\``).join('\n\n') : 'FILES CHANGED SINCE ORBIT STARTED: none found in the working folder.',
       ].filter(Boolean);
-      let r = await deps.pruefen({ tab, system: SYSTEM, text: teile.join('\n\n'), signal: ac.signal });
+      // Eine einzige Pruefung pro Runde. Bei kaputtem JSON nie den kompletten Auftrag nochmals abrechnen.
+      let r = await deps.pruefen({ tab, system: SYSTEM, text: klein ? kurz(teile.join('\n\n'), 12000) : teile.join('\n\n'), signal: ac.signal });
       let u = leseUrteil(r && r.text);
-      if (!u && !ac.signal.aborted) { // einmal nachfragen: nur das JSON
-        r = await deps.pruefen({ tab, system: SYSTEM, text: teile.join('\n\n') + '\n\nAnswer with ONLY the JSON object.', signal: ac.signal });
-        u = leseUrteil(r && r.text);
+      // lokaler Pruefer kostet nichts: bei kaputtem JSON einmal nachfragen (API-Pruefer nie – das waere der ganze Auftrag doppelt)
+      if (!u && !klein && !ac.signal.aborted) {
+        const r2 = await deps.pruefen({ tab, system: SYSTEM, text: teile.join('\n\n') + '\n\nAnswer with ONLY the JSON object.', signal: ac.signal });
+        u = leseUrteil(r2 && r2.text);
       }
       if (ac.signal.aborted || tabs.get(tab) !== o || !o.an) return;
       if (!u) throw new Error('The reviewer gave no usable verdict');
@@ -263,4 +281,4 @@ function agentGestoppt(schirm) {
   return false;
 }
 
-module.exports = { agentGestoppt, erstellen, leseUrteil, eingabeZerlegen, geaenderteDateien, MAX_RUNDEN, SYSTEM, SYSTEM_CHAT, agentFehler };
+module.exports = { kurz, agentGestoppt, erstellen, leseUrteil, eingabeZerlegen, geaenderteDateien, MAX_RUNDEN, SYSTEM, SYSTEM_CHAT, agentFehler };

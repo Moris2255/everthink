@@ -224,7 +224,7 @@ function chatZiel(modellId) {
 // Glowline Code im Tab: seine Anfragen laufen unter der Kennung des Tabs ueber den Mess-Proxy -> die Leiste unten misst mit
 const messTab = new (require('async_hooks').AsyncLocalStorage)();
 // Eine Chat-Antwort ueber den Proxy streamen (OpenAI- oder Anthropic-Format). beiTeil bekommt {text, denken} beim Mitschreiben.
-async function streameChat({ b, w, model: echtesModell, stern }, system, msgs, { signal, ohneDenken = false, maxTokens = 8192, beiTeil, werkzeuge } = {}) {
+async function streameChat({ b, w, model: echtesModell, stern }, system, msgs, { signal, ohneDenken = false, maxTokens = 8192, beiTeil, werkzeuge, orbitAnfrage = false } = {}) {
   const anthropic = w && w.format === 'anthropic';
   // Stern: der Proxy leitet um und stellt ihn vor ("You are Orion …")
   const model = stern ? 'stern,' + stern : echtesModell;
@@ -232,9 +232,11 @@ async function streameChat({ b, w, model: echtesModell, stern }, system, msgs, {
   const body = anthropic
     ? { model, max_tokens: maxTokens, stream: true, ...(system ? { system } : {}), messages: msgs }
     : { model, stream: true, stream_options: { include_usage: true }, ...(ohneDenken ? { reasoning_effort: 'none' } : {}), ...(werkzeuge && werkzeuge.length ? { tools: werkzeuge } : {}), messages: [...(system ? [{ role: 'system', content: system }] : []), ...msgs] };
+  // Im OpenAI-Format fehlte das Ausgabelimit komplett. Nur Orbit aendert sich.
+  if (!anthropic && orbitAnfrage) body.max_tokens = maxTokens;
   const r = await holeOhneFrist(url, { // ohne 5-Minuten-Limit: lange Prompts brauchen lokal so lange zum Einlesen
     method: 'POST', signal,
-    headers: { 'content-type': 'application/json', authorization: 'Bearer glowline', 'x-api-key': 'glowline', 'anthropic-version': '2023-06-01' },
+    headers: { 'content-type': 'application/json', authorization: 'Bearer glowline', 'x-api-key': 'glowline', 'anthropic-version': '2023-06-01', ...(orbitAnfrage ? { 'x-glowline-orbit': '1' } : {}) },
     body: JSON.stringify(body),
   });
   if (!r.ok) {
@@ -263,6 +265,7 @@ async function streameChat({ b, w, model: echtesModell, stern }, system, msgs, {
       if (roh === '[DONE]') continue;
       let d;
       try { d = JSON.parse(roh); } catch { continue; }
+      if (d?.error) throw new Error(d.error.message || String(d.error));
       if (anthropic) {
         if (d.type === 'content_block_delta' && d.delta) { text += d.delta.text || ''; denken += d.delta.thinking || ''; }
         if (d.type === 'error') throw new Error((d.error && d.error.message) || 'error');
@@ -337,7 +340,7 @@ async function subagentenLauf({ anzahl, msgs, system, frageText, fest, mitGehirn
 }
 
 // aus: wohin die Antwort geht (Fenster oder Terminal); ordner: Standardordner fuer Dateien (Terminal: aktueller Ordner)
-async function chatSenden({ id, model: modellId, system, nachrichten, medien, anhang, erzwinge, letztesMedium, auto: istAuto, bildFrage, vorigeRolle, rolle: vorgabeRolle, letzteDatei, datei: dateiErzwingen, ordner: standardOrdner, zugriff, denken: denkenWunsch, aufwand, gehirn: mitGehirn, agenten: agentenWunsch, agent }, aus = (p) => sende('chat', p)) {
+async function chatSenden({ id, model: modellId, system, nachrichten, medien, anhang, erzwinge, letztesMedium, auto: istAuto, bildFrage, vorigeRolle, rolle: vorgabeRolle, letzteDatei, datei: dateiErzwingen, ordner: standardOrdner, zugriff, denken: denkenWunsch, aufwand, gehirn: mitGehirn, agenten: agentenWunsch, agent, orbitRunde }, aus = (p) => sende('chat', p)) {
   const ac = new AbortController();
   chats.set(id, ac);
   const melde = (p) => aus({ id, ...p });
@@ -354,7 +357,8 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
       return;
     }
     // Subagents: per /agents oder in der Nachricht gewuenscht ("starte 2 Subagents und bau …")
-    const anzahl = agentenWunsch || (!anhang && !(erzwinge && erzwinge.art) && !dateiErzwingen && cfg.subagenten?.aus !== true ? subagenten.wunsch(frageText, (cfg.subagenten || {}).anzahl || 2) : 0);
+    const nachbessern = orbitRunde > 1;
+    const anzahl = agentenWunsch || (!nachbessern && !anhang && !(erzwinge && erzwinge.art) && !dateiErzwingen && cfg.subagenten?.aus !== true ? subagenten.wunsch(frageText, (cfg.subagenten || {}).anzahl || 2) : 0);
     if (anzahl && agent) {
       // Glowline Code: gl verteilt die Arbeit selbst nach Dateien – hier nur, welche Modelle leiten und bauen
       const ro = istAuto ? await autoChat.rollen() : null;
@@ -383,7 +387,7 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
     }
     // "Erstelle auf meinem Desktop eine HTML-Datei mit …": das Coder-Modell schreibt, Glowline speichert
     let datei = null;
-    if (zugriff !== 'chat' && !agent && !bild && !(erzwinge && erzwinge.art) && (dateiErzwingen || dateien.WORTE.test(frageText) || (eigeneDatei(letzteDatei) && !erstellen.WORTE.test(frageText)))) {
+    if (!nachbessern && zugriff !== 'chat' && !agent && !bild && !(erzwinge && erzwinge.art) && (dateiErzwingen || dateien.WORTE.test(frageText) || (eigeneDatei(letzteDatei) && !erstellen.WORTE.test(frageText)))) {
       datei = await dateien.pruefe({
         text: frageText, letzteDatei: eigeneDatei(letzteDatei), erzwinge: !!dateiErzwingen, standard: typeof standardOrdner === 'string' ? standardOrdner : null,
         frage: (sys, m, n) => erstellen.frage(String(modellId), sys, m, n, ac.signal),
@@ -475,9 +479,15 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
       } else if (aufwand === 'low') system = [system, 'Keep your thinking short and answer quickly.'].filter(Boolean).join('\n\n');
       else if (aufwand === 'high') system = [system, 'Take your time: think the problem through carefully and check your reasoning before you answer.'].filter(Boolean).join('\n\n');
     }
+    // Auch ein lokaler Pruefer kann automatische Cloud-Antworten ausloesen.
+    // Bei zu viel Kontext die vorhandene Antwort behalten, statt den Auftrag still zu verkuerzen.
+    if (nachbessern && (w || b === 'kette')) {
+      if (JSON.stringify(msgs).length + (system || '').length > 32000) throw new Error('conversation too long for automatic cloud rewrites');
+      await orbitApiWarten(ac.signal);
+    }
     let zuletzt = 0;
     const t = await streameChat({ b, w, model, stern }, system, msgs, {
-      signal: ac.signal, ohneDenken, maxTokens: datei ? 32000 : 8192,
+      signal: ac.signal, ohneDenken, maxTokens: datei ? 32000 : 8192, orbitAnfrage: !!orbitRunde,
       beiTeil: (t) => {
         if (Date.now() - zuletzt <= 60) return;
         zuletzt = Date.now();
@@ -1464,6 +1474,7 @@ const orbit = require('./orbit').erstellen({
   lesen: (tab, n) => fensterJs(`brueckeLesen(${JSON.stringify(tab)}, ${+n || 120})`),
   zustellen: (tab, t) => fensterJs(`orbitZustellen(${JSON.stringify(tab)}, ${JSON.stringify(t)})`),
   ordner: (tab) => (agentListe.find((a) => a.tab === tab) || {}).cwd || cfg.lastDir || HOME,
+  sparsam: () => cfg.orbitPruefer === 'api',
   pruefen: (x) => (orbitPrueferTest ? orbitPrueferTest(x) : orbitPruefen(x)),
   melden: (z) => sende('orbit', z),
   test: !!process.env.GLOWLINE_TEST,
@@ -1511,27 +1522,45 @@ function claudeDrucken(text, signal) {
     p.stdin.end(text);
   });
 }
+// API-Pruefungen aller Tabs und automatische Cowork-Cloud-Antworten takten. Auch bei gleichzeitigem Aufwachen darf nur einer starten.
+let orbitApiAb = 0;
+async function orbitApiWarten(signal) {
+  while (orbitApiAb > Date.now()) {
+    await require('timers/promises').setTimeout(orbitApiAb - Date.now(), null, { signal });
+  }
+  signal.throwIfAborted();
+  orbitApiAb = Date.now() + 6000;
+}
 async function orbitPruefen({ tab, system, text, signal }) {
+  signal.throwIfAborted();
   const art = cfg.orbitPruefer || 'lokal';
   if (art === 'abo') return { text: await claudeDrucken(system + '\n\n' + text, signal), modell: 'Claude Sonnet (subscription)' };
   const id = art === 'api' ? await orbitApiModell() : await orbitLokalModell(tab);
-  const r = await messTab.run('orbit', () => streameChat(chatZiel(id), system, [{ role: 'user', content: text }], { signal, maxTokens: 16000 }));
+  if (art === 'api') await orbitApiWarten(signal);
+  signal.throwIfAborted();
+  const r = await messTab.run('orbit', () => streameChat(chatZiel(id), system, [{ role: 'user', content: text }], {
+    signal, maxTokens: art === 'api' ? 1024 : 4096, orbitAnfrage: true,
+  }));
   return { text: r.text, modell: id === 'kette,auto' ? 'Cloud chain' : id };
 }
 ipcMain.handle('orbit:setzen', (_e, tab, an) => orbit.setzen(String(tab), !!an));
 ipcMain.handle('orbit:stand', () => orbit.stand());
 // Cowork: eine Antwort pruefen (gleicher Pruefer wie im Terminal: Settings → Orbit reviewer)
-ipcMain.handle('orbit:chat', async (_e, { frage, antwort, runde, verlauf }) => {
+ipcMain.handle('orbit:chat', async (_e, { id, frage, antwort, runde, verlauf }) => {
   const O = require('./orbit');
-  const text = ['USER MESSAGE:\n' + String(frage || '').slice(0, 8000), `ROUND ${runde} of at most ${ORBIT_CHAT_RUNDEN}.`,
-    (verlauf || []).length ? 'YOUR EARLIER ROUNDS:\n' + verlauf.map((v) => `round ${v.runde}: ${v.score}/10 – ${(v.problems || []).join('; ') || 'no problems listed'}`).join('\n') : '',
-    'ANSWER TO CHECK:\n' + String(antwort || '').slice(0, 24000)].filter(Boolean).join('\n\n');
+  const klein = cfg.orbitPruefer === 'api';
+  const text = ['USER MESSAGE:\n' + O.kurz(frage, klein ? 3000 : 8000), `ROUND ${runde} of at most ${ORBIT_CHAT_RUNDEN}.`,
+    (verlauf || []).length ? 'YOUR EARLIER ROUNDS:\n' + O.kurz(verlauf.map((v) => `round ${v.runde}: ${v.score}/10 – ${(v.problems || []).join('; ') || 'no problems listed'}`).join('\n'), 800) : '',
+    'ANSWER TO CHECK:\n' + O.kurz(antwort, klein ? 8000 : 24000)].filter(Boolean).join('\n\n');
+  // Auch waehrend der Pruefung greift der vorhandene Chat-Stopp.
+  const ac = new AbortController();
+  chats.set(id, ac);
   try {
-    const frag = (t) => (orbitPrueferTest ? orbitPrueferTest({ tab: 'chat', system: O.SYSTEM_CHAT, text: t }) : orbitPruefen({ tab: 'chat', system: O.SYSTEM_CHAT, text: t }));
-    let r = await frag(text), u = O.leseUrteil(r && r.text);
-    if (!u) { r = await frag(text + '\n\nAnswer with ONLY the JSON object.'); u = O.leseUrteil(r && r.text); }
+    const r = await (orbitPrueferTest || orbitPruefen)({ tab: 'chat', system: O.SYSTEM_CHAT, text, signal: ac.signal });
+    const u = O.leseUrteil(r && r.text);
     return u ? { ...u, modell: (r && r.modell) || '' } : { fehler: 'The reviewer gave no usable verdict' };
   } catch (e) { return { fehler: String((e && e.message) || e).slice(0, 160) }; }
+  finally { chats.delete(id); }
 });
 // Zustand ans Fenster schicken, wenn er sich aendert; braucht ein Agent dich und Glowline ist hinten: Taskleiste blinkt
 let letzterZustand = '', fragenVorher = 0;
@@ -3444,13 +3473,19 @@ async function testLauf(ordner) {
       const e = {};
       const http = require('http');
       const zaehler = { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, g: 0, h: 0, i: 0 };
+      const sparTest = [];
       const fake = http.createServer((q, r) => {
         const id = q.url.split('/')[1];
-        zaehler[id]++;
+        zaehler[id] = (zaehler[id] || 0) + 1;
         let body = '';
         q.on('data', (d) => { body += d; });
         q.on('end', () => {
           try { e['modell_' + id] = JSON.parse(body).model; e['verlauf_' + id] = JSON.parse(body).messages.length; e['re_' + id] = 'reasoning_effort' in JSON.parse(body); } catch {}
+          if (id === 'spar') {
+            const j = JSON.parse(body);
+            sparTest.push([j.model, j.max_tokens, !!j.stream_options, !!q.headers['x-glowline-orbit']]);
+            if (j.model !== 'lokal') { r.writeHead(429); return r.end('rate limit'); }
+          }
           if (id === 'a') { r.writeHead(429, { 'content-type': 'application/json', 'retry-after': '120' }); return r.end('{"error":{"message":"rate limit"}}'); }
           if (id === 'd') { r.writeHead(400, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"Unrecognized request argument supplied: foo"}}'); }
           if (id === 'i') { r.writeHead(429, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"Rate limit exceeded: free-models-per-day"}}'); }
@@ -3534,7 +3569,38 @@ async function testLauf(ordner) {
       const alle = await fetch(`http://127.0.0.1:${cfg.port}/s/tK/kette/v1/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: 'kette,auto', max_tokens: 100, messages: [{ role: 'user', content: 'hi' }] }) });
       e.alleGruende = alle.status + '|' + ((await alle.json().catch(() => ({}))).error || {}).message;
       e.alleGruendeOk = e.alleGruende === '400|Glowline cloud chain – no provider could answer: Provider J: daily limit reached · Provider K: key not accepted';
-      kette.test = null;
+      // Tageslimit beim vorletzten Versuch: auch das letzte Modell muss uebersprungen werden.
+      const vorI = zaehler.i;
+      kette.test = [1, 2].map((n) => ({ backend: 'ftag', model: 'tag' + n, name: 'Day', basis: `http://127.0.0.1:${fp}/i` }));
+      e.letzterGesperrt = (await frage()).startsWith('429|') && zaehler.i === vorI + 1;
+      // Echte Orbit-Verdrahtung gegen den lokalen Testserver, ohne Internet oder API-Schluessel.
+      const altPruefer = cfg.orbitPruefer;
+      try {
+        cfg.orbitPruefer = 'api'; cfg.kette = { modus: 'cloud-lokal' };
+        kette.test = ['openrouter', 'openrouter', 'mistral', 'groq', 'ollama'].map((backend, n) => ({
+          backend, model: n === 4 ? 'lokal' : 'spar' + n, wolke: n !== 4, name: backend, basis: `http://127.0.0.1:${fp}/spar`,
+        }));
+        const r = await orbitPruefen({ tab: 'chat', system: 'review', text: 'test', signal: new AbortController().signal });
+        const ab = new AbortController();
+        const wartet = orbitPruefen({ tab: 'chat', system: 'review', text: 'test', signal: ab.signal });
+        await warte(50); ab.abort();
+        e.spar = sparTest;
+        e.sparOk = await wartet.then(() => false, () => true) && r.text === 'hi from spar'
+          && JSON.stringify(sparTest) === '[["spar0",1024,true,false],["spar2",1024,false,false],["lokal",1024,true,false]]';
+        // Lokaler Pruefer + Cloud-Entwurf: lange Verlaeufe und Stopp in der Wartezeit senden nichts.
+        cfg.orbitPruefer = 'lokal';
+        const entwurf = async (inhalt) => {
+          let ende;
+          await chatSenden({ id: 'test-orbit', model: 'kette,auto', orbitRunde: 2,
+            nachrichten: [{ role: 'user', content: inhalt }] }, (p) => { if (p.fertig) ende = p; });
+          return ende;
+        };
+        const lang = await entwurf('x'.repeat(32001));
+        const lauf = entwurf('rewrite');
+        chats.get('test-orbit')?.abort();
+        const stopp = await lauf;
+        e.sparOk = e.sparOk && /too long/.test(lang.fehler) && stopp.fehler === 'stopped' && sparTest.length === 3;
+      } finally { cfg.orbitPruefer = altPruefer; orbitApiAb = 0; kette.test = null; }
       // Ein/Aus: „Cloud chain“ im Modell-Menue nur wenn an
       cfg.kette = { modus: 'aus' };
       e.ausListe = !(await modellListe(true)).wolke.kette;
@@ -3610,7 +3676,7 @@ async function testLauf(ordner) {
       }
       cfg.kette = vorher; kette.melden = altMelden; speichereConfig();
       fake.close();
-      const ok = e.osc52 === 'Kopiert ✓ aus Claude|true' && e.nameOk && e.uebersetzt && e.alleGruendeOk && e.erste === '200|hi from b' && e.kontext && e.hinweis1 && e.zweite === '200|hi from c' && e.aGesperrt && e.hinweis2 && e.dritte === '200|hi from c'
+      const ok = e.letzterGesperrt && e.sparOk && e.osc52 === 'Kopiert ✓ aus Claude|true' && e.nameOk && e.uebersetzt && e.alleGruendeOk && e.erste === '200|hi from b' && e.kontext && e.hinweis1 && e.zweite === '200|hi from c' && e.aGesperrt && e.hinweis2 && e.dritte === '200|hi from c'
         && e.ohneNeuenHinweis && e.vierte === '200|hi from c' && e.vierte2 === '200|hi from c' && e.fehler400 && e.tageslimit && e.schluessel400 && e.ohneNone && e.get && e.alleWeg && e.ausListe && e.ausAntwort && e.anListe && e.zu === '4|0|true|cloud-lokal' && e.seite === '8|4|true|cloud-lokal' && e.keyFeld && e.chip === 'Cloud chain|true' && e.reihenfolge && /^ohneWahl\|[1-9]\d*\|true$/.test(e.mini) && e.miniModus && e.zustand && e.claude;
       console.log('KETTE', ok ? 'ok' : 'FEHLT', JSON.stringify(e));
     }
@@ -3839,12 +3905,12 @@ async function testLauf(ordner) {
     if (was.includes('orbit')) {
       // Orbit: Motor mit erfundenem Pruefer (Plateau, gut genug, Fehler, eigene Eingabe ignorieren), dann Knopf + Animation + Settings
       const O = require('./orbit');
-      const motor = async (noten, { wirft, schirm, esc } = {}) => {
+      const motor = async (noten, { wirft, schirm, esc, tippen } = {}) => {
         const zust = [], fragen = [];
         let arbeit = false, k = 0;
-        const m = O.erstellen({ test: true, lesen: () => schirm || 'screen text', ordner: () => app.getPath('userData'), melden: () => {},
+        const m = O.erstellen({ test: true, sparsam: () => true, lesen: () => schirm || 'screen text', ordner: () => app.getPath('userData'), melden: () => {},
           zustellen: (tab, t) => { zust.push(t); arbeit = true; setTimeout(() => { arbeit = false; }, 250); return true; },
-          pruefen: async ({ text }) => { fragen.push(text); if (wirft) throw new Error('kein Modell'); const n = noten[Math.min(k++, noten.length - 1)]; return { text: typeof n === 'string' ? n : JSON.stringify(n), modell: 'test' }; } });
+          pruefen: async ({ text }) => { fragen.push(text); if (tippen) m.eingabe('t71', 'New draft'); if (wirft) throw new Error('kein Modell'); const n = noten[Math.min(k++, noten.length - 1)]; return { text: typeof n === 'string' ? n : JSON.stringify(n), modell: 'test' }; } });
         m.setzen('t71', true);
         m.eingabe('t71', 'Build a sna'); m.eingabe('t71', 'kx\x7fe game'); m.eingabe('t71', '\r');
         arbeit = true; setTimeout(() => { arbeit = false; }, 300);
@@ -3855,12 +3921,31 @@ async function testLauf(ordner) {
       const a = await motor([{ score: 5, done: false, problems: ['no score display'], next: 'add a score' }, { score: 7, problems: [] }, { score: 7 }, { score: 6 }]);
       const b = await motor(['<think>hmm {x}</think> Verdict: {"score": 9, "done": true, "problems": [],}']);
       const c = await motor([], { wirft: true });
+      const kaputt = await motor(['{"score":null}'], { schirm: 'x'.repeat(9000) });
+      const einmal = kaputt.fragen.length === 1 && kaputt.fragen[0].length <= 12000 && kaputt.s.phase === 'fehler' && !kaputt.zust.length;
       // Agent endet mit API-Fehler: Orbit haelt an, ohne den Pruefer zu fragen und ohne nachzuschicken
       const d = await motor([{ score: 2 }], { schirm: '● API Error: 402 Glowline cloud chain – no provider could answer\n✻ Sautéed for 1s\n❯' });
       // Nutzer stoppt mit Esc (gleich nachdem Orbit Runde 2 geschickt hat) bzw. Bildschirm zeigt "Interrupted": nichts mehr nachschicken
       const e1 = await motor([{ score: 3 }, { score: 4 }], { esc: true });
       const e2 = await motor([{ score: 3 }], { schirm: '● Writing the game…\n  ⎿  Interrupted · What should Claude do instead?\n❯' });
-      const stoppOk = e1.s.text === 'Orbit stopped – you stopped the task' && !e1.s.an && e1.zust.length === 1 && e1.fragen.length === 1
+      const e3 = await motor([{ score: 3 }], { tippen: true });
+      // Stopp im Zeitfenster zwischen Einfuegen und Enter. Keine echten Terminals ansprechen.
+      const enterOk = await js(`(async () => {
+        const tab = 't99988', t = { sitzung: { kennung: tab }, term: { modes: {}, paste: () => {} } };
+        let enter = 0;
+        agenten.push(t);
+        try {
+          for (const stopp of [true, false]) {
+            orbitStaende[tab] = { an: true, phase: 'arbeitet' };
+            orbitZustellen(tab, 'test', () => enter++);
+            if (stopp) orbitStaende[tab].an = false;
+            await new Promise(ok => setTimeout(ok, 320));
+            if (enter !== (stopp ? 0 : 1)) return false;
+          }
+          return true;
+        } finally { agenten.splice(agenten.indexOf(t), 1); delete orbitStaende[tab]; }
+      })()`);
+      const stoppOk = enterOk && !e3.s.an && !e3.zust.length && e3.fragen.length === 1 && e1.s.text === 'Orbit stopped – you stopped the task' && !e1.s.an && e1.zust.length === 1 && e1.fragen.length === 1
         && e2.s.text === 'Orbit stopped – you stopped the task' && e2.zust.length === 0 && e2.fragen.length === 0;
       const fehlerStopp = d.s.phase === 'fehler' && /^Orbit paused: every model is at its limit/.test(d.s.text) && d.fragen.length === 0 && d.zust.length === 0;
       const motorOk = a.s.phase === 'fertig' && a.s.text === 'Done · no more progress (7/10 after 4 rounds)' && a.zust.length === 3 && /^Orbit · round 2: .*5\/10/.test(a.zust[0]) && /- no score display/.test(a.zust[0]) && /Next: add a score/.test(a.zust[0])
@@ -3950,11 +4035,43 @@ async function testLauf(ordner) {
           cw.stoppOk = anfragen.length === vorher + 1 && pk === 0 && cw.stopp.info === 'Orbit stopped' && !cw.stopp.lauf;
           cw.ok = cw.ok && cw.stoppOk;
         }
+        // Drei Runden: immer nur eine Kritik, beste Fassung bleibt auch bei Rueckschritt stehen.
+        const runden = [];
+        const los = async () => {
+          await js(`chat.verlaeufe[chat.modus] = []; chat.orbit = true; $('#chat-text').value = 'Test'; sendeChat(); 1`);
+        };
+        const fertig = async () => {
+          for (let i = 0; i < 80 && await js('!!chat.orbitLauf'); i++) await warte(50);
+          return js(`verlauf().map(n => n.content).join('|') + '|' + !!chat.laeuft + '|' + !!chat.orbitLauf`);
+        };
+        chatTest = (a) => { runden.push(a); sende('chat', { id: a.id, text: 'Draft ' + runden.length, fertig: true }); };
+        orbitPrueferTest = async () => ({ text: JSON.stringify({ score: 8 - runden.length, next: 'improve' }) });
+        await los();
+        cw.plateau = await fertig();
+        cw.kontext = runden.map((a) => a.nachrichten.length);
+        cw.sparOk = cw.plateau === 'Test|Draft 1|false|false' && cw.kontext.join() === '1,3,3'
+          && runden[2].nachrichten[1].content === 'Draft 2' && runden[2].orbitRunde === 3;
+        let pruefungen = 0;
+        orbitPrueferTest = async () => { pruefungen++; return { text: 'invalid' }; };
+        await los();
+        cw.einmal = await fertig() === 'Test|Draft 4|false|false' && pruefungen === 1;
+        // Der Stopp-Knopf muss auch einen bereits laufenden Pruefer abbrechen.
+        let signalTest;
+        orbitPrueferTest = async ({ signal }) => {
+          signalTest = signal;
+          await require('timers/promises').setTimeout(2500, null, { signal });
+          return { text: '{"score":9}' };
+        };
+        await los();
+        for (let i = 0; i < 30 && !signalTest; i++) await warte(50);
+        await js(`$('#chat-los').click(); 1`);
+        cw.abbruch = await fertig() === 'Test|Draft 5|false|false' && !!signalTest?.aborted && runden.length === 5;
+        cw.ok = cw.ok && cw.sparOk && cw.einmal && cw.abbruch;
         chatTest = null; orbitPrueferTest = null;
         await js(`chat.verlaeufe[chat.modus] = []; chat.modus = window.__cwm || chat.modus; zeichneChat(); zeigeTerminal(); 1`);
       }
-      const ok = stoppOk && cw.ok && fehlerStopp && mondOk && motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
-      console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ stoppOk, e1: [e1.s.text, e1.zust.length, e1.fragen.length], e2: [e2.s.text, e2.zust.length], cw, fehlerStopp, d: d.s.text, mond, motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
+      const ok = einmal && stoppOk && cw.ok && fehlerStopp && mondOk && motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
+      console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ einmal, enterOk, stoppOk, e1: [e1.s.text, e1.zust.length, e1.fragen.length], e2: [e2.s.text, e2.zust.length], cw, fehlerStopp, d: d.s.text, mond, motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
     }
     if (was.includes('statsneu')) {
       // Most used models: kurze Namen, Sterne mit Namen, orange Uncensored; Reset (zweimal klicken) setzt nur die Modelle auf 0
@@ -7039,6 +7156,7 @@ if (!process.env.GLOWLINE_TEST && !app.requestSingleInstanceLock()) {
     proxy.sicht.ereignis = (tab, x) => blase.agent(tab, x);
     proxy.blase = blase;
     proxy.kette = kette;
+    proxy.orbitAktiv = (tab) => orbit.aktiv(tab);
     proxy.vorLm = lmBereit; // LM-Studio-Modelle vor jeder Anfrage mit genug Kontext geladen halten
     setTimeout(artexMessen, 4000); setInterval(artexMessen, 120000); // ARTEX laeuft oft schon (Autostart) oder kommt spaeter
     kette.melden = (x) => { if (x.tab) ketteAnzeige.set(x.tab, x.anzeige); sende('kette', x); };

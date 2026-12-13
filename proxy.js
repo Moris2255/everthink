@@ -246,9 +246,27 @@ class StatsProxy extends EventEmitter {
 
     const kopf = {};
     for (const [k, v] of Object.entries(req.headers)) if (!WEG_ANFRAGE.has(k)) kopf[k] = v;
+    // Schon beim Ermitteln der Kandidaten kann der Nutzer die Pruefung abbrechen.
+    const ac = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) ac.abort(); });
+    if (res.destroyed) return;
+    const orbit = tab === 'orbit' || kopf['x-glowline-orbit'] === '1' || this.orbitAktiv?.(tab);
+    delete kopf['x-glowline-orbit'];
     let versuche = null;
     if (kette) {
       versuche = await this.kette.kandidaten(pfad);
+      if (ac.signal.aborted) return;
+      if (orbit) {
+        // Automatische Runden: maximal zwei verschiedene Cloud-Anbieter, dann ggf. lokal.
+        // Sonst koennte allein OpenRouter sechs Kopien desselben langen Auftrags bekommen.
+        const versucht = new Set();
+        versuche = versuche.filter((v) => {
+          if (v.wolke === false) return true;
+          if (versucht.has(v.backend) || versucht.size >= 2) return false;
+          versucht.add(v.backend);
+          return true;
+        });
+      }
       if (!versuche.length) {
         res.writeHead(503, { 'content-type': 'application/json' });
         const an = this.kette.einst().modus !== 'aus';
@@ -262,9 +280,6 @@ class StatsProxy extends EventEmitter {
     const zielFuer = (b, k) => (durch ? durch + pfad : wolke || (kette && istWolke(b)) ? this.wolke(b, pfad, k) : this.cfg.backends[b] + pfad) + url.search;
     // Gemini-API: das Modell steht im Pfad (/v1beta/models/<modell>:streamGenerateContent)
     if (!model && durch) { const mp = /\/models\/([^/:]+):/.exec(pfad); if (mp) model = mp[1]; }
-
-    const ac = new AbortController();
-    res.on('close', () => { if (!res.writableFinished) ac.abort(); });
 
     // OpenAI-Chat gestreamt ohne include_usage: dann kommt nie eine Token-Zahl (Prompt, Saved bleiben leer – z. B. ARTEX, Qwen Code).
     // Glowline fragt die Zaehler selbst mit an und nimmt das zusaetzliche Stueck ({choices: [], usage}) wieder raus,
@@ -284,12 +299,20 @@ class StatsProxy extends EventEmitter {
 
     let oben, ueb = null;
     const gruende = []; // Kette: warum welcher Anbieter nicht konnte
+    // Nach jedem Fehler auch den letzten Kandidaten erneut auf Anbieter-Sperren pruefen.
+    const frei = (v) => v.wolke === false || !this.kette.gesperrt(v.backend + ',' + v.model);
+    const weiter = (i) => versuche && versuche.slice(i + 1).some(frei);
     for (let i = 0; ; i++) {
       const v = versuche ? versuche[i] : null;
       const kopfJetzt = { ...kopf };
-      const letzter = !versuche || i === versuche.length - 1;
-      // in dieser Anfrage gerade gesperrt (z. B. Tageslimit des ganzen Kontos): die anderen Modelle des Anbieters gar nicht erst fragen
-      if (v && i > 0 && !letzter && v.wolke !== false && this.kette.gesperrt(v.backend + ',' + v.model)) continue;
+      if (ac.signal.aborted) { if (st) this.beende(st, 'abgebrochen'); return; }
+      if (v && !frei(v)) {
+        if (weiter(i)) continue;
+        if (st) this.beende(st, 'fehler', 'Cloud chain paused');
+        res.writeHead(429, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: 'Glowline cloud chain: providers at their limit' } }));
+        return;
+      }
       let ziel, koerper = null;
       try {
         if (v) {
@@ -309,10 +332,25 @@ class StatsProxy extends EventEmitter {
           if (ctx && st && !z.frei) z.frei = await this.lmPlatz(model, lmBedarf(roh, json), ctx, ac.signal).catch((e) => { this.beende(st, 'abgebrochen'); throw e; });
         }
       } catch (e) {
-        if (!letzter) { this.kette.melde(tab, v, 401, null, ''); gruende.push(this.kette.grund.get(tab)); continue; }
+        if (v && !ac.signal.aborted) {
+          this.kette.melde(tab, v, 401, null, ''); gruende.push(this.kette.grund.get(tab));
+          if (weiter(i)) continue;
+        }
+        if (st && !ac.signal.aborted) this.beende(st, 'fehler', e.message);
         throw e;
       }
       try {
+        // Mistral lehnt stream_options ab. OpenAI erwartet max_completion_tokens.
+        // Nur den aktuellen Versuch anpassen, der naechste Anbieter hat andere Felder.
+        if (!koerper && json && pfad === '/v1/chat/completions') {
+          if (backend === 'mistral' && json.stream_options) {
+            const { stream_options, ...rest } = json;
+            koerper = JSON.stringify(rest);
+          } else if (backend === 'openai' && orbit && json.max_tokens) {
+            const { max_tokens, ...rest } = json;
+            koerper = JSON.stringify({ ...rest, max_completion_tokens: rest.max_completion_tokens || max_tokens });
+          }
+        }
         oben = await holeOhneFrist(ziel, {
           method: req.method,
           headers: kopfJetzt,
@@ -320,7 +358,10 @@ class StatsProxy extends EventEmitter {
           signal: ac.signal,
         });
       } catch (e) {
-        if (v && !letzter && !ac.signal.aborted) { this.kette.melde(tab, v, 0, null, ''); gruende.push(this.kette.grund.get(tab)); continue; }
+        if (v && !ac.signal.aborted) {
+          this.kette.melde(tab, v, 0, null, ''); gruende.push(this.kette.grund.get(tab));
+          if (weiter(i)) continue;
+        }
         if (st) this.beende(st, 'fehler', `${backend} not reachable`);
         throw new Error(`${backend} not reachable (${(e.cause && e.cause.code) || e.message})`);
       }
@@ -329,7 +370,7 @@ class StatsProxy extends EventEmitter {
         const text = await oben.text().catch(() => '');
         const gemeldet = this.kette.melde(tab, v, oben.status, oben.headers, text);
         if (gemeldet) gruende.push(this.kette.grund.get(tab));
-        if (gemeldet && !letzter) continue;
+        if (gemeldet && weiter(i)) continue;
         if (versuche.length > 1 && gruende.length) {
           // alle Anbieter durch: sagen, woran es bei JEDEM lag (sonst sieht man nur den Fehler des letzten)
           res.writeHead(oben.status, { 'content-type': 'application/json' });
