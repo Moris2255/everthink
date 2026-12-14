@@ -1,8 +1,8 @@
 {
   "name": "glowline",
-  "productName": "Glowline",
-  "version": "8.1.64",
-  "description": "Glowline - local AI workspace: terminal, chat and studio for local models",
+  "productName": "EverThink",
+  "version": "8.1.65",
+  "description": "EverThink - local AI workspace: terminal, chat and studio for local models",
   "author": "Moris2255",
   "license": "MIT",
   "main": "main.js",
@@ -27,7 +27,7 @@
   },
   "build": {
     "appId": "com.glowline.app",
-    "productName": "Glowline",
+    "productName": "EverThink",
     "copyright": "© 2026 Moris2255",
     "directories": {
       "output": "dist",
@@ -93,7 +93,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Glowline-Setup-${version}.${ext}"
+      "artifactName": "EverThink-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -101,7 +101,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "Glowline",
+      "shortcutName": "EverThink",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",

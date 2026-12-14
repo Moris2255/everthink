@@ -32,7 +32,7 @@ const STATS_BEREICHE = {
   coding: { name: 'Coding', info: 'coding agents in the terminal and the Code model in Cowork' },
   denken: { name: 'Reasoning', info: 'the Reasoning model in Cowork' },
   chat: { name: 'Chat', info: 'fast and vision answers in Cowork' },
-  apps: { name: 'Apps', info: 'your apps (Lastlook & co.) through Glowline' },
+  apps: { name: 'Apps', info: 'your apps (Lastlook & co.) through EverThink' },
 };
 let statsAnsicht = 'modelle', statsModell = null;
 // Wofuer ein Modell benutzt wurde: aufgezeichnete Bereiche; Tokens aus Tagen ohne Aufteilung (vor 8.1.16) nach dem
@@ -207,6 +207,6 @@ async function zeichneStats() {
     }
     box.appendChild(l);
   }
-  box.appendChild(elem('p', 'stats-hinweis', 'Counts everything your local models answer in Glowline (Claude Code, Codex, OpenCode, Cowork, your apps …) and what the Studio makes. Cloud models aren’t counted – they cost money. Everything stays on this PC.'
+  box.appendChild(elem('p', 'stats-hinweis', 'Counts everything your local models answer in EverThink (Claude Code, Codex, OpenCode, Cowork, your apps …) and what the Studio makes. Cloud models aren’t counted – they cost money. Everything stays on this PC.'
     + (Object.keys(echt).length <= 2 && !Object.keys(s.erfunden || {}).length ? ' The daily activity is recorded from version 5.0 on, so the map fills up from today.' : '')));
 }

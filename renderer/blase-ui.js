@@ -22,13 +22,13 @@ function fuelle(z) {
   } else if (z.art === 'frage') {
     const box = el('div', 'frage-box');
     const kopf = el('div', 'kopf');
-    kopf.append(el('span', 'punkt'), el('span', 'name', 'Glowline needs your opinion'), el('small', null, z.name + (z.mehr ? ' · +' + z.mehr + ' working' : '')));
+    kopf.append(el('span', 'punkt'), el('span', 'name', 'EverThink needs your opinion'), el('small', null, z.name + (z.mehr ? ' · +' + z.mehr + ' working' : '')));
     const titel = el('div', 'titel', z.titel);
     titel.title = z.titel;
     const info = el('div', 'info', z.info || '');
     info.title = z.info || '';
     const kn = el('div', 'knoepfe');
-    const auf = el('button', 'oeffnen', 'Open Glowline ↗');
+    const auf = el('button', 'oeffnen', 'Open EverThink ↗');
     auf.addEventListener('click', (e) => { e.stopPropagation(); window.blase.klick({ aktion: 'oeffnen', tab: z.tab }); });
     kn.append(auf);
     // erste Wahl ist das Ja – rechts und hell

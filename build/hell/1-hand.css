@@ -5,8 +5,6 @@ html.modern.hell input[type=range] { --knopf-rand: inset 0 0 0 1px #0000001f; }
 .hell input[type=range]::-webkit-slider-thumb { background: #fff; }
 /* Durchsicht im Hellen: höchstens leicht durchscheinend – über dunklem Acryl würde es sonst grau */
 .hell body.durchsicht { background: rgb(246 246 246 / max(var(--deck), .9)); }
-/* Glowline-Logo (weiße Pixel-Lampe) bekommt auf Hell einen feinen dunklen Umriss */
-.hell img[src$="ikons/glowline.png"] { filter: drop-shadow(0 0 .6px #000a) drop-shadow(0 0 .6px #0006); }
 /* Umschalter (Cowork/Studio, Modi …): graue Spur + weißer Zeiger mit Schatten wie bei iOS – sonst schweben die Wörter */
 html.modern.hell :is(.chat-modi, .kette-modi, .s-formate, .anzahl-knoepfe, [id="p-tabs"]) { background: #e3e3e5; box-shadow: inset 0 0 0 1px #0000000a; }
 html.modern.hell :is(.chat-modi, .kette-modi, .s-formate, .anzahl-knoepfe, [id="p-tabs"])::before { background: #fff; box-shadow: 0 1px 3px #00000026, 0 0 0 .5px #0000001a; }

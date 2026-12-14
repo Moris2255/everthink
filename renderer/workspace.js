@@ -620,7 +620,7 @@ async function zeichneAutoRollen(neu) {
   // Kopf: Titel, ein Satz, rechts das PC-Profil (volle Werte im Tooltip)
   const kopf = elem('div', 'cw-seitenkopf');
   const t = elem('div');
-  t.append(elem('h1', null, 'Cowork'), elem('p', null, 'Which model answers what. Auto lets Glowline decide.'));
+  t.append(elem('h1', null, 'Cowork'), elem('p', null, 'Which model answers what. Auto lets EverThink decide.'));
   t.title = 'Tip: name a model in your message (e.g. “ask gemma: …”) to use it just for that message.';
   kopf.appendChild(t);
   if (emp && emp.stufe) {
@@ -639,7 +639,7 @@ async function zeichneAutoRollen(neu) {
     const e = emp && emp.rollen[rolle];
     const setze = async (id) => { await window.api.autoSetzen(rolle, id); hinweis(ROLLE_NAME[rolle] + ': ' + (id ? kurzModell(id).n : 'picked automatically')); zeichneAutoRollen(); };
     const knopf = cwWahl(x.id, x.auto ? 'Auto' : null, (k) => {
-      const eintraege = [{ text: 'Auto', info: x.auto && x.id ? 'now ' + kurzModell(x.id).n : 'Glowline picks', an: x.auto, ikon: IKON.funkeln, tun: () => setze('') }];
+      const eintraege = [{ text: 'Auto', info: x.auto && x.id ? 'now ' + kurzModell(x.id).n : 'EverThink picks', an: x.auto, ikon: IKON.funkeln, tun: () => setze('') }];
       // Empfehlung fuer diesen PC, die noch fehlt: hier laden (Ollama-Bibliothek)
       if (e && !e.id) {
         const key = 'bibliothek|' + e.name, laedt = downloads.has(key);
@@ -667,7 +667,7 @@ async function zeichneAutoRollen(neu) {
 
 // Settings → Cowork → Glowline models: die Sterne mit Zustand (bereit / laedt / fehlt) und dem Schalter fuer Void
 function sterneZeilenEinst(box) {
-  const l = cwAbschnitt(box, 'Glowline models', '· in Cowork and Claude Code');
+  const l = cwAbschnitt(box, 'EverThink models', '· in Cowork and Claude Code');
   l.classList.add('sterne-liste');
   const stand = (x) => elem('span', 'stern-stand' + (x.da ? ' bereit' : ''), x.laedt != null ? `${x.update ? 'Updating ' : ''}${x.laedt} %` : x.fehler ? 'Retry on next start' : x.da ? 'Ready' : `${zahl(x.gb, 1)} GB`);
   for (const x of (liste && liste.sterne) || []) {
@@ -952,11 +952,11 @@ function nachrichtElem(n) {
     });
     fuss.appendChild(kopie);
     if (gehirnAktiv) {
-      const o = kreisKnopf('merken', '', n.obsidian ? 'In Obsidian – open the note' : 'Save to Obsidian (folder “Glowline”)');
+      const o = kreisKnopf('merken', '', n.obsidian ? 'In Obsidian – open the note' : 'Save to EverThink Brain in Obsidian');
       o.classList.toggle('an', !!n.obsidian);
       o.addEventListener('click', async () => {
         if (n.obsidian) return window.api.gehirnOeffnen(n.obsidian);
-        const titel = (/^#{1,3}\s+(.+)$/m.exec(n.content) || [])[1] || n.frage || 'Glowline note';
+        const titel = (/^#{1,3}\s+(.+)$/m.exec(n.content) || [])[1] || n.frage || 'EverThink note';
         const r = await window.api.gehirnSpeichern(titel, n.content, n.modell);
         if (r.fehler) return hinweis(r.fehler);
         n.obsidian = r.rel;
@@ -1274,7 +1274,7 @@ function befehl(text) {
       break;
     }
     case 'export': {
-      const t = v.filter((n) => !n.lokal && n.content).map((n) => (n.role === 'user' ? '## You\n\n' : '## Glowline\n\n') + n.content).join('\n\n');
+      const t = v.filter((n) => !n.lokal && n.content).map((n) => (n.role === 'user' ? '## You\n\n' : '## EverThink\n\n') + n.content).join('\n\n');
       if (t) { window.api.clipWrite(t); hinweis('Chat copied'); } else hinweis('The chat is empty');
       break;
     }
@@ -1823,5 +1823,5 @@ async function zeichneKonten() {
     z.after(aktion);
     setTimeout(() => eingabe.focus(), 0);
   }
-  box.appendChild(elem('p', 'konten-fuss', 'Keys are only sent to their provider. Subscriptions stay inside the official tools – Glowline never reads your login.'));
+  box.appendChild(elem('p', 'konten-fuss', 'Keys are only sent to their provider. Subscriptions stay inside the official tools – EverThink never reads your login.'));
 }

@@ -31,7 +31,7 @@ $('#ein-zu').addEventListener('click', schliesseEinrichtung);
 function zeichneEinrichtung() {
   const box = $('#ein-inhalt');
   box.replaceChildren();
-  $('#ein-titel').textContent = ein.seite === 'start' ? 'Welcome to Glowline' : ein.seite === 'express' ? 'Express setup' : 'Installing';
+  $('#ein-titel').textContent = ein.seite === 'start' ? 'Welcome to EverThink' : ein.seite === 'express' ? 'Express setup' : 'Installing';
   if (ein.seite === 'start') return seiteStart(box);
   if (ein.seite === 'express') return seiteExpress(box);
   return seiteLauf(box);
@@ -62,7 +62,7 @@ function planText(p) {
 }
 
 function seiteStart(box) {
-  box.appendChild(elem('p', 'ein-text', 'Glowline runs AI on your own PC – private and free. One click installs everything you need, including Claude Code, Codex and OpenCode. You can keep using Glowline while it downloads.'));
+  box.appendChild(elem('p', 'ein-text', 'EverThink runs AI on your own PC – private and free. One click installs everything you need, including Claude Code, Codex and OpenCode. You can keep using EverThink while it downloads.'));
   box.appendChild(systemZeile());
   const p = ein.plan;
   const alles = elem('button', 'ein-karte empfohlen ein-gross');

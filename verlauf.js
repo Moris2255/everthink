@@ -154,7 +154,7 @@ async function qwen(home) {
       }
     }
     if (!erste) return null;
-    return { cli: 'qwen', id: path.basename(d, '.jsonl'), titel: titelAus(erste), cwd, modell, lokal: modell ? undefined : true, datei: d, start: st.birthtimeMs }; // Qwen Code laeuft in Glowline lokal
+    return { cli: 'qwen', id: path.basename(d, '.jsonl'), titel: titelAus(erste), cwd, modell, lokal: modell ? undefined : true, datei: d, start: st.birthtimeMs }; // Qwen Code laeuft in EverThink lokal
   })));
 }
 
@@ -164,7 +164,7 @@ async function glowline(userData) {
   return Promise.all(dateien.map((d) => mitCache(d, async () => {
     const j = JSON.parse(await fs.promises.readFile(d, 'utf8'));
     if (!j.id || !(j.verlauf || []).some((m) => m.role === 'user')) return null;
-    return { cli: 'glowline', id: j.id, titel: titelAus(j.titel || ''), cwd: j.cwd || '', zeit: j.zeit, lokal: true, datei: d, immerApp: true }; // Glowline Code gibt es nur in der App
+    return { cli: 'glowline', id: j.id, titel: titelAus(j.titel || ''), cwd: j.cwd || '', zeit: j.zeit, lokal: true, datei: d, immerApp: true }; // EverThink Code gibt es nur in der App
   })));
 }
 

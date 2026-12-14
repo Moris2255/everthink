@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s);
 const zahl = (n, d = 0) => (n == null || !isFinite(n) ? '–' : n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const kurz = (n) => (n == null ? '–' : n >= 8192 && n % 1024 === 0 ? zahl(n / 1024, 0) + 'k' : n >= 1000 ? zahl(n / 1000, n >= 10000 ? 0 : 1) + 'k' : String(n));
 const WERKZEUG_NAME = {
-  glowline: 'Glowline Code', claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity',
+  glowline: 'EverThink Code', claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity',
   gemini: 'Gemini CLI', qwen: 'Qwen Code', copilot: 'GitHub Copilot', droid: 'Droid', cline: 'Cline', shell: 'PowerShell',
 };
 // Werkzeuge mit eigenem Konto: waehlen ihr Modell selbst (Glowline startet sie nur im Ordner)
@@ -47,7 +47,7 @@ let ansicht = 'terminal'; // terminal | chat | studio
 // ARTEX freigegeben (25.11. vom Nutzer getestet). Auf false = wieder gesperrt, Shift+Klick oeffnet es trotzdem.
 const ARTEX_FREI = true;
 const imChat = () => ansicht === 'chat' || ansicht === 'studio'; // Studio nutzt das Chat-Modell fuer den Prompt-Helfer
-const BACKEND_NAME = { stern: 'Glowline', kette: 'Cloud chain', ollama: 'Ollama', lmstudio: 'LM Studio', abo: 'Claude subscription', chatgpt: 'ChatGPT account', google: 'Google account', googleapi: 'Gemini API', anthropic: 'Anthropic API', openai: 'OpenAI API', openrouter: 'OpenRouter', gemini: 'Google Gemini', deepseek: 'DeepSeek', groq: 'Groq', mistral: 'Mistral', xai: 'xAI' };
+const BACKEND_NAME = { stern: 'EverThink', kette: 'Cloud chain', ollama: 'Ollama', lmstudio: 'LM Studio', abo: 'Claude subscription', chatgpt: 'ChatGPT account', google: 'Google account', googleapi: 'Gemini API', anthropic: 'Anthropic API', openai: 'OpenAI API', openrouter: 'OpenRouter', gemini: 'Google Gemini', deepseek: 'DeepSeek', groq: 'Groq', mistral: 'Mistral', xai: 'xAI' };
 const backendVon = (id) => (/^([a-z]+),/.exec(id || '') || [])[1] || 'ollama';
 const istWolkeId = (id) => /^(kette|abo|chatgpt|google|googleapi|anthropic|openai|openrouter|gemini|deepseek|groq|mistral|xai),/.test(id || '');
 // Apps (Lastlook & Co.) und ARTEX haben eigene Messwerte: ihre Anfragen laufen unter "app~<id>" bzw. "artex" durch den Proxy
@@ -210,7 +210,7 @@ function titelZeigen() {
   const b = document.createElement('b');
   b.textContent = WERKZEUG_NAME[sitzung.tool];
   $('#titel-text').append(...(agenten.length > 1 ? [aktiv.name + '  ·  '] : []), b, '  ·  ' + String(sitzung.cwd || '').replace(/^C:\\Users\\[^\\]+/i, '~'));
-  window.api.setTitle(`Glowline · ${agenten.length > 1 ? aktiv.name + ' · ' : ''}${WERKZEUG_NAME[sitzung.tool]} · ${sitzung.cwd || ''}`);
+  window.api.setTitle(`EverThink · ${agenten.length > 1 ? aktiv.name + ' · ' : ''}${WERKZEUG_NAME[sitzung.tool]} · ${sitzung.cwd || ''}`);
 }
 
 // Raster: Spalten so, dass jedes Terminal etwa doppelt so breit wie hoch ist (Terminals sind breit), wenig leere Felder
@@ -479,7 +479,7 @@ function zeichneVerlauf() {
   const oben = ziel.scrollTop;
   ziel.innerHTML = '';
   if (!l.length) {
-    ziel.append(elem('div', 'vl-leer', such ? 'No chat matches your search.' : vl.laedt ? 'Loading…' : (ort === 'wolke' ? 'No cloud chats yet.' : ort === 'lokal' ? 'No local chats yet.' : 'No history yet.') + ' Chats you start in Glowline show up here.'));
+    ziel.append(elem('div', 'vl-leer', such ? 'No chat matches your search.' : vl.laedt ? 'Loading…' : (ort === 'wolke' ? 'No cloud chats yet.' : ort === 'lokal' ? 'No local chats yet.' : 'No history yet.') + ' Chats you start in EverThink show up here.'));
     return;
   }
   // Gruppen nach Datum oder nach CLI; die Liste ist schon nach Zeit sortiert, also stehen die zuletzt benutzten CLIs oben
@@ -577,7 +577,7 @@ function keinModellText() {
         ? 'Click the model button (bottom right) → “All models & downloads” → “Start LM Studio server”, then press Enter here.'
         : 'Start Ollama, then press Enter here.');
   }
-  return gelb('Glowline needs a local model server, and none is installed.')
+  return gelb('EverThink needs a local model server, and none is installed.')
     + grau('Easiest: Models (bottom right) → “All models & downloads” → Express setup installs everything for you.')
     + grau('Or install one of these yourself (both are free), start it, then press Enter here:')
     + grau('  • Ollama     https://ollama.com/download')
@@ -589,7 +589,7 @@ function keinModellText() {
 async function standardModell() {
   liste = await window.api.models().catch(() => liste);
   if (!liste) return null;
-  const orion = (liste.sterne || []).find((x) => x.stern === 'orion' && x.da); // Glowline-Stern Orion zuerst
+  const orion = (liste.sterne || []).find((x) => x.stern === 'orion' && x.da); // EverThink-Stern Orion zuerst
   if (orion) return orion.id;
   const alle = [...liste.ollama.models, ...liste.lmstudio.models];
   const m = alle.find((x) => x.loaded) || alle[0];
@@ -1056,7 +1056,7 @@ const MENUE_TEILE = {
   antigravity: '#tools > [data-tool="antigravity"]', mehr: '#tools > [data-klapp="agenten"], #tools > [data-g="agenten"]',
   cowork: '#tools > [data-modus]', studio: '#tools > [data-studio]',
 };
-const MENUE_NAME = { glowline: 'Glowline Code', claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity', mehr: 'More agents', cowork: 'Cowork', studio: 'Studio' };
+const MENUE_NAME = { glowline: 'EverThink Code', claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity', mehr: 'More agents', cowork: 'Cowork', studio: 'Studio' };
 function menueReihenfolge() {
   const r = ((cfg.menue && cfg.menue.reihenfolge) || []).filter((id, i, a) => MENUE_TEILE[id] && a.indexOf(id) === i);
   for (const id of Object.keys(MENUE_TEILE)) if (!r.includes(id)) { if (id === 'glowline') r.unshift(id); else r.push(id); }
@@ -1100,10 +1100,10 @@ let geheimOffen = false, tabZaehler = 0, tabZeit = 0; // 10× Tab auf Settings �
 // Einstellungs-Seiten im grossen Fenster (Seitenleiste: General, Agents & tools, Glowline Brain)
 const EINST_SEITEN = { allgemein: 'General', agenten: 'Agents & tools', clis: 'CLIs', system: 'System' };
 const EINST_INFO = {
-  allgemein: 'How Glowline starts and how its window looks.',
+  allgemein: 'How EverThink starts and how its window looks.',
   system: 'Look, version and updates.',
   agenten: 'Where agents work and what they remember.',
-  clis: 'How each coding tool looks in Glowline.',
+  clis: 'How each coding tool looks in EverThink.',
 };
 // Settings im Cowork-Look: grosser Titel + ein Satz, Zeilen mit Symbol-Kachel, kurze Unterzeile (lange Erklaerung im Tooltip)
 function seitenKopf(titel, satz, ...rechts) {
@@ -1121,25 +1121,25 @@ const EINST_IKON = {
   'Button order': '<path d="M7 16l-4-4 4-4M17 8l4 4-4 4M3 12h18"/>',
   'Full-screen button': '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
   'Window transparency': '<path d="M12 2.7l5.7 5.6a8 8 0 1 1-11.4 0z"/>',
-  'Bubble outside Glowline': '<path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.8A8.4 8.4 0 1 1 21 11.5z"/>',
+  'Bubble outside EverThink': '<path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.8A8.4 8.4 0 1 1 21 11.5z"/>',
   'Bubble design': '<rect x="3" y="3" width="18" height="7" rx="3.5"/><rect x="7" y="14" width="10" height="7" rx="3.5"/>',
   'Voice input': '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/>',
   'Design': '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 21V9"/>',
   'Appearance': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/>',
   'Brightness': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   'Updates': '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
-  'Glowline': '<circle cx="12" cy="12" r="9"/><path d="M12 8v.5M12 11v5"/>',
+  'EverThink': '<circle cx="12" cy="12" r="9"/><path d="M12 8v.5M12 11v5"/>',
   'Working folder': '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   'Working memory': '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h5"/>',
   'Agents work together': '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
   'Context for LM Studio models': '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
   'Compact while idle': '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
   'Orbit reviewer': '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><circle cx="20" cy="12" r="1.6" fill="currentColor"/>',
-  'Let Claude use Glowline': '<path d="M4 3l7 17 2.5-7.5L21 10z"/>',
-  'Glowline Brain': '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
+  'Let Claude use EverThink': '<path d="M4 3l7 17 2.5-7.5L21 10z"/>',
+  'EverThink Brain': '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
 };
 function einstIkon(titel) {
-  const p = EINST_IKON[titel] || (/^Glowline \d/.test(titel) ? EINST_IKON.Glowline : '');
+  const p = EINST_IKON[titel] || (/^EverThink \d/.test(titel) ? EINST_IKON.EverThink : '');
   if (!p) return null;
   const i = elem('div', 'cw-ikon');
   i.innerHTML = '<svg viewBox="0 0 24 24">' + p + '</svg>';
@@ -1196,14 +1196,14 @@ function zeichneEinstellungen() {
     zeile('Open at start', 'What you see first', auswahl('startMit', START_WAHL, cfg.startMit || '', (n) => 'On start: ' + n));
     zeile('Window size', 'F11 switches full screen', auswahl('startFenster', [['vollbild', 'Full screen'], ['gross', 'Maximized'], ['normal', 'Window'], ['minimiert', 'Minimized']],
       ['vollbild', 'gross', 'normal', 'minimiert'].includes(cfg.startFenster) ? cfg.startFenster : cfg.startVollbild === false ? 'gross' : 'vollbild',
-      (n) => 'Glowline starts: ' + n + ' (F11 switches full screen)'));
+      (n) => 'EverThink starts: ' + n + ' (F11 switches full screen)'));
     zeile('Close button (X)', 'When you close the window', auswahl('beimSchliessen', [['beenden', 'Quit'], ['minimieren', 'Minimize'], ['tray', 'Keep running in tray']], cfg.beimSchliessen || 'beenden',
       (n) => 'Close button: ' + n));
     // Aussehen des Fensters: eigene Gruppe (vorher alles unter "Start")
     gruppe('Window');
-    zeile('Window buttons', ['Colored dots or Windows buttons', 'Colored dots top left or top right, or the normal Windows buttons. Switching to or from the Windows buttons needs a restart of Glowline'],
+    zeile('Window buttons', ['Colored dots or Windows buttons', 'Colored dots top left or top right, or the normal Windows buttons. Switching to or from the Windows buttons needs a restart of EverThink'],
       auswahl('ampelSeite', [['links', 'Dots top left'], ['rechts', 'Dots top right'], ['windows', 'Windows buttons']], ['rechts', 'windows'].includes(cfg.ampelSeite) ? cfg.ampelSeite : 'links',
-        (n) => 'Window buttons: ' + n.toLowerCase() + ((n === 'Windows buttons') !== document.body.classList.contains('win-knoepfe') && (n === 'Windows buttons' || document.body.classList.contains('win-knoepfe')) ? ' – restart Glowline to switch' : ''),
+        (n) => 'Window buttons: ' + n.toLowerCase() + ((n === 'Windows buttons') !== document.body.classList.contains('win-knoepfe') && (n === 'Windows buttons' || document.body.classList.contains('win-knoepfe')) ? ' – restart EverThink to switch' : ''),
         (v) => { ampelSeite(v); zeichneEinstellungen(); })).classList.add('einst-ampelseite');
     if (cfg.ampelSeite !== 'windows') {
       zeile('Button order', ['Drag them or use the arrows', 'Order of the dots from left to right – use the arrows or drag them. Minimize and maximize can be hidden, close always stays'], ampelEditor()).classList.add('einst-ampelreihe');
@@ -1215,7 +1215,7 @@ function zeichneEinstellungen() {
       durchsichtRegler()).classList.add('einst-durchsicht');
 
     gruppe('Bubble');
-    zeile('Bubble outside Glowline', ['Shows what agents do while you’re away', 'When you’re in another app, a small drop at the top of the screen shows what the agent is doing – and asks you when it needs your OK'],
+    zeile('Bubble outside EverThink', ['Shows what agents do while you’re away', 'When you’re in another app, a small drop at the top of the screen shows what the agent is doing – and asks you when it needs your OK'],
       auswahl('blase', [['immer', 'Always'], ['fragen', 'Questions and done'], ['nurfragen', 'Only questions'], ['aus', 'Off']], cfg.blase || 'immer', (n) => 'Bubble: ' + n));
     zeile('Bubble design', ['Island or Drop', 'Island grows out of the top edge of the screen · Drop falls down from the top and floats'], blaseStile());
 
@@ -1227,13 +1227,13 @@ function zeichneEinstellungen() {
 
   if (teil === 'system') {
     gruppe('Display');
-    zeile('Appearance', ['Dark or light', 'Dark or light for the whole window – terminals switch right away, the coding tools (Claude Code, Codex, Qwen Code, Glowline Code) start light in new tabs'],
+    zeile('Appearance', ['Dark or light', 'Dark or light for the whole window – terminals switch right away, the coding tools (Claude Code, Codex, Qwen Code, EverThink Code) start light in new tabs'],
       auswahl('thema', [['dunkel', 'Dark'], ['hell', 'Light']], cfg.thema === 'hell' ? 'hell' : 'dunkel', (n) => 'Appearance: ' + n,
         (v) => { themaAnwenden(v); zeichneEinstellungen(); })).classList.add('einst-thema');
-    zeile('Design', ['Modern or the original look', 'Modern: rounder, calmer, one set of sizes for everything · Classic: the original Glowline look'],
+    zeile('Design', ['Modern or the original look', 'Modern: rounder, calmer, one set of sizes for everything · Classic: the original EverThink look'],
       auswahl('design', [['modern', 'Modern'], ['classic', 'Classic']], cfg.design === 'classic' ? 'classic' : 'modern', (n) => 'Design: ' + n,
         (v) => { designAnwenden(v); zeichneEinstellungen(); })).classList.add('einst-design');
-    zeile('Brightness', ['Only Glowline, not your screen', 'Makes the whole Glowline window brighter or darker – only Glowline, your screen stays as it is'], helligkeitRegler()).classList.add('einst-helligkeit');
+    zeile('Brightness', ['Only EverThink, not your screen', 'Makes the whole EverThink window brighter or darker – only EverThink, your screen stays as it is'], helligkeitRegler()).classList.add('einst-helligkeit');
 
     gruppe('Version & updates');
     const updModus = cfg.updates || 'fragen';
@@ -1243,16 +1243,16 @@ function zeichneEinstellungen() {
         (n) => 'Updates: ' + n + (n === 'Manual' ? ' – click the update button to download' : n === 'Automatic' ? ' – downloads in the background, asks before installing' : n === 'Right away' ? ' – restarts by itself when nothing is running' : ''), () => zeichneEinstellungen()));
     const v = updStand ? updStand.version : '…';
     const neuText = updStand && updStand.neu ? (updStand.bereit ? `${updStand.neu} is downloaded and ready` : `${updStand.neu} is available`) : 'You have the newest version';
-    const updK = knopf('Check now', 'Look for a new Glowline version on GitHub', async () => {
+    const updK = knopf('Check now', 'Look for a new EverThink version on GitHub', async () => {
       updK.disabled = true; updK.textContent = 'Checking…';
       const st = await window.api.updatePruefen();
       updK.disabled = false; updK.textContent = 'Check now';
       zeigeUpdate(st);
-      hinweis(st.fehler ? st.fehler : st.neu ? 'Glowline ' + st.neu + ' is available' : 'You have the newest version (' + st.version + ')');
+      hinweis(st.fehler ? st.fehler : st.neu ? 'EverThink ' + st.neu + ' is available' : 'You have the newest version (' + st.version + ')');
       if (einstOffen()) zeichneEinstellungen();
     });
     const installK = updStand && updStand.neu ? knopf(updStand.bereit ? 'Restart & update' : 'Update', null, () => $('#update-chip').click()) : null;
-    zeile('Glowline ' + v, neuText, installK, updK);
+    zeile('EverThink ' + v, neuText, installK, updK);
 
     // Was hat sich in dieser Version geaendert (Release Notes der installierten Version)
     gruppe('What’s new in ' + v).classList.add('einst-neu');
@@ -1345,7 +1345,7 @@ function zeichneEinstellungen() {
           : `Agents keep a note and a searchable archive (${n.split(' ')[2]} tokens) for the current task (new sessions)`,
         () => window.api.gedaechtnisLesen(aufgabe).then((g) => zeigeGedaechtnis(g.text, g.archiv))));
       z.classList.add('einst-gedaechtnis');
-      z.querySelector('small').title = 'What an agent remembers for the current task – a note (always read) plus a searchable archive (a virtual extension of its context). Only this task: gone when you change the folder or quit Glowline.'
+      z.querySelector('small').title = 'What an agent remembers for the current task – a note (always read) plus a searchable archive (a virtual extension of its context). Only this task: gone when you change the folder or quit EverThink.'
         + (geStand.text ? '\n\nNote:\n' + geStand.text : '');
     }
     // Bridge: Agents sehen sich gegenseitig, schicken sich Nachrichten und lesen den Bildschirm der anderen (bruecke.js)
@@ -1356,11 +1356,11 @@ function zeichneEinstellungen() {
     // Kontext fuer LM-Studio-Modelle: Glowline laedt sie mit dieser Stufe (passt sie nicht in den Speicher, eine kleiner).
     // Ab 64k mit Zwischenstufen (Stufe + Haelfte): mehr Kontext kostet auf kleinen Grafikkarten Tempo
     const LM_STUFEN = [32768, 65536, 98304, 131072, 196608, 262144];
-    zeile('Context for LM Studio models', ['More context needs more memory', 'How much an LM Studio model can keep in mind at once – more needs more memory. Glowline reloads the model with this size; if it doesn’t fit, it takes the next smaller one'],
+    zeile('Context for LM Studio models', ['More context needs more memory', 'How much an LM Studio model can keep in mind at once – more needs more memory. EverThink reloads the model with this size; if it doesn’t fit, it takes the next smaller one'],
       auswahl('lmKontext', LM_STUFEN.map((k) => [String(k), kurz(k)]), LM_STUFEN.includes(+cfg.lmKontext) ? String(cfg.lmKontext) : '131072',
         (n) => `LM Studio models get ${n} context – reloading now, new Claude Code sessions use it`)).classList.add('einst-lmkontext');
     // Zusammenfassen im Leerlauf: Glowline schickt /compact, wenn ein Claude-Code-Agent fertig ist und der Kontext fast voll
-    zeile('Compact while idle', ['Summarizes full agents before you need them', 'When a Claude Code agent is done and its context is nearly full, Glowline summarizes it right away – so your next message doesn’t wait for it'],
+    zeile('Compact while idle', ['Summarizes full agents before you need them', 'When a Claude Code agent is done and its context is nearly full, EverThink summarizes it right away – so your next message doesn’t wait for it'],
       anAus('leerlaufCompact', 'an', 'aus', ![false, 'aus'].includes(cfg.leerlaufCompact),
         (n) => n ? 'Idle agents get compacted before you need them' : 'Agents compact only when they have to')).classList.add('einst-leerlauf');
     // Orbit (Knopf in der Effort-Karte): wer prueft, ob das Ergebnis gut genug ist – ein anderes Modell als der Agent
@@ -1370,9 +1370,9 @@ function zeichneEinstellungen() {
 
     // Glowline steuern (MCP): Claude darf das Fenster sehen und bedienen – aus, bis man es einschaltet
     {
-      const z = zeile('Let Claude use Glowline', ['Claude can see and click this window', 'Claude (or another agent) can see this window, read the terminal, click, hover and type – through a local MCP server only this PC can reach. Copy the command and run it once in a terminal to connect Claude Code'],
+      const z = zeile('Let Claude use EverThink', ['Claude can see and click this window', 'Claude (or another agent) can see this window, read the terminal, click, hover and type – through a local MCP server only this PC can reach. Copy the command and run it once in a terminal to connect Claude Code'],
         anAus('steuerung', 'an', 'aus', cfg.steuerung === 'an',
-          (n) => n ? 'Claude can use Glowline now – copy the command to connect it' : 'Claude can no longer use Glowline', () => zeichneEinstellungen()));
+          (n) => n ? 'Claude can use EverThink now – copy the command to connect it' : 'Claude can no longer use EverThink', () => zeichneEinstellungen()));
       z.classList.add('einst-steuerung');
       if (cfg.steuerung === 'an') z.lastChild.before(knopf('Copy command', 'claude mcp add … – run it once, then start a new Claude Code session', async () => {
         const i = await window.api.steuerungInfo();
@@ -1395,7 +1395,7 @@ function zeichneEinstellungen() {
         cfg.obsidian = cb.checked ? 'glowline' : 'aus';
         gehirnPruefen();
         zeigeObsidian();
-        hinweis(gehirnStand.aktiv ? 'Glowline Brain on – Cowork uses fitting notes, agents can read and write it (new sessions)' : 'Glowline Brain off');
+        hinweis(gehirnStand.aktiv ? 'EverThink Brain on – Cowork uses fitting notes, agents can read and write it (new sessions)' : 'EverThink Brain off');
         zeichneEinstellungen();
       });
       const o = g ? g.obsidian : null;
@@ -1407,8 +1407,8 @@ function zeichneEinstellungen() {
         if (o && o.fehler) titel = o.fehler;
       }
       const inst = an && o && !o.installiert && !o.laeuft ? knopf(o.fehler ? 'Retry' : 'Install Obsidian', 'Download Obsidian from its official GitHub release and install it for this user', (e) => { e.target.disabled = true; window.api.gehirnInstallieren(); }) : null;
-      const auf = an ? knopf('Open', 'Open the Glowline Brain in Obsidian', () => { schliesseMenues(); window.api.gehirnOeffnen(''); }) : null;
-      const z = zeile('Glowline Brain', unter, inst, auf, w);
+      const auf = an ? knopf('Open', 'Open the EverThink Brain in Obsidian', () => { schliesseMenues(); window.api.gehirnOeffnen(''); }) : null;
+      const z = zeile('EverThink Brain', unter, inst, auf, w);
       z.classList.add('einst-gehirn');
       if (titel) z.querySelector('small').title = titel;
     }
@@ -1449,10 +1449,10 @@ function zeichneEinstellungen() {
 
 // ---------- ⚙ Settings → CLIs ----------
 // Je CLI eine aufklappbare Karte: Design/Theme (nur in Glowlines Tabs) und bei Claude Code die Version fuer lokale Modelle.
-let cliDesigns = null; // { gl: Designs von Glowline Code, themes: Theme-Listen der anderen CLIs }
+let cliDesigns = null; // { gl: Designs von EverThink Code, themes: Theme-Listen der anderen CLIs }
 const cliAuf = new Set(['glowline']);
 const CLI_LISTE = [
-  ['glowline', 'Glowline Code', 'Glowline’s own coding agent'],
+  ['glowline', 'EverThink Code', 'EverThink’s own coding agent'],
   ['claude', 'Claude Code', 'Anthropic'],
   ['codex', 'Codex', 'OpenAI'],
   ['opencode', 'OpenCode', 'open source'],
@@ -1538,15 +1538,15 @@ function zeichneClis(box) {
     };
     const eigen = [['', 'Keep my own']];
     if (id === 'glowline') {
-      const d = istHell() ? 'hell' : cliDesigns.gl[v.design] ? v.design : 'glowline'; // Erscheinungsbild Light: Glowline Code ist immer hell
-      zeile('Design', istHell() ? ['Light – Glowline is set to light', 'Glowline Code is light while System → Appearance is Light; your design comes back with Dark']
-        : ['Colors of Glowline Code', cliDesigns.gl[d].info + ' · switches right away, also with /theme in Glowline Code'],
-        auswahlCli('glowline', 'design', Object.entries(cliDesigns.gl).map(([k2, x]) => [k2, x.name]), d, (n) => 'Glowline Code: ' + n + ' design'));
+      const d = istHell() ? 'hell' : cliDesigns.gl[v.design] ? v.design : 'glowline'; // Erscheinungsbild Light: EverThink Code ist immer hell
+      zeile('Design', istHell() ? ['Light – EverThink is set to light', 'EverThink Code is light while System → Appearance is Light; your design comes back with Dark']
+        : ['Colors of EverThink Code', cliDesigns.gl[d].info + ' · switches right away, also with /theme in EverThink Code'],
+        auswahlCli('glowline', 'design', Object.entries(cliDesigns.gl).map(([k2, x]) => [k2, x.name]), d, (n) => 'EverThink Code: ' + n + ' design'));
       const z = elem('div', 'cli-v-rahmen');
       z.appendChild(cliVorschau(cliDesigns.gl[d]));
       inhalt.appendChild(z);
     } else if (id === 'claude') {
-      zeile('Theme', ['Same as /theme in Claude Code', 'Same as /theme in Claude Code – only in Glowline’s tabs · applies to new tabs'],
+      zeile('Theme', ['Same as /theme in Claude Code', 'Same as /theme in Claude Code – only in EverThink’s tabs · applies to new tabs'],
         auswahlCli('claude', 'theme', [...eigen, ...cliDesigns.themes.claude], v.theme || '', (n) => 'Claude Code theme: ' + n + ' (new tabs)'));
       const schalter = elem('label', 'schalter');
       const h = elem('input');
@@ -1563,7 +1563,7 @@ function zeichneClis(box) {
       z.classList.add('cli-tweak');
     } else if (cliDesigns.themes[id]) {
       const was = { codex: ['Syntax theme', 'Same as /theme in Codex – colours for code and diffs'], opencode: ['Theme', 'Same as /theme in OpenCode'], qwen: ['Theme', 'Same as /theme in Qwen Code'] }[id];
-      zeile(was[0], [was[1], was[1] + ' – only in Glowline’s tabs · applies to new tabs'],
+      zeile(was[0], [was[1], was[1] + ' – only in EverThink’s tabs · applies to new tabs'],
         auswahlCli(id, 'theme', [...eigen, ...cliDesigns.themes[id]], v.theme || '', (n) => name + ' theme: ' + n + ' (new tabs)'));
     }
     // Start-Modus: womit das CLI in Glowlines Tabs startet (z. B. ohne Fragen)
@@ -1616,8 +1616,8 @@ $('#einst-chip').addEventListener('click', () => { if (bibOffen()) schliesseBib(
 window.api.onGehirn((o) => {
   const vorher = gehirnStand && gehirnStand.obsidian;
   if (gehirnStand) gehirnStand.obsidian = o;
-  if (vorher && vorher.laeuft && !o.laeuft) hinweis(o.fehler ? 'Obsidian could not be installed: ' + o.fehler : 'Obsidian is installed – the Glowline Brain opens in it');
-  else if (!vorher && o.laeuft) hinweis('Installing Obsidian for the Glowline Brain…');
+  if (vorher && vorher.laeuft && !o.laeuft) hinweis(o.fehler ? 'Obsidian could not be installed: ' + o.fehler : 'Obsidian is installed – the EverThink Brain opens in it');
+  else if (!vorher && o.laeuft) hinweis('Installing Obsidian for the EverThink Brain…');
   if (einstOffen()) zeichneEinstellungen();
 });
 ordneMenue();
@@ -1781,7 +1781,7 @@ async function artexAktualisiere() {
     return;
   }
   if (st.laeuft) {
-    status.textContent = st.unser ? 'running' : 'running (started outside Glowline)';
+    status.textContent = st.unser ? 'running' : 'running (started outside EverThink)';
     start.classList.add('versteckt'); stop.classList.toggle('versteckt', !st.unser); neu.classList.remove('versteckt');
     $('#ax-leer').classList.add('versteckt'); view.classList.remove('versteckt');
     try { if (!/8787/.test(view.src || '')) view.src = st.url; } catch {}
@@ -1889,7 +1889,7 @@ async function appsStartseite() {
   if (nr !== appsSeiteNr) return;
   appsL = l;
   seiteLeer((box) => {
-    box.append(seitenKopf('Apps', 'Web tools that run on your PC, right inside Glowline.'));
+    box.append(seitenKopf('Apps', 'Web tools that run on your PC, right inside EverThink.'));
     const teil = (titel, info) => {
       const k = elem('div', 'apps-teil'); k.append(elem('b', null, titel)); if (info) k.append(elem('small', null, info));
       const r = elem('div', 'apps-raster'); box.append(k, r); return r;
@@ -1983,7 +1983,7 @@ function speckitAnleitung() {
 }
 async function speckitEinrichten(ordner, knopf) {
   if (!ordner) return hinweis('Choose a working folder first (Settings → Agents)', 5000);
-  if (!confirm(`Set up Spec Kit in this folder?\n\n${ordner}\n\nIt adds the /speckit-… commands for your coding agents (a .specify folder and the agents' skill folders). Your own files stay untouched. The first time, Glowline downloads the tools it needs (about 100 MB).`)) return;
+  if (!confirm(`Set up Spec Kit in this folder?\n\n${ordner}\n\nIt adds the /speckit-… commands for your coding agents (a .specify folder and the agents' skill folders). Your own files stay untouched. The first time, EverThink downloads the tools it needs (about 100 MB).`)) return;
   knopf.disabled = true; knopf.textContent = 'Setting up…';
   const r = await window.api.speckitEinrichten(ordner).catch((e) => ({ ok: false, fehler: e.message }));
   if (r.ok) hinweis('Spec Kit is set up – in your agent type /speckit-specify and what you want to build (start a new session if the command is missing)', 12000);
@@ -2056,14 +2056,14 @@ function appAddPanel(vorgabe) {
   seiteLeer((box) => {
     const f = elem('div', 'app-form');
     f.append(elem('div', 'app-form-titel', 'Add an app from GitHub'));
-    f.append(elem('p', 'app-form-info', 'Paste a GitHub link. Glowline clones it, works out how it starts and shows it to you before anything runs.'));
+    f.append(elem('p', 'app-form-info', 'Paste a GitHub link. EverThink clones it, works out how it starts and shows it to you before anything runs.'));
     const ein = elem('input'); ein.placeholder = 'https://github.com/user/repo'; ein.className = 'app-ein'; ein.spellcheck = false;
     if (typeof vorgabe === 'string') ein.value = vorgabe;
     f.append(ein);
     // Eigene Apps = fremder Code aus dem Internet: erst nach ausdruecklichem Haken auf eigene Gefahr
     const risiko = elem('div', 'app-risiko');
     risiko.append(elem('b', null, '⚠ At your own risk'));
-    risiko.append(elem('p', null, 'Custom apps are downloaded from the internet and run on your PC. Glowline does not check them and is not responsible for what they do. Only add projects you trust.'));
+    risiko.append(elem('p', null, 'Custom apps are downloaded from the internet and run on your PC. EverThink does not check them and is not responsible for what they do. Only add projects you trust.'));
     const haken = elem('label', 'app-haken');
     const kb = elem('input'); kb.type = 'checkbox';
     haken.append(kb, elem('span', null, 'I understand – I add this at my own risk'));
@@ -2110,7 +2110,7 @@ function appBestaetigen(v) {
   seiteLeer((box) => {
     const f = elem('div', 'app-form');
     f.append(elem('div', 'app-form-titel', (bearbeiten ? 'Edit ' : 'Set up ') + v.name));
-    f.append(elem('p', 'app-form-info', bearbeiten ? 'Change the name, the commands or the port – for example the port an agent found for this app.' : 'Glowline cloned it and guessed how to run it. Check the commands – they run on your PC – then start it. You can edit anything.'));
+    f.append(elem('p', 'app-form-info', bearbeiten ? 'Change the name, the commands or the port – for example the port an agent found for this app.' : 'EverThink cloned it and guessed how to run it. Check the commands – they run on your PC – then start it. You can edit anything.'));
     const feld = (label, wert, ph) => {
       const z = elem('label', 'app-feld');
       z.append(elem('span', null, label));
@@ -2167,7 +2167,7 @@ async function appAgentEinrichten(ordner, name) {
   // dem Werkzeug kurz Zeit zum Hochfahren geben; nur eintippen (nicht abschicken), solange es noch dieselbe Sitzung ist
   setTimeout(() => {
     if (!sitzung || sitzung.id !== id || sitzung.beendet) return;
-    const text = `This folder is a project called "${name}". Please read the README, install what it needs and start its local web UI. Then tell me the exact http://localhost:<port> it serves on, so I can add it in Glowline (Apps → Edit → Port). Don't do anything unrelated.`;
+    const text = `This folder is a project called "${name}". Please read the README, install what it needs and start its local web UI. Then tell me the exact http://localhost:<port> it serves on, so I can add it in EverThink (Apps → Edit → Port). Don't do anything unrelated.`;
     try { window.api.write(id, text); } catch {}
   }, 4000);
 }
@@ -2407,7 +2407,7 @@ function helligkeitRegler() {
   box.append(r, zahl);
   return box;
 }
-const durchsichtHinweis = () => (durchsichtWert() && cfg.durchsichtArt !== 'blur' && !document.body.classList.contains('fenster-klar') ? ' – restart Glowline to see the desktop through it' : '');
+const durchsichtHinweis = () => (durchsichtWert() && cfg.durchsichtArt !== 'blur' && !document.body.classList.contains('fenster-klar') ? ' – restart EverThink to see the desktop through it' : '');
 // Schieber wie bei macOS + Clear/Blurred daneben
 function durchsichtRegler() {
   const box = elem('div', 'durchsicht-regler');
@@ -2561,7 +2561,7 @@ function waehleModell(id) {
     sitzung.model = id;
     cfg.defaultModel = cfg.glModell = id;
     window.api.setConfig({ defaultModel: id, glModell: id });
-    if (!warneKlein(id, 'glowline')) hinweis('Glowline Code now uses ' + modellAnzeige(id) + ' for everything – /auto lets Cowork pick again');
+    if (!warneKlein(id, 'glowline')) hinweis('EverThink Code now uses ' + modellAnzeige(id) + ' for everything – /auto lets Cowork pick again');
     zeichneLeiste();
     return;
   }
@@ -2715,7 +2715,7 @@ function zeigeTab(tab) {
   for (const b of document.querySelectorAll('.bib-tabs button')) b.classList.toggle('an', b.dataset.tab === tab);
   const knopf = document.querySelector(`.bib-tabs button[data-tab="${tab}"]`);
   $('#bib-bereich').textContent = knopf ? knopf.textContent : '';
-  $('#bib-version').textContent = updStand ? 'Glowline ' + updStand.version : '';
+  $('#bib-version').textContent = updStand ? 'EverThink ' + updStand.version : '';
   $('#einst').classList.toggle('versteckt', !EINST_SEITEN[tab]);
   $('#bib-meine').classList.toggle('versteckt', tab !== 'meine');
   $('#bib-laden').classList.toggle('versteckt', tab !== 'laden');
@@ -3063,7 +3063,7 @@ const KOSTEN_BEREICHE = {
   coding: { name: 'Coding', art: 'text', std: 'sonnet', info: 'coding agents in the terminal and the Code model in Cowork' },
   denken: { name: 'Reasoning', art: 'text', std: 'gpt5', info: 'the Reasoning model in Cowork' },
   chat: { name: 'Chat', art: 'text', std: 'haiku', info: 'fast and vision answers in Cowork' },
-  apps: { name: 'Apps', art: 'text', std: 'haiku', info: 'your apps (Lastlook & co.) running on local models through Glowline' },
+  apps: { name: 'Apps', art: 'text', std: 'haiku', info: 'your apps (Lastlook & co.) running on local models through EverThink' },
   bild: { name: 'Images', art: 'medien', zaehler: 'bild', einheit: 'per image', std: 'gptimage', liste: [
     { id: 'gptimage', name: 'GPT Image 1', je: 0.04 }, { id: 'flux', name: 'FLUX 1.1 Pro', je: 0.04 }, { id: 'imagen', name: 'Imagen 4 Ultra', je: 0.06 }] },
   video: { name: 'Video', art: 'medien', zaehler: 'videoSek', einheit: 'per second', std: 'sora', liste: [
@@ -3276,7 +3276,7 @@ function zeichneLeiste() {
   } else {
     $('#modell-info').textContent = inApp ? 'This app hasn’t asked a local model yet – its speed shows up here when it does'
       : sitzung && sitzung.tool === 'shell' ? 'PowerShell · no model'
-      : sitzung && sitzung.tool === 'glowline' ? 'Glowline Code · Cowork picks the right model for each message'
+      : sitzung && sitzung.tool === 'glowline' ? 'EverThink Code · Cowork picks the right model for each message'
       : sitzung && KONTO[sitzung.tool] ? `${WERKZEUG_NAME[sitzung.tool]} · own ${KONTO[sitzung.tool]}, models chosen inside it` : 'No model active';
   }
   $('#tool-name').textContent = ansicht === 'artex' ? 'ARTEX' : ansicht === 'apps' ? 'Apps' : ansicht === 'studio' ? 'Studio · ' + BEREICHE[sz.bereich].name : ansicht === 'chat' ? 'Cowork' : sitzung ? WERKZEUG_NAME[sitzung.tool] : 'Tool';
@@ -3490,7 +3490,7 @@ function zeichneKopfUpdate(s) {
   const p = s.gesamt ? Math.min(1, s.geladen / s.gesamt) : 0;
   upIkon(k, art, p);
   k.dataset.prozent = Math.round(p * 100);
-  k.title = art === 'laedt' ? `Downloading Glowline ${s.neu} – ${Math.round(p * 100)} %` : art === 'bereit' ? `Restart to update to Glowline ${s.neu}` : `Glowline ${s.neu} is available – click to download` + (s.fehler ? '\n\n' + s.fehler : '');
+  k.title = art === 'laedt' ? `Downloading EverThink ${s.neu} – ${Math.round(p * 100)} %` : art === 'bereit' ? `Restart to update to EverThink ${s.neu}` : `EverThink ${s.neu} is available – click to download` + (s.fehler ? '\n\n' + s.fehler : '');
 }
 $('#kopf-update').addEventListener('click', async () => {
   if (!updStand || updStand.laedt) return;
@@ -3512,7 +3512,7 @@ function zeigeUpdate(s) {
   // kurz halten, damit der Knopf nicht breiter ist als Werkzeug/Modell daneben – die Version steht im Tooltip
   upIkon($('#update-ikon'), s.laedt ? 'laedt' : s.bereit ? 'bereit' : 'neu', s.gesamt ? Math.min(1, s.geladen / s.gesamt) : 0);
   $('#update-text').textContent = s.laedt ? `Update ${s.gesamt ? Math.floor((s.geladen / s.gesamt) * 100) : 0}%` : s.bereit ? 'Restart' : 'Update';
-  chip.title = 'Glowline ' + s.neu + '\n\n' + (s.fehler ? s.fehler + '\n\n' : '') + (s.bereit ? 'Downloaded and checked. Click to restart and install – your chats and settings stay. Or it installs by itself when you quit.' : 'Click to download Glowline ' + s.neu + ' – when it’s ready, click again to restart') + ((s.punkte || []).length ? '\n\nWhat\'s new:\n' + s.punkte.filter((p) => !p.startsWith('  ')).map((p) => '• ' + p).join('\n') : '');
+  chip.title = 'EverThink ' + s.neu + '\n\n' + (s.fehler ? s.fehler + '\n\n' : '') + (s.bereit ? 'Downloaded and checked. Click to restart and install – your chats and settings stay. Or it installs by itself when you quit.' : 'Click to download EverThink ' + s.neu + ' – when it’s ready, click again to restart') + ((s.punkte || []).length ? '\n\nWhat\'s new:\n' + s.punkte.filter((p) => !p.startsWith('  ')).map((p) => '• ' + p).join('\n') : '');
 }
 // Pop-up "New update available": einmal pro Version (und nochmal, wenn es fertig geladen ist)
 let updateGewollt = false; // Nutzer hat "Update" geklickt: wenn es fertig geladen ist, Fenster zum Bestaetigen zeigen
@@ -3524,9 +3524,9 @@ function updatePopup(s, zwingen) {
   if (!zwingen && !s.bereit && s.modus === 'fragen') return; // Manual: nur der Knopf, kein Fenster – erst nach dem Klick geht es los
   const merk = s.neu + (s.bereit ? '-bereit' : '');
   if (s.laedt || (!zwingen && (cfg.updateGesehen === merk || (cfg.updateGesehen === s.neu && !s.bereit)))) return;
-  $('#up-titel').textContent = s.bereit ? `Glowline ${s.neu} is ready to install` : `New update available: Glowline ${s.neu}`;
+  $('#up-titel').textContent = s.bereit ? `EverThink ${s.neu} is ready to install` : `New update available: EverThink ${s.neu}`;
   const neu = (s.punkte || []).map((p) => (p.startsWith('  ') ? '\u2003\u2003' + p.trim() : '•  ' + p)).join('\n');
-  $('#up-text').textContent = (neu ? 'What’s new:\n' + neu + '\n\n' : '') + (s.bereit ? 'Downloaded and checked. Glowline closes and restarts to install it – your chats and settings stay. Or click “Later”: it installs by itself next time you quit Glowline.' : 'You have ' + s.version + '. “Download” loads it in the background – Glowline asks you again before it restarts.');
+  $('#up-text').textContent = (neu ? 'What’s new:\n' + neu + '\n\n' : '') + (s.bereit ? 'Downloaded and checked. EverThink closes and restarts to install it – your chats and settings stay. Or click “Later”: it installs by itself next time you quit EverThink.' : 'You have ' + s.version + '. “Download” loads it in the background – EverThink asks you again before it restarts.');
   $('#up-los').textContent = s.bereit ? 'Restart now' : 'Download';
   pop.dataset.merk = merk;
   pop.classList.remove('versteckt');

@@ -162,7 +162,7 @@ class StatsProxy extends EventEmitter {
       this.server = http.createServer((q, s) =>
         this.handle(q, s).catch((err) => {
           if (!s.headersSent) s.writeHead(502, { 'content-type': 'application/json' });
-          s.end(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'Glowline: ' + err.message } }));
+          s.end(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'EverThink: ' + err.message } }));
         })
       );
       this.server.requestTimeout = 0;
@@ -184,7 +184,7 @@ class StatsProxy extends EventEmitter {
         q.url = '/s/' + encodeURIComponent(kennung) + '/' + (pfad.startsWith('/api/') ? 'ollama' : 'auto') + pfad;
         this.handle(q, s).catch((err) => {
           if (!s.headersSent) s.writeHead(502, { 'content-type': 'application/json' });
-          s.end(JSON.stringify({ error: 'Glowline: ' + err.message }));
+          s.end(JSON.stringify({ error: 'EverThink: ' + err.message }));
         });
       });
       srv.requestTimeout = 0;
@@ -224,7 +224,7 @@ class StatsProxy extends EventEmitter {
       if (t.fehlt) {
         const n = (sternName && sternName(t.stern)) || t.stern[0].toUpperCase() + t.stern.slice(1);
         res.writeHead(503, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: `${n} is not installed yet – Glowline downloads it on start (Settings → Models shows the progress). Pick another model until then.` } }));
+        res.end(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: `${n} is not installed yet – EverThink downloads it on start (Settings → Models shows the progress). Pick another model until then.` } }));
         return;
       }
       if (t.stern && sternWer) sternVorstellen(json, pfad, sternWer(t.stern));
@@ -271,8 +271,8 @@ class StatsProxy extends EventEmitter {
         res.writeHead(503, { 'content-type': 'application/json' });
         const an = this.kette.einst().modus !== 'aus';
         res.end(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: an
-          ? 'Glowline cloud chain: every provider is at its limit or has no key right now – add keys under Models → Accounts or wait a bit'
-          : 'Glowline cloud chain is off – turn it on under Models → Accounts' } }));
+          ? 'EverThink cloud chain: every provider is at its limit or has no key right now – add keys under Models → Accounts or wait a bit'
+          : 'EverThink cloud chain is off – turn it on under Models → Accounts' } }));
         return;
       }
     }
@@ -310,7 +310,7 @@ class StatsProxy extends EventEmitter {
         if (weiter(i)) continue;
         if (st) this.beende(st, 'fehler', 'Cloud chain paused');
         res.writeHead(429, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: 'Glowline cloud chain: providers at their limit' } }));
+        res.end(JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: 'EverThink cloud chain: providers at their limit' } }));
         return;
       }
       let ziel, koerper = null;
@@ -374,7 +374,7 @@ class StatsProxy extends EventEmitter {
         if (versuche.length > 1 && gruende.length) {
           // alle Anbieter durch: sagen, woran es bei JEDEM lag (sonst sieht man nur den Fehler des letzten)
           res.writeHead(oben.status, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ type: 'error', error: { type: oben.status === 429 ? 'rate_limit_error' : 'api_error', message: 'Glowline cloud chain – no provider could answer: ' + [...new Set(gruende.filter(Boolean))].join(' · ') } }));
+          res.end(JSON.stringify({ type: 'error', error: { type: oben.status === 429 ? 'rate_limit_error' : 'api_error', message: 'EverThink cloud chain – no provider could answer: ' + [...new Set(gruende.filter(Boolean))].join(' · ') } }));
         } else {
           res.writeHead(oben.status, { 'content-type': oben.headers.get('content-type') || 'application/json' });
           res.end(text);
@@ -395,7 +395,7 @@ class StatsProxy extends EventEmitter {
       try { j = JSON.parse(text); } catch {}
       const a = j ? uebersetzer.antwort(j, ueb.model) : null;
       res.writeHead(a ? 200 : 502, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(a || { type: 'error', error: { type: 'api_error', message: `${ueb.name} sent an answer Glowline could not read` } }));
+      res.end(JSON.stringify(a || { type: 'error', error: { type: 'api_error', message: `${ueb.name} sent an answer EverThink could not read` } }));
       if (st) { if (a) this.verbrauch(st, a.usage); this.beende(st, a ? 'ok' : 'fehler'); }
       return;
     }

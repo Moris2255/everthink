@@ -69,12 +69,12 @@ const OBSIDIAN = [
 const WERKZEUGE = [
   {
     name: 'studio_status',
-    description: 'Lists the Glowline Studio models (image, video, upscale, voice) and whether they are downloaded. Call this first if unsure.',
+    description: 'Lists the EverThink Studio models (image, video, upscale, voice) and whether they are downloaded. Call this first if unsure.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'generate_image',
-    description: 'Generates an image locally on this PC with Glowline Studio and returns the file path. Write the prompt in English, detailed and visual.',
+    description: 'Generates an image locally on this PC with EverThink Studio and returns the file path. Write the prompt in English, detailed and visual.',
     inputSchema: {
       type: 'object', required: ['prompt'],
       properties: {
@@ -128,10 +128,10 @@ function starten(studio, vorVramFrei, version, gehirn, gedaechtnis) {
   async function rufe(name, a) {
     const st = studio.status();
     if (name === 'studio_status') {
-      if (!st.eingerichtet) return text('Glowline Studio is not set up yet. Ask the user to open Studio in Glowline (tool menu) and click "Set up".');
+      if (!st.eingerichtet) return text('EverThink Studio is not set up yet. Ask the user to open Studio in EverThink (tool menu) and click "Set up".');
       return text(Object.values(st.modelle).filter((m) => !m.wolke).map((m) => `${m.id} (${m.art}): ${m.name} – ${m.da ? 'ready' : 'not downloaded'}`).join('\n'));
     }
-    if (!st.eingerichtet) return text('Glowline Studio is not set up yet. Ask the user to open Studio in Glowline and click "Set up".', true);
+    if (!st.eingerichtet) return text('EverThink Studio is not set up yet. Ask the user to open Studio in EverThink and click "Set up".', true);
     const da = (art) => Object.values(st.modelle).filter((m) => m.art === art && m.da).map((m) => m.id);
     let auftrag;
     if (name === 'generate_image') {
@@ -145,7 +145,7 @@ function starten(studio, vorVramFrei, version, gehirn, gedaechtnis) {
       auftrag = { modell: 'chatterbox', prompt: String(a.text || ''), sprache: a.language || 'de', bildDatei: a.voice_sample };
     } else return text('Unknown tool ' + name, true);
     if (!auftrag.modell || !st.modelle[auftrag.modell] || !st.modelle[auftrag.modell].da) {
-      return text('The model for this is not downloaded. Ask the user to download it in Glowline Studio.', true);
+      return text('The model for this is not downloaded. Ask the user to download it in EverThink Studio.', true);
     }
     const r = await studio.auftrag({ ...auftrag, id: 'agent' + ++nr, vonAgent: true }, vorVramFrei);
     if (r.fehler) return text('Failed: ' + r.fehler, true);
@@ -206,7 +206,7 @@ function starten(studio, vorVramFrei, version, gehirn, gedaechtnis) {
         protocolVersion: (m.params && m.params.protocolVersion) || '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: 'glowline-obsidian', version },
-        instructions: `The user's Obsidian vault${v ? ' "' + v.name + '"' : ''} – their second brain. Search and read it whenever a task touches their knowledge. You may create, change, move and delete notes freely, no need to ask: Glowline keeps a backup of every old version. Write Markdown with [[wikilinks]], keep the vault's folder structure and style.`,
+        instructions: `The user's Obsidian vault${v ? ' "' + v.name + '"' : ''} – their second brain. Search and read it whenever a task touches their knowledge. You may create, change, move and delete notes freely, no need to ask: EverThink keeps a backup of every old version. Write Markdown with [[wikilinks]], keep the vault's folder structure and style.`,
       });
     }
     if (m.method === 'initialize') {

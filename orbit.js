@@ -10,7 +10,7 @@ const { execFile } = require('child_process');
 const MAX_RUNDEN = 8; // versteckt: so viele Runden hoechstens
 const PLATEAU = 2; // so viele Runden ohne bessere Note hintereinander = fertig
 
-const SYSTEM = `You are Orbit, a strict reviewer inside Glowline. Another AI agent works on a task in a loop and you check its result after every round. You did NOT write this work and you do not have to be nice.
+const SYSTEM = `You are Orbit, a strict reviewer inside EverThink. Another AI agent works on a task in a loop and you check its result after every round. You did NOT write this work and you do not have to be nice.
 Judge the CURRENT result against the task: does it really work, is it complete, is the quality high? Think like a demanding user who will open it – code, design, gameplay, texts, polish, whatever the task is about.
 Judge ONLY what the user actually asked for. Never ask for extras the task does not mention: no zip archives, READMEs, directory listings, reports, tests or docs unless the task asks for them. A missing extra is never a problem and never lowers the score.
 Compare with the earlier rounds: did it really get better, or did it only change?
@@ -18,7 +18,7 @@ Answer with ONLY one JSON object and nothing else:
 {"score": <0-10, 10 = nothing meaningful left to improve>, "done": <true if a demanding user would be happy now and more rounds would only polish tiny details>, "problems": ["short concrete problem", "... at most 5"], "next": "concrete instructions for the next round, most important first, at most 120 words"}`;
 
 // Cowork: eine Antwort statt Agent-Arbeit
-const SYSTEM_CHAT = `You are Orbit, a strict reviewer inside Glowline. Another AI wrote an answer to the user's message; you check it. You did NOT write it and you do not have to be nice.
+const SYSTEM_CHAT = `You are Orbit, a strict reviewer inside EverThink. Another AI wrote an answer to the user's message; you check it. You did NOT write it and you do not have to be nice.
 Judge the answer ONLY against what the user asked: is it correct, complete, clear and genuinely helpful? Check facts, logic, code and whether it really answers the question. Never ask for extras the user did not want, and do not ask for a longer answer when a short one fits.
 Compare with earlier rounds: did it really get better, or did it only change?
 Answer with ONLY one JSON object and nothing else:
@@ -258,7 +258,7 @@ function erstellen(deps) {
 function agentFehler(schirm) {
   const zeilen = String(schirm || '').split(/\r?\n/).map((z) => z.trim()).filter(Boolean).slice(-14);
   for (let i = zeilen.length - 1; i >= 0; i--) {
-    const m = /^(?:[●⏺•]\s*)?(API Error:?.*|Request too large.*|.*Glowline cloud chain.*)$/i.exec(zeilen[i]);
+    const m = /^(?:[●⏺•]\s*)?(API Error:?.*|Request too large.*|.*(?:EverThink|Glowline) cloud chain.*)$/i.exec(zeilen[i]);
     if (m) {
       const t = m[1];
       if (/too large/i.test(t)) return 'the conversation is too large for the model – run /compact, then switch Orbit on again';

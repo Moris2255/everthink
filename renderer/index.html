@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: glowline:; media-src glowline:; frame-src http://localhost:* http://127.0.0.1:*">
-  <title>Glowline</title>
+  <title>EverThink</title>
   <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="modern.css">
@@ -20,7 +20,7 @@
     </div>
     <button id="verlauf-knopf" class="kreis klein" title="Agents &amp; chat history (Ctrl+Shift+H)" aria-label="History"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
     <button id="agent-neu" class="kreis klein" title="New agent (Ctrl+Shift+N)" aria-label="New agent"><svg viewBox="0 0 24 24"><path d="M12 3.5v17M3.5 12h17"/></svg></button>
-    <span id="titel-text" hidden>Glowline</span>
+    <span id="titel-text" hidden>EverThink</span>
   </header>
 
   <div id="mitte">
@@ -184,7 +184,7 @@
         <label id="l-gespart">Saved costs</label><b id="gespart">0.00 $</b>
       </div>
       <div class="platz"></div>
-      <button class="chip versteckt" id="update-chip" title="A new Glowline version is ready"><span class="punkt an"></span><span id="update-text">Update</span><span id="update-ikon"></span></button>
+      <button class="chip versteckt" id="update-chip" title="A new EverThink version is ready"><span class="punkt an"></span><span id="update-text">Update</span><span id="update-ikon"></span></button>
       <button class="chip versteckt" id="dl-chip" title="Show all downloads"><i class="ein-dreh"></i><span id="dl-chip-text"></span></button>
       <button class="chip" id="tool-chip" title="Switch tool">
         <span id="tool-ikon" class="w-ikon"></span><span id="tool-name">Claude Code</span><span class="pfeil">▾</span>
@@ -227,7 +227,7 @@
   </div>
   <div id="tools" class="menue versteckt">
     <div class="m-gruppe" id="tools-kopf">Open</div>
-    <button data-tool="glowline"><b>Glowline Code</b><small>Cowork in the terminal – made for local models</small></button>
+    <button data-tool="glowline"><b>EverThink Code</b><small>Cowork in the terminal – made for local models</small></button>
     <button data-tool="claude"><b>Claude Code</b><small>Anthropic API</small></button>
     <button data-tool="codex"><b>Codex</b><small>Responses API</small></button>
     <button data-tool="opencode"><b>OpenCode</b><small>OpenAI API</small></button>
@@ -281,13 +281,13 @@
       <div class="bib-kopf">
         <b>Settings</b><span id="bib-bereich"></span>
         <div class="platz"></div>
-        <button id="bib-link" class="m-knopf" title="Use this PC from your laptop (Glowline Link)">Link</button>
-        <button id="bib-express" class="m-knopf" title="Let Glowline pick and install models that fit your PC">Express setup</button>
+        <button id="bib-link" class="m-knopf" title="Use this PC from your laptop (EverThink Link)">Link</button>
+        <button id="bib-express" class="m-knopf" title="Let EverThink pick and install models that fit your PC">Express setup</button>
         <button id="bib-zu" title="Close (Esc)">✕</button>
       </div>
       <div class="bib-koerper">
       <nav class="bib-tabs">
-        <div class="bib-nav-titel">Glowline</div>
+        <div class="bib-nav-titel">EverThink</div>
         <button data-tab="allgemein">General</button>
         <button data-tab="agenten">Agents &amp; tools</button>
         <button data-tab="clis">CLIs</button>
@@ -353,7 +353,7 @@
     <div class="ein-fenster">
       <div class="bib-kopf">
         <img src="logo.png" alt="" class="ein-logo">
-        <b id="ein-titel">Welcome to Glowline</b>
+        <b id="ein-titel">Welcome to EverThink</b>
         <div class="platz"></div>
         <button id="ein-zu" title="Close (Esc)">✕</button>
       </div>
@@ -372,7 +372,7 @@
     <div class="ein-fenster link-fenster">
       <div class="bib-kopf">
         <img src="logo.png" alt="" class="ein-logo">
-        <b>Glowline Link</b>
+        <b>EverThink Link</b>
         <div class="platz"></div>
         <button id="link-zu" title="Close (Esc)">✕</button>
       </div>

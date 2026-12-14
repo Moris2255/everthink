@@ -17,7 +17,7 @@ let apiDatei = path.join(process.env.APPDATA || os.homedir(), 'Glowline', 'termi
 let appExe = null;
 const freieArgs = [];
 let nurAusgabe = false;
-let EINGEBETTET = false; // laeuft als Tab im Glowline-Fenster: die Werte-Leiste und Updates zeigt das Fenster selbst
+let EINGEBETTET = false; // laeuft als Tab im EverThink-Fenster: die Werte-Leiste und Updates zeigt das Fenster selbst
 let START_MODUS = ''; // ⚙ Settings → CLIs → Start mode (auto / plan)
 let START_MODELL = ''; // im Fenster gewaehltes Modell (z. B. Cloud chain) – bleibt ueber Neustarts des Tabs
 let START_FORTSETZEN = ''; // Seitenleiste "History": diese gespeicherte Sitzung gleich weiterfuehren
@@ -31,11 +31,11 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--modell') START_MODELL = argv[++i] || '';
   else if (a === '--fortsetzen') START_FORTSETZEN = argv[++i] || '';
   else if (a === '-h' || a === '--help' || a === '/?') { hilfeText(); process.exit(0); }
-  else if (a === '-v' || a === '--version') { const k = liesApi(); console.log('Glowline Code' + (k && k.version ? ' ' + k.version : '')); process.exit(0); }
+  else if (a === '-v' || a === '--version') { const k = liesApi(); console.log('EverThink Code' + (k && k.version ? ' ' + k.version : '')); process.exit(0); }
   else freieArgs.push(a);
 }
 function hilfeText() {
-  console.log(`Glowline Code – Cowork in your terminal
+  console.log(`EverThink Code – Cowork in your terminal
 
   gl                    start a chat
   gl "question"         start a chat with this message
@@ -261,9 +261,9 @@ let kaltstart = false; // gl musste die App erst starten
 async function verbinden(melde) {
   const versuch = async () => { const k = liesApi(); if (!k) return false; verb = k; try { info = await anfrage('GET', '/info'); if (info.design) wendeDesign(info.design); return true; } catch { return false; } };
   if (await versuch()) return;
-  if (!appExe || !fs.existsSync(appExe)) throw new Error('Glowline is not running – start the Glowline app first.');
+  if (!appExe || !fs.existsSync(appExe)) throw new Error('EverThink is not running – start the EverThink app first.');
   // App unsichtbar im Infobereich starten (wie beim Windows-Start)
-  melde('Starting Glowline…');
+  melde('Starting EverThink…');
   kaltstart = true;
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
@@ -272,7 +272,7 @@ async function verbinden(melde) {
     await warte(250);
     if (await versuch()) return;
   }
-  throw new Error('Glowline did not answer. If it is open, update it to the newest version (terminal support came in 5.3.0).');
+  throw new Error('EverThink did not answer. If it is open, update it to the newest version (terminal support came in 5.3.0).');
 }
 
 // ---------- Zustand ----------
@@ -348,7 +348,7 @@ const BEFEHLE = [
   { n: 'mic', info: 'talk instead of typing: hold Space (sets up voice input once)' },
   { n: 'upscale', arg: 'path', info: 'upscale an image / video (drag it in) or the last one' },
   { n: 'file', arg: 'what', info: 'create a file in this folder' },
-  { n: 'mode', arg: 'ask | auto | plan | read-only', info: 'how freely Glowline Code changes files (Shift+Tab cycles)' },
+  { n: 'mode', arg: 'ask | auto | plan | read-only', info: 'how freely EverThink Code changes files (Shift+Tab cycles)' },
   { n: 'plan', arg: 'task', info: 'plan first – build after you approve the plan' },
   { n: 'agents', arg: '2-4 task', info: 'split a coding task between subagents (each owns its files)' },
   { n: 'undo', info: 'undo the file changes of the last message' },
@@ -360,15 +360,15 @@ const BEFEHLE = [
   { n: 'diff', info: 'all file changes of this session as a diff' },
   { n: 'review', arg: 'focus', info: 'review the changes for bugs (only looks, changes nothing)' },
   { n: 'status', info: 'model, mode, folder, rules, context and changes at a glance' },
-  { n: 'theme', arg: 'name', info: 'change the colours of Glowline Code (no name: list)' },
+  { n: 'theme', arg: 'name', info: 'change the colours of EverThink Code (no name: list)' },
   { n: 'goal', arg: 'text | off', info: 'keep working until a goal is reached' },
   { n: 'model', arg: 'name', info: 'use one model for everything (no name: list)' },
   { n: 'auto', info: 'let Cowork pick the model again' },
   { n: 'effort', arg: 'low | medium | high', info: 'fast model, Auto or always the reasoning model' },
   { n: 'usage', info: 'tokens and saved costs: this chat, today, all time' },
   { n: 'stats', info: 'your last weeks: activity, favourite model, Studio results' },
-  { n: 'autostart', arg: 'on | off', info: 'start Glowline with Windows, so gl is ready at once' },
-  { n: 'update', info: 'install the newest Glowline version (download, install, restart)' },
+  { n: 'autostart', arg: 'on | off', info: 'start EverThink with Windows, so gl is ready at once' },
+  { n: 'update', info: 'install the newest EverThink version (download, install, restart)' },
   { n: 'exit', alias: ['quit'], info: 'leave (or Ctrl+C twice)' },
 ];
 const befehlFinden = (w) => BEFEHLE.find((b) => b.n === w || (b.alias || []).includes(w));
@@ -727,14 +727,14 @@ function kopf() {
   const w = spalten() - 1;
   const textBreite = Math.max(10, w - 26); // Rahmen + Glim + Abstaende
   const roh = [
-    f(C.hell + C.fett, 'Glowline Code') + f(C.leise, ' ' + v),
+    f(C.hell + C.fett, 'EverThink Code') + f(C.leise, ' ' + v),
     f(C.text, 'Cowork') + f(C.leise, [gpuName, vram].filter(Boolean).map((t) => ' · ' + t).join('')),
     f(C.leise, ordner),
     kopfInfo(),
     f(C.dunkel, '/help · @ mentions a file · Shift+Tab mode · Esc stops'),
   ];
   const text = roh.map((t) => (breite(t) > textBreite ? schneideFarbig(t, textBreite - 1) + f(C.dunkel, '…') : t));
-  if (!FARBE) return ['', '  Glowline Code ' + v + ' · Cowork', '  ' + ordner, '  /help for all commands', ''];
+  if (!FARBE) return ['', '  EverThink Code ' + v + ' · Cowork', '  ' + ordner, '  /help for all commands', ''];
   // sehr schmales Fenster: ohne Glim und Rahmen (passt sonst nicht und bricht um) – gleich viele Zeilen
   kopfMitGlim = w >= 44;
   if (!kopfMitGlim) return ['', ...roh.map((t) => '  ' + (breite(t) > w - 2 ? schneideFarbig(t, w - 3) + f(C.dunkel, '…') : t)), ''];
@@ -1000,9 +1000,9 @@ function schritt(L, args, leise = false) {
           }
         }
       });
-      res.on('end', () => aus(letztes && letztes.fertig ? { p: letztes } : { fehler: L && L.gestoppt ? 'stopped' : 'Glowline closed the connection' }));
+      res.on('end', () => aus(letztes && letztes.fertig ? { p: letztes } : { fehler: L && L.gestoppt ? 'stopped' : 'EverThink closed the connection' }));
       res.on('error', () => aus({ fehler: L && L.gestoppt ? 'stopped' : 'Connection lost' }));
-    }).catch((e) => aus({ fehler: 'Glowline is not reachable: ' + e.message }));
+    }).catch((e) => aus({ fehler: 'EverThink is not reachable: ' + e.message }));
   });
 }
 
@@ -1314,7 +1314,7 @@ async function werkzeugLauf(L, x, K, k) {
     const info = pl.gefaehrlich ? '⚠ This command can delete or overwrite things.' : pl.ausserhalb ? 'This is outside the project folder.' : '';
     const opt = [{ taste: 'y', text: 'Yes' }];
     if (!pl.ausserhalb && !pl.gefaehrlich) opt.push({ taste: 'a', text: pl.art === 'befehl' ? 'Yes, and don\'t ask again for commands this session' : 'Yes, and don\'t ask again for file changes this session' });
-    opt.push({ taste: 'n', text: 'No – tell Glowline Code what to do instead' });
+    opt.push({ taste: 'n', text: 'No – tell EverThink Code what to do instead' });
     const antwort = await frage(titel, opt, L, { info, warn: pl.gefaehrlich || pl.ausserhalb });
     if (antwort === 'stopp') return 'Stopped by the user.';
     if (antwort === 'n') {
@@ -1658,7 +1658,7 @@ function statsZeilen(st) {
     .filter(([k]) => med[k]).map(([k, e, m]) => f(C.hell, String(med[k])) + f(C.leise, ' ' + (med[k] === 1 ? e : m)));
   if (mt.length) r.push('  ' + f(C.leise, 'Studio ') + mt.join(f(C.leise, ' · ')));
   if (!zeitraum.length) r.push(f(C.leise, '  Nothing counted yet – ask something and come back.'));
-  r.push('', f(C.dunkel, '  More charts in the Glowline app under Stats.'));
+  r.push('', f(C.dunkel, '  More charts in the EverThink app under Stats.'));
   return passend(r);
 }
 async function befehlOderSenden(text) {
@@ -1707,7 +1707,7 @@ async function befehlOderSenden(text) {
     }
     case 'plan':
       S.modus = 'plan';
-      if (rest) senden(rest); else hinweis('Plan mode – Glowline Code only looks and plans. Now describe the task.');
+      if (rest) senden(rest); else hinweis('Plan mode – EverThink Code only looks and plans. Now describe the task.');
       break;
     case 'agents': {
       const m2 = /^([1-4])\s+([\s\S]+)$/.exec(rest);
@@ -1922,18 +1922,18 @@ async function befehlOderSenden(text) {
         const r = await anfrage('POST', '/autostart', { an });
         lokal([an === undefined
           ? f(C.leise, '  Start with Windows is ') + f(C.hell, r.an ? 'on' : 'off') + f(C.leise, ' · /autostart ' + (r.an ? 'off' : 'on') + ' to change it')
-          : f(C.hell + C.fett, '  ✓ ') + f(C.hell, r.an ? 'Glowline now starts with Windows (hidden in the tray) – gl is ready right away.' : 'Glowline no longer starts with Windows – gl starts it when you need it.')]);
-      } catch { hinweis('Update the Glowline app to use /autostart'); }
+          : f(C.hell + C.fett, '  ✓ ') + f(C.hell, r.an ? 'EverThink now starts with Windows (hidden in the tray) – gl is ready right away.' : 'EverThink no longer starts with Windows – gl starts it when you need it.')]);
+      } catch { hinweis('Update the EverThink app to use /autostart'); }
       break;
     }
     case 'update': await updateBefehl(); break;
     case 'mic': {
       let r;
-      try { r = await anfrage('POST', '/hoeren/einrichten'); } catch { hinweis('Update the Glowline app to use voice input in gl'); break; }
+      try { r = await anfrage('POST', '/hoeren/einrichten'); } catch { hinweis('Update the EverThink app to use voice input in gl'); break; }
       if (r && r.fehler) { lokal([f(C.rot, '  ' + r.fehler)]); break; }
       lokal(r && r.bereit
         ? [f(C.hell + C.fett, '  ✓ ') + f(C.hell, 'Voice input is ready (' + r.modell + ').') + f(C.leise, ' Hold Space, talk, let go – the text lands in the input.')]
-        : [f(C.hell + C.fett, '  Voice input') + f(C.leise, ' · opened the setup in the Glowline window – download a speech model once (runs on this PC).'), f(C.leise, '  Then hold Space here, talk and let go.')]);
+        : [f(C.hell + C.fett, '  Voice input') + f(C.leise, ' · opened the setup in the EverThink window – download a speech model once (runs on this PC).'), f(C.leise, '  Then hold Space here, talk and let go.')]);
       break;
     }
   }
@@ -1943,22 +1943,22 @@ async function befehlOderSenden(text) {
 async function updateBefehl() {
   let st;
   hinweis('Checking for updates…', 15000);
-  try { st = await anfrage('GET', '/update'); } catch { hinweis('Update the Glowline app to use /update'); return; }
+  try { st = await anfrage('GET', '/update'); } catch { hinweis('Update the EverThink app to use /update'); return; }
   S.hinweis = '';
   if (st.fehler && !st.neu) { lokal([f(C.rot, '  ' + st.fehler)]); return; }
   S.updateNeu = st.neu || null;
-  if (!st.neu) { lokal([f(C.hell + C.fett, '  ✓ ') + f(C.hell, 'Glowline ' + st.version + ' is up to date.')]); return; }
+  if (!st.neu) { lokal([f(C.hell + C.fett, '  ✓ ') + f(C.hell, 'EverThink ' + st.version + ' is up to date.')]); return; }
   if (S.laeuft) { hinweis('Wait for the answer first'); return; }
   lokal([
-    f(C.hell + C.fett, '  Updating to Glowline ' + st.neu) + f(C.leise, ' · you have ' + st.version),
+    f(C.hell + C.fett, '  Updating to EverThink ' + st.neu) + f(C.leise, ' · you have ' + st.version),
     ...(st.punkte || []).map((z) => (z.startsWith('  ') ? kuerze(f(C.dunkel, '      ') + f(C.leise, z.trim()), spalten() - 1) : f(C.leise, '  • ') + f(C.text, z))),
   ]);
-  try { st = await anfrage('POST', '/update/laden'); } catch { hinweis('Glowline is not reachable'); return; }
+  try { st = await anfrage('POST', '/update/laden'); } catch { hinweis('EverThink is not reachable'); return; }
   while (!st.bereit && !st.fehler) {
     const p = st.gesamt ? (st.geladen / st.gesamt) * 100 : 0;
-    hinweis(`Downloading Glowline ${st.neu}  ${balken(p, 20)}  ${Math.floor(p)} %  ·  ${(st.geladen / 1048576).toFixed(0)} / ${(st.gesamt / 1048576).toFixed(0)} MB`, 2000);
+    hinweis(`Downloading EverThink ${st.neu}  ${balken(p, 20)}  ${Math.floor(p)} %  ·  ${(st.geladen / 1048576).toFixed(0)} / ${(st.gesamt / 1048576).toFixed(0)} MB`, 2000);
     await new Promise((r) => setTimeout(r, 400));
-    try { st = await anfrage('GET', '/update/stand'); } catch { hinweis('Glowline is not reachable'); return; }
+    try { st = await anfrage('GET', '/update/stand'); } catch { hinweis('EverThink is not reachable'); return; }
     if (!st.laedt && !st.bereit && !st.fehler) st.fehler = 'The download stopped – try /update now again';
   }
   S.hinweis = '';
@@ -1966,12 +1966,12 @@ async function updateBefehl() {
   let ok = false;
   try { ok = (await anfrage('POST', '/update/installieren')).ok; } catch {}
   if (!ok) { lokal([f(C.rot, '  Could not start the update – try /update now again')]); return; }
-  lokal([f(C.hell + C.fett, '  ✓ ') + f(C.hell, `Installing Glowline ${st.neu} – Glowline restarts in a few seconds.`)]);
-  beenden(0, 'Then type gl again to use Glowline ' + st.neu + '.');
+  lokal([f(C.hell + C.fett, '  ✓ ') + f(C.hell, `Installing EverThink ${st.neu} – EverThink restarts in a few seconds.`)]);
+  beenden(0, 'Then type gl again to use EverThink ' + st.neu + '.');
 }
 function oeffneLetztes() {
   if (!S.letztes) { hinweis('Nothing to open yet'); return; }
-  anfrage('POST', '/oeffnen', { pfad: S.letztes.pfad }).then((r) => hinweis(r && r.ok ? 'Opened ' + path.basename(S.letztes.pfad) : 'Can’t open that file'), () => hinweis('Glowline is not reachable'));
+  anfrage('POST', '/oeffnen', { pfad: S.letztes.pfad }).then((r) => hinweis(r && r.ok ? 'Opened ' + path.basename(S.letztes.pfad) : 'Can’t open that file'), () => hinweis('EverThink is not reachable'));
 }
 
 // ---------- Sprechen: Leertaste gedrueckt halten ----------
@@ -1998,7 +1998,7 @@ function leertaste(n) {
 function sprechenStart(jetzt) {
   const a = { modus: 'startet', letzte: jetzt, abstand: 33 };
   SP.an = a; SP.pegel = [];
-  a.bereit = anfrage('POST', '/hoeren/start').catch(() => ({ fehler: 'Update the Glowline app to use voice input in gl' }));
+  a.bereit = anfrage('POST', '/hoeren/start').catch(() => ({ fehler: 'Update the EverThink app to use voice input in gl' }));
   a.bereit.then((r) => {
     if (a.modus !== 'startet') return;
     if (r && r.ok) { a.modus = 'nimmt'; pegelHolen(a); } else { a.modus = 'fehler'; hinweis((r && r.fehler) || 'Voice input did not start', 5000); }
@@ -2031,7 +2031,7 @@ async function loslassen() {
   bald();
   const s = await a.bereit;
   let r = s;
-  if (s && s.ok) { try { r = await anfrage('POST', '/hoeren/stopp', {}); } catch { r = { fehler: 'Glowline is not reachable' }; } }
+  if (s && s.ok) { try { r = await anfrage('POST', '/hoeren/stopp', {}); } catch { r = { fehler: 'EverThink is not reachable' }; } }
   SP.schreibt = false;
   if (r && r.text) {
     const vor = [...S.eingabe].slice(0, S.cursor).join('');
@@ -2144,7 +2144,7 @@ function taste(k) {
     case '\x0b': S.eingabe = z.slice(0, S.cursor).join(''); break; // Ctrl+K
     case '\x17': { const i = wortGrenze(-1); z.splice(i, S.cursor - i); S.eingabe = z.join(''); S.cursor = i; break; } // Ctrl+W
     case '\x0f': oeffneLetztes(); break; // Ctrl+O
-    case '\x1b[Z': S.modus = MODI[(MODI.indexOf(S.modus) + 1) % MODI.length]; hinweis('Mode: ' + MODUS_NAME[S.modus] + (S.modus === 'plan' ? ' – Glowline Code only looks and plans' : ''), 2500); break; // Shift+Tab
+    case '\x1b[Z': S.modus = MODI[(MODI.indexOf(S.modus) + 1) % MODI.length]; hinweis('Mode: ' + MODUS_NAME[S.modus] + (S.modus === 'plan' ? ' – EverThink Code only looks and plans' : ''), 2500); break; // Shift+Tab
     case '\x0c': out(neueSeite()); zeigeKopf(); break; // Ctrl+L
     case '\x1b':
       if (tr.length) { S.eingabe = ''; S.cursor = 0; }
@@ -2254,7 +2254,7 @@ function eingang(d) {
 
 // ---------- Start / Ende ----------
 let ein = null;
-function beenden(code = 0, abschied = 'Bye – Glowline keeps running in the tray.') {
+function beenden(code = 0, abschied = 'Bye – EverThink keeps running in the tray.') {
   if (S.laeuft) try { S.laeuft.req && S.laeuft.req.destroy(); } catch {}
   if (!nurAusgabe) {
     out(liveLeeren() + schiebe(live.zeile + 2 - hoehe()) + geheZu(live.zeile + 1) + '\x1b[?2004l\x1b[?25h\x1b[23;0t');
@@ -2289,7 +2289,7 @@ async function start() {
   if (!ein) {
     try { ein = new tty.ReadStream(fs.openSync('\\\\.\\CONIN$', 'r+')); } catch { ein = null; }
   }
-  if (!ein || !ein.isTTY) { process.stderr.write('Glowline needs a terminal window for the chat. Use  gl -p "question"  in scripts.\n'); process.exit(1); }
+  if (!ein || !ein.isTTY) { process.stderr.write('EverThink needs a terminal window for the chat. Use  gl -p "question"  in scripts.\n'); process.exit(1); }
   log('stdin tty', tty.isatty(0), 'ein', ein === process.stdin ? 'stdin' : 'conin');
   ein.setRawMode(true);
   ein.setEncoding('utf8');
@@ -2299,7 +2299,7 @@ async function start() {
   log('fenster', breiteFenster(), hoeheFenster(), 'stdout', process.stdout.columns, process.stdout.rows);
   // alten Inhalt nach oben in den Verlauf schieben: Glowline bekommt einen leeren Bildschirm
   // Fenstertitel: alten merken, solange gl laeuft "Glowline Code"
-  out('\x1b[22;0t\x1b]0;Glowline Code\x07');
+  out('\x1b[22;0t\x1b]0;EverThink Code\x07');
   out('\x1b[?2004h' + '\n'.repeat(hoehe()) + geheZu(1));
   live.zeile = 0;
   zeigeKopf();
@@ -2335,7 +2335,7 @@ async function start() {
   malen();
   // App war aus: einmal zeigen, wie gl sofort bereit ist
   if (kaltstart) {
-    anfrage('POST', '/autostart', {}).then((r) => { if (r && !r.an) drucke(f(C.dunkel, '  Tip: /autostart on – Glowline starts with Windows, then gl is ready instantly.')); }).catch(() => {});
+    anfrage('POST', '/autostart', {}).then((r) => { if (r && !r.an) drucke(f(C.dunkel, '  Tip: /autostart on – EverThink starts with Windows, then gl is ready instantly.')); }).catch(() => {});
   }
   if (START_FORTSETZEN) {
     const j = A.sitzungLaden(path.dirname(apiDatei), START_FORTSETZEN);
@@ -2345,7 +2345,7 @@ async function start() {
 }
 process.on('uncaughtException', (e) => {
   try { out(liveLeeren() + '\x1b[?2004l\x1b[?25h\x1b[23;0t'); ein && ein.setRawMode && ein.setRawMode(false); } catch {}
-  process.stderr.write('\nGlowline terminal crashed: ' + (e && e.stack || e) + '\n');
+  process.stderr.write('\nEverThink terminal crashed: ' + (e && e.stack || e) + '\n');
   process.exit(1);
 });
 start();

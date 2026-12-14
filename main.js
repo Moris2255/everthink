@@ -2,6 +2,13 @@
 // mit Live-Leiste unten (tok/s, Prefill, erstes Token, Kontext, VRAM).
 const { app, BrowserWindow, ipcMain, dialog, clipboard, Menu, screen, shell, protocol, Tray, nativeImage } = require('electron');
 const path = require('path');
+const LINK_APP = !!require('./package.json').glowlineLink || !!(process.env.GLOWLINE_TEST && process.env.GLOWLINE_TEST_LINKAPP);
+// Vor allen Projektmodulen das bisherige Profil inklusive Chromium-Speicher beibehalten.
+const profilPfad = (link) => path.join(app.getPath('appData'), link ? 'Glowline Link' : 'Glowline');
+app.setPath('userData', profilPfad(LINK_APP));
+const produktivProfil = app.getPath('userData');
+if (process.env.GLOWLINE_TEST) app.setPath('userData', path.join(process.env.GLOWLINE_TEST, 'daten'));
+app.setPath('sessionData', app.getPath('userData'));
 const fs = require('fs');
 const os = require('os');
 const { execFile, execFileSync, spawn } = require('child_process');
@@ -29,7 +36,6 @@ const apps = require('./apps');
 const addons = require('./addons');
 const verlauf = require('./verlauf');
 // eigene App "Glowline Link" (gleicher Code, eigener Installer): nutzt die Modelle eines PCs im Heimnetz
-const LINK_APP = !!require('./package.json').glowlineLink || !!(process.env.GLOWLINE_TEST && process.env.GLOWLINE_TEST_LINKAPP);
 const autoChat = require('./auto');
 const sterne = require('./sterne');
 const subagenten = require('./subagenten');
@@ -46,7 +52,7 @@ const STANDARD = {
   port: process.env.GLOWLINE_TEST ? 3466 : LINK_APP ? 3462 : 3460,
   backends: { ollama: 'http://127.0.0.1:11434', lmstudio: 'http://127.0.0.1:1234' },
   defaultBackend: 'ollama',
-  defaultModel: 'stern,orion', // Glowline-Stern Orion (sterne.js); leer = erstes geladenes bzw. verfuegbares Modell
+  defaultModel: 'stern,orion', // EverThink-Stern Orion (sterne.js); leer = erstes geladenes bzw. verfuegbares Modell
   sterne: { void: false, autoInstall: true }, // Sondermodell Void (uncensored, Security) zeigen; fehlende Sterne beim Start laden
   defaultTool: 'claude',
   startMit: 'cowork', // was beim Start aufgeht: '' = zuletzt benutzt, sonst Werkzeug-ID, 'cowork' oder 'studio' (Standard seit 8.1.39: Cowork)
@@ -248,7 +254,7 @@ async function streameChat({ b, w, model: echtesModell, stern }, system, msgs, {
   }
   const dec = new TextDecoder();
   let puffer = '', text = '', denken = '';
-  const aufrufe = []; // Glowline Code: Werkzeug-Aufrufe (kommen in Stuecken)
+  const aufrufe = []; // EverThink Code: Werkzeug-Aufrufe (kommen in Stuecken)
   // manche Modelle schreiben ihr Denken als <think>...</think> in den Text
   const trenne = () => {
     const m = /^\s*<think>([\s\S]*?)(?:<\/think>\s*([\s\S]*))?$/.exec(text);
@@ -292,7 +298,7 @@ async function streameChat({ b, w, model: echtesModell, stern }, system, msgs, {
 // Glowline Code: ein Schritt des Coding-Agenten. Die Werkzeuge laufen im Terminal (Projektordner, Nachfragen),
 // hier nur das Modell: Nachrichten im OpenAI-Format inkl. Tool-Ergebnissen rein, Text + Tool-Calls raus.
 async function agentSchritt(ziel, agent, { signal, melde }) {
-  if (ziel.w && ziel.w.format === 'anthropic') throw new Error(`Glowline Code needs a local or OpenAI-compatible model for coding – ${ziel.w.name} models work in Claude Code. Pick another one with /model.`);
+  if (ziel.w && ziel.w.format === 'anthropic') throw new Error(`EverThink Code needs a local or OpenAI-compatible model for coding – ${ziel.w.name} models work in Claude Code. Pick another one with /model.`);
   const msgs = (Array.isArray(agent.nachrichten) ? agent.nachrichten : []).filter((m) => m && /^(user|assistant|tool)$/.test(m.role)).map((m) => {
     const x = { role: m.role, content: m.content == null ? '' : typeof m.content === 'string' ? m.content : m.content };
     if (m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) x.tool_calls = m.tool_calls;
@@ -760,7 +766,7 @@ const INSTALL = {
   droid: { name: 'Droid', ps: 'https://app.factory.ai/cli/windows', konto: true },
   cline: { name: 'Cline', npm: 'cline', konto: true },
 };
-const WERKZEUG = { ...Object.fromEntries(Object.entries(INSTALL).map(([k, v]) => [k, v.name])), shell: 'PowerShell', glowline: 'Glowline Code' };
+const WERKZEUG = { ...Object.fromEntries(Object.entries(INSTALL).map(([k, v]) => [k, v.name])), shell: 'PowerShell', glowline: 'EverThink Code' };
 function meldung(env, zeilen) {
   const text = ['', ...zeilen, ''].map((t, i) => `Write-Host ${q(t)}${i === 1 ? ' -ForegroundColor Yellow' : i > 1 && t ? ' -ForegroundColor DarkGray' : ''}`).join('; ');
   return { file: 'powershell.exe', args: ['-NoLogo', '-NoProfile', '-NoExit', '-Command', text], env };
@@ -785,7 +791,7 @@ function installSkript(tool) {
     "  if (-not (($env:Path -split ';') -contains $dir)) { $env:Path = $dir + ';' + $env:Path }",
     '}',
     "Write-Host ''",
-    `Write-Host ${s(`  Installing ${i.name} - Glowline does everything, just wait a moment.`)} -ForegroundColor Yellow`,
+    `Write-Host ${s(`  Installing ${i.name} - EverThink does everything, just wait a moment.`)} -ForegroundColor Yellow`,
     "Write-Host ''",
   ];
   if (i.npm) {
@@ -948,13 +954,13 @@ async function baueBefehl(tool, modellId, tab, aufgabe, fortsetzen) {
       // Claude Code liest CLAUDE_CODE_AUTO_COMPACT_WINDOW nur als reine Zahl ("99k" wird 99, dann nimmt es sein Minimum 100000).
       // Alte gespeicherte Werte wie "100k" darum umrechnen.
       const fenster = /^(\d+(?:\.\d+)?)k$/i.exec(String(env.CLAUDE_CODE_AUTO_COMPACT_WINDOW || '').trim());
-      if (env.CLAUDE_CODE_MAX_OUTPUT_TOKENS === '16000') env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = '32000'; // alter Glowline-Standard, nicht vom Nutzer
+      if (env.CLAUDE_CODE_MAX_OUTPUT_TOKENS === '16000') env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = '32000'; // alter EverThink-Standard, nicht vom Nutzer
       if (fenster) env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(Math.round(fenster[1] * 1000));
       // Fenster = ganzer Kontext. Claude Code haelt selbst Platz frei (Antwort, 13k Puffer, fasst bei ~80 % davon zusammen):
       // bei 128k ab ca. 90k. Frueher 78 % + 70-%-Grenze obendrauf: fasste schon ab ~59k zusammen und kam aus dem Zusammenfassen nicht raus.
       if (k && (k < 128 || lmK)) {
         Object.assign(env, { CLAUDE_CODE_MAX_CONTEXT_TOKENS: String(k * 1000), CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(k * 1000) });
-        if (env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE === '70') delete env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE; // alter Glowline-Standard, nicht vom Nutzer
+        if (env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE === '70') delete env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE; // alter EverThink-Standard, nicht vom Nutzer
       }
     }
     // Abo: Claude Code meldet sich selbst an, der Proxy misst nur mit. API-Schluessel: setzt der Proxy ein.
@@ -985,7 +991,7 @@ async function baueBefehl(tool, modellId, tab, aufgabe, fortsetzen) {
     }
     if (einst.spinnerTipsEnabled === undefined) einst.spinnerTipsEnabled = false; // weniger Text unter der Eingabe
     const cc = cliEinst('claude');
-    if (cc.theme) einst.theme = cc.theme; // nur in Glowlines Tabs, die eigene Claude-Code-Einstellung bleibt
+    if (cc.theme) einst.theme = cc.theme; // nur in EverThinks Tabs, die eigene Claude-Code-Einstellung bleibt
     if (cfg.ultracode) einst.ultracode = true; // Popover: ⚡ Ultra Code (dynamische Workflows bei jeder Aufgabe)
     // Glowline-Sterne oben im /model-Menue; eigene Picker-Eintraege des Nutzers bleiben darunter. Ohne eigenen Picker
     // kommen die installierten lokalen Modelle dazu (die eingebauten Claude-Modelle bleiben dann auch).
@@ -1010,7 +1016,7 @@ async function baueBefehl(tool, modellId, tab, aufgabe, fortsetzen) {
     if (backend === 'kette') {
       const jetzt = await Promise.race([kette.aktuell().catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 3000))]);
       const mp = einst.modelPicker && Array.isArray(einst.modelPicker.options) ? { ...einst.modelPicker } : { replaceBuiltInOptions: false, options: [] };
-      mp.options = [{ model: modellId, label: jetzt ? jetzt.anzeige : 'Cloud chain', description: 'Glowline cloud chain' + (jetzt ? ' · ' + jetzt.name : ''), behavesAs: 'claude-sonnet-4-6' },
+      mp.options = [{ model: modellId, label: jetzt ? jetzt.anzeige : 'Cloud chain', description: 'EverThink cloud chain' + (jetzt ? ' · ' + jetzt.name : ''), behavesAs: 'claude-sonnet-4-6' },
         ...mp.options.filter((o) => o && o.model !== modellId)];
       einst.modelPicker = mp;
       if (jetzt) { ketteAnzeige.set(tab, jetzt.anzeige); sende('kette', { tab, ...jetzt, start: true }); }
@@ -1063,7 +1069,7 @@ async function baueBefehl(tool, modellId, tab, aufgabe, fortsetzen) {
   } else if (tool === 'codex' && wolke) {
     // OpenAI-API ueber den Proxy: der setzt den Schluessel ein und misst
     env.GLOWLINE_KEY = 'glowline';
-    const anbieter = `model_providers.glowline={ name = 'Glowline', base_url = '${basis}/v1', env_key = 'GLOWLINE_KEY', wire_api = 'responses' }`;
+    const anbieter = `model_providers.glowline={ name = 'EverThink', base_url = '${basis}/v1', env_key = 'GLOWLINE_KEY', wire_api = 'responses' }`;
     zeile = `& ${q(exe)} -c ${q("model_provider='glowline'")} -c ${q(anbieter)} -m ${q(model)}`;
   } else if (tool === 'codex') {
     env.CODEX_OSS_BASE_URL = basis + '/v1';
@@ -1076,7 +1082,7 @@ async function baueBefehl(tool, modellId, tab, aufgabe, fortsetzen) {
     }
     const provider = {
       glowline: {
-        npm: '@ai-sdk/openai-compatible', name: 'Glowline',
+        npm: '@ai-sdk/openai-compatible', name: 'EverThink',
         // ohne Zeitlimit: lokale Modelle lesen grosse Kontexte minutenlang ein, und Glowline laesst Anfragen warten, bis im Kontext Platz ist
         options: { baseURL: (wolke ? `http://127.0.0.1:${cfg.port}/s/${tab}/auto` : basis) + '/v1', apiKey: 'glowline', timeout: false, headerTimeout: false }, models: modelle,
       },
@@ -1210,7 +1216,7 @@ async function herunterladen(d) {
     }
     if (!REPO.test(repo) || !/^[\w-]+$/.test(quant)) throw new Error('invalid model');
     if (ziel === 'ollama') await ollamaHolen(`hf.co/${repo}:${quant}`, ac, melde);
-    else if (ziel === 'lmstudio' && LINK_APP) throw new Error('In Glowline Link, models are stored on your PC – set the download target to Ollama');
+    else if (ziel === 'lmstudio' && LINK_APP) throw new Error('In EverThink Link, models are stored on your PC – set the download target to Ollama');
     else if (ziel === 'lmstudio') await dateienHolen(repo, d.files, d.total, path.join(lmModellOrdner(), ...repo.split('/')), ac, melde);
     else throw new Error('unknown target');
     melde({ status: 'success', fertig: true });
@@ -1457,7 +1463,7 @@ ipcMain.on('agenten:liste', (_e, l) => {
 });
 // Freigabe direkt aus der Agent-Leiste (Allow / Deny) – nur die Tasten, die die Frage anbietet
 ipcMain.handle('agent:antwort', (_e, tab, taste) => blase.antworte(String(tab), String(taste)));
-const fensterJs = (code) => (win && !win.isDestroyed() ? win.webContents.executeJavaScript(code, true) : Promise.reject(new Error('Glowline window is closed')));
+const fensterJs = (code) => (win && !win.isDestroyed() ? win.webContents.executeJavaScript(code, true) : Promise.reject(new Error('EverThink window is closed')));
 const bruecke = require('./bruecke').erstellen({
   liste: () => agentListe.filter((a) => ptys.has(Number(a.tab.slice(1)))),
   zustand: agentZustand,
@@ -1592,7 +1598,7 @@ function laeufeLaden() {
   try { laeufe = JSON.parse(fs.readFileSync(laeufeDatei(), 'utf8')); } catch { laeufe = []; }
   if (!Array.isArray(laeufe)) laeufe = [];
   const jetzt = Date.now();
-  for (const l of laeufe) if (!l.bis) l.bis = jetzt; // Glowline wurde beendet, waehrend der Tab lief
+  for (const l of laeufe) if (!l.bis) l.bis = jetzt; // EverThink wurde beendet, waehrend der Tab lief
   return laeufe;
 }
 function laeufeSpeichern() {
@@ -1756,7 +1762,7 @@ async function installerHolen(id) {
     const test = process.env.GLOWLINE_TEST;
     const url = test && process.env.GLOWLINE_TEST_INSTALLER ? process.env.GLOWLINE_TEST_INSTALLER + '/' + id : q.url;
     // erst nachschauen, wie die Datei heisst (LM Studio leitet auf die aktuelle Version weiter)
-    const kopf = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: ac.signal, headers: { 'user-agent': 'Glowline' } });
+    const kopf = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: ac.signal, headers: { 'user-agent': 'EverThink' } });
     if (!kopf.ok) throw new Error(`Download failed (HTTP ${kopf.status})`);
     const name = path.basename(new URL(kopf.url).pathname);
     s.datei = path.join(test || app.getPath('downloads'), /^[\w.-]+\.exe$/i.test(name) ? name : q.datei);
@@ -1769,7 +1775,7 @@ async function installerHolen(id) {
         s.geladen = g;
         if (t) s.gesamt = t;
         if (Date.now() - zuletzt > 400) { zuletzt = Date.now(); melde(); }
-      }, { 'user-agent': 'Glowline' });
+      }, { 'user-agent': 'EverThink' });
     }
     s.geladen = s.gesamt;
     s.fertig = true;
@@ -1810,7 +1816,7 @@ ipcMain.handle('link:teilen', (_e, an) => (LINK_APP ? null : link.teilen(!!an)))
 ipcMain.handle('link:neu', () => (LINK_APP ? null : link.neuKoppeln()));
 ipcMain.handle('link:suchen', () => link.suchen());
 ipcMain.handle('link:koppeln', async (_e, host, code) => {
-  if (!LINK_APP) throw new Error('only in Glowline Link');
+  if (!LINK_APP) throw new Error('only in EverThink Link');
   const v = await link.koppeln(host, code);
   sende('config', cfg);
   return v;
@@ -1831,7 +1837,7 @@ ipcMain.handle('installer:stand', (_e, id) => installerStand(id));
 // Stats-Seite (statistik.js)
 ipcMain.handle('statistik:stand', () => statistik.stand());
 ipcMain.handle('update:notizen', () => update.notizen());
-ipcMain.on('update:seite', () => { if (!process.env.GLOWLINE_TEST) shell.openExternal('https://github.com/Moris2255/glowline/releases/tag/v' + app.getVersion()); });
+ipcMain.on('update:seite', () => { if (!process.env.GLOWLINE_TEST) shell.openExternal('https://github.com/Moris2255/everthink/releases/tag/v' + app.getVersion()); });
 ipcMain.on('statistik:zaehle', (_e, x) => statistik.zaehle(x));
 ipcMain.handle('statistik:modelleNull', () => statistik.modelleNull());
 // Spracheingabe (hoeren.js, Parakeet auf dem Prozessor) – auch in Glowline Link
@@ -2050,9 +2056,9 @@ function zeigeFenster() {
 function trayAnlegen() {
   if (tray) return;
   tray = new Tray(path.join(__dirname, 'build', 'icon.ico'));
-  tray.setToolTip(LINK_APP ? 'Glowline Link' : 'Glowline');
+  tray.setToolTip(LINK_APP ? 'EverThink Link' : 'EverThink');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open ' + (LINK_APP ? 'Glowline Link' : 'Glowline'), click: zeigeFenster },
+    { label: 'Open ' + (LINK_APP ? 'EverThink Link' : 'EverThink'), click: zeigeFenster },
     { type: 'separator' },
     { label: 'Quit', click: () => { wirklichBeenden = true; app.quit(); } },
   ]));
@@ -2064,7 +2070,7 @@ function inDenTray() {
   if (!cfg.trayHinweis) {
     cfg.trayHinweis = true;
     speichereConfig();
-    try { tray.displayBalloon({ title: 'Glowline keeps running', content: 'Click the icon to open it again. Right-click → Quit to close it for real.' }); } catch {}
+    try { tray.displayBalloon({ title: 'EverThink keeps running', content: 'Click the icon to open it again. Right-click → Quit to close it for real.' }); } catch {}
   }
 }
 
@@ -2105,7 +2111,7 @@ function fenster() {
     minWidth: 640, minHeight: 360,
     show: false,
     ...(durchsichtKlar() ? { transparent: true, backgroundColor: '#00000000' } : { backgroundColor: fensterFarbe() }),
-    title: LINK_APP ? 'Glowline Link' : 'Glowline',
+    title: LINK_APP ? 'EverThink Link' : 'EverThink',
     icon: path.join(__dirname, 'build', 'icon.ico'),
     roundedCorners: true,
     titleBarStyle: 'hidden', // eigene Fensterknoepfe im Mac-Stil (renderer: #ampel) – oder die von Windows (Einstellung)
@@ -2186,7 +2192,7 @@ function fenster() {
     const r = dialog.showMessageBoxSync(win, {
       type: 'question', buttons: ['Keep open', 'Close anyway'], defaultId: 0, cancelId: 0, noLink: true,
       message: b.auftraege ? 'Studio is still generating' : ein ? 'The setup is still installing' : b.laden ? 'A Studio download is still running' : 'An installer is still downloading',
-      detail: b.auftraege ? 'Closing Glowline cancels the running job.' : ein ? 'You can open the setup again later (Models → Express setup), finished parts are kept.' : 'You can resume the download later, it continues where it stopped.',
+      detail: b.auftraege ? 'Closing EverThink cancels the running job.' : ein ? 'You can open the setup again later (Models → Express setup), finished parts are kept.' : 'You can resume the download later, it continues where it stopped.',
     });
     if (r === 0) { e.preventDefault(); wirklichBeenden = false; }
   });
@@ -2374,7 +2380,7 @@ async function testLauf(ordner) {
       await bild('s-video-fertig');
     }
     if (was.includes('stimme')) {
-      await js(`zeigeStudio('stimme'); sz.felder.stimme.prompt = 'Hallo! Das ist ein kurzer Test der neuen Stimme in Glowline.'; zeichneStudio(); starte()`);
+      await js(`zeigeStudio('stimme'); sz.felder.stimme.prompt = 'Hallo! Das ist ein kurzer Test der neuen Stimme in EverThink.'; zeichneStudio(); starte()`);
       console.log('STIMME', JSON.stringify(await warteAuftrag(1200)));
       await warte(1500);
       await bild('s-stimme-fertig');
@@ -2444,7 +2450,7 @@ async function testLauf(ordner) {
       const chips = await js(`[...document.querySelectorAll('.n-notizen button')].map((b) => b.textContent).join(',')`);
       await js(`[...document.querySelectorAll('.n-fuss button')].find((b) => /^Save to Obsidian/.test(b.title)).click()`);
       await warte(800);
-      const gesp = fs.existsSync(path.join(vault, 'Saved answers', 'Benachrichtigungen.md')) && /source: Glowline/.test(fs.readFileSync(path.join(vault, 'Saved answers', 'Benachrichtigungen.md'), 'utf8'));
+      const gesp = fs.existsSync(path.join(vault, 'Saved answers', 'Benachrichtigungen.md')) && /source: EverThink/.test(fs.readFileSync(path.join(vault, 'Saved answers', 'Benachrichtigungen.md'), 'utf8'));
       console.log('GEHIRN FENSTER', chips === 'Python unter Windows' && gesp && (await js(`[...document.querySelectorAll('.n-fuss button')].some((b) => /^In Obsidian/.test(b.title))`)) ? 'ok' : 'FEHLT chips=' + chips + ' gespeichert=' + gesp);
       // Obsidian-Knopf in der Leiste gibt es nicht mehr (An/Aus unter ⚙ Settings)
       console.log('GEHIRN SCHALTER', (await js(`!document.querySelector('#obsidian-chip')`)) ? 'ok' : 'FEHLT Knopf noch da');
@@ -2722,7 +2728,7 @@ async function testLauf(ordner) {
       await js(`downloads.delete('test'); dlAktualisieren(); schliesseBib(); 1`);
       // Update: nie ein Fenster – fertig geladen zeigt der Knopf den Neustart-Pfeil, ein Klick darauf installiert direkt
       // "What's new" aus echten Release Notes: Ueberschrift + Details darunter, ohne den Tests-Abschnitt
-      const notizPunkte = update.punkte('## Glowline 9.9.9 – x\n\n### Download page: a new search clears the old model\n- When you search for something else, the sizes of the model from the last search disappear.\n- Lead-in:\n  - sub point\n\n### Tests\n- self-test hfsuche\n');
+      const notizPunkte = update.punkte('## EverThink 9.9.9 – x\n\n### Download page: a new search clears the old model\n- When you search for something else, the sizes of the model from the last search disappear.\n- Lead-in:\n  - sub point\n\n### Tests\n- self-test hfsuche\n');
       const upd = { neu: '9.9.9', version: '6.0.0', modus: 'auto', laedt: false, geladen: 1, gesamt: 1, punkte: [...notizPunkte, ...Array.from({ length: 20 }, (_, i) => 'Change number ' + (i + 1) + ' with some longer text so the box scrolls')] };
       const notizOk = notizPunkte.length === 2 && notizPunkte[0] === 'Download page: a new search clears the old model' && /^ {2}– When you search/.test(notizPunkte[1]);
       const vorAnsicht = await js(`ansicht`); await js(`zeigeTerminal(); 1`); await warte(300); // das Fenster gibt es nur im Terminal (Cowork/Studio: Symbol am Zahnrad)
@@ -2748,7 +2754,7 @@ async function testLauf(ordner) {
       for (let i = 0; i < 40 && !/Ask anything/.test(text); i++) { await warte(500); text = await schirm(); }
       await bild('gltab');
       const titel = await js(`document.querySelector('#titel-text').textContent`);
-      const kopfDa = /Glowline Code/.test(text) && /Ask anything/.test(text);
+      const kopfDa = /EverThink Code/.test(text) && /Ask anything/.test(text);
       const ohneLeiste = !/GPU power|First token|Saved costs|Prefill/.test(text);
       // Befehlsliste: /up… findet im Tab kein /update
       await js(`window.api.write(sitzung.id, '/up'); 1`); await warte(700);
@@ -2788,7 +2794,7 @@ async function testLauf(ordner) {
       console.log('GL TAB KETTE', ketteOk ? 'ok' : 'FEHLT', JSON.stringify({ chipNachWahl, chipNachEinst, glStatus, glNeustart, chipNeustart, chipAuto, gespeichertAuto }));
       cfg.kette = ketteVorher;
       await js(`starteSitzung({ tool: 'shell' }); 1`); await warte(800);
-      const ok = kopfDa && ohneLeiste && ohneUpdate && modellOk && ketteOk && menue === 'glowline|true' && /Glowline Code/.test(titel);
+      const ok = kopfDa && ohneLeiste && ohneUpdate && modellOk && ketteOk && menue === 'glowline|true' && /EverThink Code/.test(titel);
       // Peak-Strich schiebt sich live mit, sobald die Geschwindigkeit drueber geht (nicht erst am Ende der Antwort)
       {
         const kenn = await js(`aktiveKennung()`);
@@ -2840,7 +2846,7 @@ async function testLauf(ordner) {
         const nachU = msgs.slice(lu + 1).filter((m) => m.role === 'tool').length;
         const u = String((msgs[lu] || {}).content || '');
         if (/You lead/.test(sys)) return sse(r, textA('```json\n{"parts":[{"title":"Part A","files":["sub_a.js"],"task":"write a"},{"title":"Part B","files":["sub_b.js"],"task":"write b"}]}\n```'));
-        if (/summarize/i.test(sys)) return sse(r, textA('- goal: testing Glowline Code'));
+        if (/summarize/i.test(sys)) return sse(r, textA('- goal: testing EverThink Code'));
         const sm = /^You are subagent (\d)/.exec(ersteU);
         if (sm) return sse(r, nachU ? textA('built part ' + sm[1]) : toolA('write', { path: sm[1] === '1' ? 'sub_a.js' : 'sub_b.js', content: 'module.exports = ' + sm[1] + ';\n' }));
         if (/HELLO/.test(u) && nachU === 0) return toolLangsam(r, 'write', { path: 'hello.js', content: 'const a = 1;\nfunction gruss(n) {\n  return "hi " + n;\n}\nconsole.log("hi");\n' });
@@ -2908,7 +2914,7 @@ async function testLauf(ordner) {
       e.werkzeuge = erste ? (erste.tools || []).map((x) => x.function.name).join() : '-';
       // die Leiste unten misst gl im Tab (Anfragen laufen unter der Kennung des Tabs, nicht 'chat')
       e.leiste = await js(`(() => { const m = stats.get(sitzung.kennung); return !!(m && m.letzte && m.letzte.status === 'ok' && /testcoder/.test(m.model)); })()`);
-      e.system = !!erste && /Glowline Code, a coding agent/.test(erste.messages[0].content);
+      e.system = !!erste && /EverThink Code, a coding agent/.test(erste.messages[0].content);
       await bild('ga-fertig');
       // 2) /undo nimmt die neue Datei wieder weg
       await tipp('/undo\r');
@@ -2973,7 +2979,7 @@ async function testLauf(ordner) {
       t = await warteAuf(/Theme: Dracula/);
       e.theme = /Theme: Dracula/.test(t) && cfg.clis.glowline.design === 'dracula';
       await tipp('/theme 1\r');
-      await warteAuf(/Theme: Glowline/);
+      await warteAuf(/Theme: EverThink/);
       await tipp('/review\r');
       t = await warteAuf(/looks good/);
       const revA = anfragen.filter((x) => x.messages.some((m) => m.role === 'user' && /Review the changes/.test(m.content))).pop();
@@ -3232,7 +3238,7 @@ async function testLauf(ordner) {
       cfg.backends.ollama = altOllama;
       fake.close();
       const ok = e.denkt === 'arbeitet|Claude Code|thinking…' && e.werkzeug === 'arbeitet|▸ Read  src/game.js' && e.dom === 'arbeitet zeigt|Claude Code|▸ Read  src/game.js' && e.sichtbar
-        && e.frage === 'frage|Do you want to proceed?|Run the tests' && e.frageDom === 'frage zeigt|Glowline needs your opinion|Deny,Allow' && e.antwort
+        && e.frage === 'frage|Do you want to proceed?|Run the tests' && e.frageDom === 'frage zeigt|EverThink needs your opinion|Deny,Allow' && e.antwort
         && e.fertig === 'fertig|Claude Code is done' && e.nachlauf && e.treffer && /^fall\|stil-tropfen/.test(e.faellt) && e.tropfen === 'frage zeigt|stil-tropfen|true' && e.nurFragenModus && e.fokusMeldung && e.oeffnen && e.vorschauOeffnen && e.fokus && e.nurFragen && e.immer && e.aus && e.cliAus && e.cliAn && e.cliZeile && e.einst && e.vorschau;
       console.log('BLASE', ok ? 'ok' : 'FEHLT', JSON.stringify(e));
     }
@@ -3293,7 +3299,7 @@ async function testLauf(ordner) {
       e.modusOpencode = !!mo.fehlt || JSON.parse(mo.env.OPENCODE_CONFIG_CONTENT).default_agent === 'plan';
       const mg = await baueBefehl('glowline', 'ollama,qwen3:8b', 'tabT', '');
       e.modusGl = mg.args.join(' ').endsWith('--eingebettet --modus auto --modell ollama,qwen3:8b') && (await baueBefehl('glowline', '', 'tabT', '')).args.join(' ').endsWith('--eingebettet --modus auto');
-      cfg.clis.glowline.modus = 'edits'; // gibt es bei Glowline Code nicht -> normal
+      cfg.clis.glowline.modus = 'edits'; // gibt es bei EverThink Code nicht -> normal
       e.modusFalsch = (await baueBefehl('glowline', '', 'tabT', '')).args.join(' ').endsWith('--eingebettet');
       cfg.clis.claude.modus = '';
       const mn = await baueBefehl('claude', 'ollama,qwen3:8b', 'tabT', '');
@@ -3435,7 +3441,7 @@ async function testLauf(ordner) {
       await warte(800);
       e.karten = await js(`document.querySelectorAll('#einst-inhalt .cli-karte').length`);
       e.namen = await js(`[...document.querySelectorAll('#einst-inhalt .cli-kopf b')].map((b) => b.textContent).join('|')`);
-      e.glAuf = await js(`!!document.querySelector('.cli-karte[data-cli="glowline"].auf select')`); // Glowline Code ist offen
+      e.glAuf = await js(`!!document.querySelector('.cli-karte[data-cli="glowline"].auf select')`); // EverThink Code ist offen
       const farbeVor = await js(`(document.querySelector('.cli-vorschau .s-kw') || {}).style ? document.querySelector('.cli-vorschau .s-kw').style.color : ''`);
       await js(`(() => { const w = document.querySelector('.cli-karte[data-cli="glowline"] select'); w.value = 'dracula'; w.dispatchEvent(new Event('change')); })()`);
       await warte(500);
@@ -3462,7 +3468,7 @@ async function testLauf(ordner) {
       e.glStatus = st.design === 'dracula';
       cfg.clis = vorher; speichereConfig();
       const ok = e.glAuf && (!e.claudeDa || (e.tools && e.prompt && e.theme && e.wolkeOhne && e.ohne)) && e.codex && e.opencode && e.qwen && e.boese && e.karten === 6
-        && e.namen === 'Glowline Code|Claude Code|Codex|OpenCode|Qwen Code|Antigravity' && e.design && e.vorschau && e.haken && e.hakenGespeichert && e.zusammenfassung && e.glStatus
+        && e.namen === 'EverThink Code|Claude Code|Codex|OpenCode|Qwen Code|Antigravity' && e.design && e.vorschau && e.haken && e.hakenGespeichert && e.zusammenfassung && e.glStatus
         && e.modusClaude && e.modusCodex && e.modusQwen && e.modusOpencode && e.modusGl && e.modusFalsch && e.modusNormal
         && e.modusZeile === ',edits,auto,plan' && e.modusGespeichert && e.glModi === ',auto,plan'
         && e.lmListe && e.lmLaden && e.lmNeu && e.lmRuhe && e.lmKleiner && e.lmClaude && e.lmBleibt && e.lm256 && e.lm32 && e.lmPing && e.lmRettung && e.lmAusgabe && e.lmVoll;
@@ -3489,7 +3495,7 @@ async function testLauf(ordner) {
           if (id === 'a') { r.writeHead(429, { 'content-type': 'application/json', 'retry-after': '120' }); return r.end('{"error":{"message":"rate limit"}}'); }
           if (id === 'd') { r.writeHead(400, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"Unrecognized request argument supplied: foo"}}'); }
           if (id === 'i') { r.writeHead(429, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"Rate limit exceeded: free-models-per-day"}}'); }
-          if (id === 'h') { // nur OpenAI-Chat: Glowline muss Claude Codes Anfrage uebersetzt schicken und die Antwort zurueck
+          if (id === 'h') { // nur OpenAI-Chat: EverThink muss Claude Codes Anfrage uebersetzt schicken und die Antwort zurueck
             e.hPfad = q.url; try { e.hBody = JSON.parse(body); } catch {}
             r.writeHead(200, { 'content-type': 'text/event-stream' });
             return r.end('data: {"choices":[{"delta":{"content":"hi from h"}}]}\n\n'
@@ -3568,7 +3574,7 @@ async function testLauf(ordner) {
       kette.test = [{ backend: 'fj', model: 'm-j', name: 'Provider J', basis: `http://127.0.0.1:${fp}/i` }, { backend: 'fk', model: 'm-k', name: 'Provider K', uebers: true, basis: `http://127.0.0.1:${fp}/f` }];
       const alle = await fetch(`http://127.0.0.1:${cfg.port}/s/tK/kette/v1/messages`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: 'kette,auto', max_tokens: 100, messages: [{ role: 'user', content: 'hi' }] }) });
       e.alleGruende = alle.status + '|' + ((await alle.json().catch(() => ({}))).error || {}).message;
-      e.alleGruendeOk = e.alleGruende === '400|Glowline cloud chain – no provider could answer: Provider J: daily limit reached · Provider K: key not accepted';
+      e.alleGruendeOk = e.alleGruende === '400|EverThink cloud chain – no provider could answer: Provider J: daily limit reached · Provider K: key not accepted';
       // Tageslimit beim vorletzten Versuch: auch das letzte Modell muss uebersprungen werden.
       const vorI = zaehler.i;
       kette.test = [1, 2].map((n) => ({ backend: 'ftag', model: 'tag' + n, name: 'Day', basis: `http://127.0.0.1:${fp}/i` }));
@@ -3728,17 +3734,28 @@ async function testLauf(ordner) {
         && schnell.startsWith('{"getippt":[" "],"eingefuegt":[]}') && aus.startsWith('{"getippt":[],"eingefuegt":[]}');
       console.log('LEERTASTE', ok ? 'ok' : 'FEHLT', '| kurz', kurz, '| waehrend', waehrend, '| gehalten', gehalten, '| esc', esc, '| schnell', schnell, '| aus', aus);
     }
+    if (was.includes('profil') || was.includes('kette')) {
+      const basis = app.getPath('appData');
+      const profilOk = profilPfad(false) === path.join(basis, 'Glowline') && profilPfad(true) === path.join(basis, 'Glowline Link')
+        && produktivProfil === path.join(basis, LINK_APP ? 'Glowline Link' : 'Glowline')
+        && app.getPath('userData') === path.join(ordner, 'daten') && app.getPath('sessionData') === app.getPath('userData');
+      const namenOk = ['Glowline', 'EverThink'].every((name) => [false, true].every((link) => {
+        const datei = name + (link ? '-Link' : '') + '-Setup-9.8.7.exe';
+        return update.passt(datei, link) && !update.passt(datei, !link) && !update.passt(datei + '.part', link);
+      }));
+      console.log('PROFIL', profilOk && namenOk ? 'ok' : 'FEHLT', LINK_APP ? 'Link' : 'App', profilOk, namenOk);
+    }
     if (was.includes('aufraeumen')) {
       // Update-Ordner: alte und gerade installierte Installer + halbe Downloads weg, ein neuerer fertiger Installer bleibt
       const uo = path.join(process.env.GLOWLINE_TEST, 'update');
       fs.mkdirSync(uo, { recursive: true });
       const v = app.getVersion();
-      const dateien = ['Glowline-Setup-1.0.0.exe', `Glowline-Setup-${v}.exe`, 'Glowline-Setup-99.0.0.exe', 'Glowline-Setup-99.0.0.exe.part', 'Glowline-Link-Setup-2.0.0.exe', 'andere.txt'];
+      const dateien = ['Glowline-Setup-1.0.0.exe', 'Glowline-Link-Setup-2.0.0.exe', 'EverThink-Setup-1.0.0.exe', `EverThink-Setup-${v}.exe`, 'EverThink-Setup-99.0.0.exe', 'EverThink-Setup-99.0.0.exe.part', 'EverThink-Link-Setup-2.0.0.exe', 'andere.txt'];
       for (const f of dateien) fs.writeFileSync(path.join(uo, f), 'x');
       const weg = update.aufraeumen();
       const rest = fs.readdirSync(uo).sort().join(',');
       for (const f of fs.readdirSync(uo)) fs.rmSync(path.join(uo, f), { force: true });
-      console.log('UPDATE AUFRAEUMEN', weg === 4 && rest === 'Glowline-Setup-99.0.0.exe,andere.txt' ? 'ok' : 'FEHLT', weg, rest);
+      console.log('UPDATE AUFRAEUMEN', weg === 6 && rest === 'EverThink-Setup-99.0.0.exe,andere.txt' ? 'ok' : 'FEHLT', weg, rest);
     }
     if (was.includes('appupdate')) {
       // App-Updates: lokales "GitHub" (file://), Klon wie beim Hinzufuegen, neue Version erkennen und holen
@@ -3924,7 +3941,7 @@ async function testLauf(ordner) {
       const kaputt = await motor(['{"score":null}'], { schirm: 'x'.repeat(9000) });
       const einmal = kaputt.fragen.length === 1 && kaputt.fragen[0].length <= 12000 && kaputt.s.phase === 'fehler' && !kaputt.zust.length;
       // Agent endet mit API-Fehler: Orbit haelt an, ohne den Pruefer zu fragen und ohne nachzuschicken
-      const d = await motor([{ score: 2 }], { schirm: '● API Error: 402 Glowline cloud chain – no provider could answer\n✻ Sautéed for 1s\n❯' });
+      const d = await motor([{ score: 2 }], { schirm: '● API Error: 402 EverThink cloud chain – no provider could answer\n✻ Sautéed for 1s\n❯' });
       // Nutzer stoppt mit Esc (gleich nachdem Orbit Runde 2 geschickt hat) bzw. Bildschirm zeigt "Interrupted": nichts mehr nachschicken
       const e1 = await motor([{ score: 3 }, { score: 4 }], { esc: true });
       const e2 = await motor([{ score: 3 }], { schirm: '● Writing the game…\n  ⎿  Interrupted · What should Claude do instead?\n❯' });
@@ -5191,7 +5208,7 @@ async function testLauf(ordner) {
       e.cfg = cfg.durchsicht;
       await js(`schliesseBib(); zeigeTerminal(); 1`); await warte(600);
       e.an = await js(`document.body.classList.contains('durchsicht') + '|' + getComputedStyle(document.body).backgroundColor + '|' + term.options.allowTransparency + '|' + term.options.theme.background + '|' + getComputedStyle($('#leiste')).backgroundColor`);
-      await js(`(() => { const E = String.fromCharCode(27); term.write(E + '[1mGlowline' + E + '[0m text stays readable ' + E + '[32mgreen' + E + '[0m ' + E + '[44m blue cell ' + E + '[0m'); term.write('\\r\\n\\u276f\\u00a0' + E + '[2mTry "refactor <filepath>"' + E + '[22m' + E + '[K'); return 1; })()`); await warte(400);
+      await js(`(() => { const E = String.fromCharCode(27); term.write(E + '[1mEverThink' + E + '[0m text stays readable ' + E + '[32mgreen' + E + '[0m ' + E + '[44m blue cell ' + E + '[0m'); term.write('\\r\\n\\u276f\\u00a0' + E + '[2mTry "refactor <filepath>"' + E + '[22m' + E + '[K'); return 1; })()`); await warte(400);
       await bild('t-durchsicht');
       e.alphaAn = alpha();
       // grauer (dim) Text darf keinen schwarzen Block bekommen (Fehler im WebGL-Addon, build/xterm-flicken.js):
@@ -5218,7 +5235,7 @@ async function testLauf(ordner) {
       await bild('t-durchsicht-aus');
       e.alphaAus = alpha();
       const klarTest = !!process.env.GLOWLINE_TEST_DURCHSICHT;
-      const ok = e.standard && e.klar && e.zeilen && e.zeilen === 'Off' && e.zahl === '35 %|43.75%' && (klarTest ? e.hinweis === 'Transparency: 35 %' : /^Transparency: 35 % – restart Glowline/.test(e.hinweis)) && e.cfg === 35
+      const ok = e.standard && e.klar && e.zeilen && e.zeilen === 'Off' && e.zahl === '35 %|43.75%' && (klarTest ? e.hinweis === 'Transparency: 35 %' : /^Transparency: 35 % – restart EverThink/.test(e.hinweis)) && e.cfg === 35
         && e.an === 'true|rgba(14, 14, 14, 0.65)|true|#00000000|rgba(0, 0, 0, 0)' && !/rgba\(.*0\.\d+\)/.test(e.menue) && e.blur
         && e.aus === 'false|rgb(14, 14, 14)|false|#0e0e0e' && (klarTest ? e.alphaAn > 160 && e.alphaAn < 170 && e.alphaAus === 255 && e.dim === 'ok' : true);
       console.log('DURCHSICHT', ok ? 'ok' : 'FEHLT', JSON.stringify(e));
@@ -5261,7 +5278,7 @@ async function testLauf(ordner) {
       if (fs.existsSync(gls)) fs.renameSync(gls, gls + '-beiseite');
       // nur Chats aus Glowline-Tabs: Laeufe im Projektordner (und im geloeschten Ordner), ein Chat von aussen bleibt weg
       const extern = path.join(ordner, 'vl-extern'); fs.mkdirSync(extern, { recursive: true });
-      schreib('.claude/projects/C--x/c6-extern.jsonl', [{ type: 'user', cwd: extern, message: { role: 'user', content: 'Started outside Glowline' } }, { type: 'assistant', cwd: extern, message: { role: 'assistant', model: 'qwen4-35b-a3b', content: [{ type: 'text', text: 'ok' }] } }], 0);
+      schreib('.claude/projects/C--x/c6-extern.jsonl', [{ type: 'user', cwd: extern, message: { role: 'user', content: 'Started outside EverThink' } }, { type: 'assistant', cwd: extern, message: { role: 'assistant', model: 'qwen4-35b-a3b', content: [{ type: 'text', text: 'ok' }] } }], 0);
       const laeufeVorher = laeufeLaden().slice();
       for (const tool of ['claude', 'codex', 'qwen', 'opencode']) laeufe.push({ tool, cwd: da, von: Date.now() - 3 * 3600000, bis: Date.now() + 60000 }); // OpenCode-Sitzung ist 2 h alt
       laeufe.push({ tool: 'shell', cwd: weg, von: Date.now() - 60000, bis: null });
@@ -5317,7 +5334,7 @@ async function testLauf(ordner) {
       await js(`verlaufZeigen(false); 1`);
       const ok = e.liste === 'c1-aaaa,ses_oc1,019a-codex-1,q-1,c3-weg' && e.gruppen === 'Today,Yesterday,Previous 7 days,Older'
         && e.chips === 'All5,Claude Code2,OpenCode1,Codex1,Qwen Code1' && e.titel === 'Login bug fix' && e.platz === '280|true|true'
-        && e.ohneTab && e.lauf && e.leer === 'No local chats yet. Chats you start in Glowline show up here.' && e.filter === '019a-codex-1' && e.suche === '019a-codex-1'
+        && e.ohneTab && e.lauf && e.leer === 'No local chats yet. Chats you start in EverThink show up here.' && e.filter === '019a-codex-1' && e.suche === '019a-codex-1'
         && e.klick === JSON.stringify({ tool: 'codex', cwd: da, fortsetzen: '019a-codex-1' }) && /^nichts\|The folder of this chat is gone/.test(e.wegKlick)
         && e.wolke === 'c4-wolke,019a-codex-lokal|All2,Claude Code1,Codex1|wolke' && e.alleOrt === 'c1-aaaa,ses_oc1,019a-codex-1,c4-wolke,q-1,019a-codex-lokal,c3-weg' && e.ortZeiger === 'lokal'
         && e.taste === 'true|false|false' && e.tasteAuf && e.cmdClaude && e.cmdCodex && e.cmdQwen && e.cmdOpen && e.cmdGl && e.cmdBoese;
@@ -5757,7 +5774,7 @@ async function testLauf(ordner) {
       const ohne = await fetch(`http://127.0.0.1:${k.port}/info`).then((r) => r.status).catch((e) => e.message);
       const mit = await fetch(`http://127.0.0.1:${k.port}/info`, { headers: { 'x-glowline': k.schluessel } }).then((r) => r.json()).catch((e) => ({ fehler: e.message }));
       console.log('TERMINAL API', 'ohne Schluessel=' + ohne, '| version=' + mit.version, '| modelle=' + (mit.modelle || []).length);
-      console.log('TERMINAL CMD', JSON.stringify(terminal.cmdDatei('C:/Pro gramm/Glowline.exe', 'C:/x/cli.js', 'C:/a%b/terminal.json')));
+      console.log('TERMINAL CMD', JSON.stringify(terminal.cmdDatei('C:/Pro gramm/EverThink.exe', 'C:/x/cli.js', 'C:/a%b/terminal.json')));
       await js(`zeigeTerminal(); starteSitzung({ tool: 'shell', cwd: ${JSON.stringify(ordner)} })`); await warte(3000);
       const id = await js('sitzung.id');
       const p = ptys.get(id);
@@ -5772,17 +5789,17 @@ async function testLauf(ordner) {
       const start = process.env.GLOWLINE_TEST_CLI_DIREKT ? `$env:ELECTRON_RUN_AS_NODE=1; & '${process.execPath}' '${cli}' --api '${tj}'` : `& '${path.join(ordner, 'gl.cmd')}'`;
       await tippe(`$env:GLOWLINE_CLI_LOG='${path.join(ordner, 'cli.log')}'; ${start}\r`, 5000);
       await bild('t-start');
-      console.log('TERMINAL KOPF', /╭─/.test(sauber()) && /Glowline Code \d/.test(sauber()) && !/Glow-/.test(sauber()) && /\/help/.test(sauber()) && /Esc stops/.test(sauber()) ? 'ok' : 'FEHLT', '| eingabe=' + /Ask anything/.test(sauber()));
+      console.log('TERMINAL KOPF', /╭─/.test(sauber()) && /EverThink Code \d/.test(sauber()) && !/Glow-/.test(sauber()) && /\/help/.test(sauber()) && /Esc stops/.test(sauber()) ? 'ok' : 'FEHLT', '| eingabe=' + /Ask anything/.test(sauber()));
       // ganz schmal: Kopf ohne Glim und Rahmen, danach wieder mit Glim
       {
         const [c0, r0] = [p.cols, p.rows];
         roh = '';
         p.resize(40, 24); await warte(2500); await bild('t-schmal');
         // nur der Neuaufbau in der schmalen Breite zaehlt (davor wiederholt Windows kurz das alte Bild)
-        const schmal = sauber().slice(Math.max(0, sauber().lastIndexOf('Glowline Code ')));
+        const schmal = sauber().slice(Math.max(0, sauber().lastIndexOf('EverThink Code ')));
         roh = '';
         p.resize(c0, r0); await warte(2500);
-        console.log('TERMINAL SCHMAL', /Glowline Code \d/.test(schmal) && !/[▀▄]/.test(schmal) && /[▀▄]/.test(sauber()) ? 'ok' : 'FEHLT: ' + [/Glowline Code \d/.test(schmal), !/[▀▄]/.test(schmal), /[▀▄]/.test(sauber())].join(' ') + ' ' + (schmal.match(/.{0,40}[▀▄].{0,40}/) || [''])[0]);
+        console.log('TERMINAL SCHMAL', /EverThink Code \d/.test(schmal) && !/[▀▄]/.test(schmal) && /[▀▄]/.test(sauber()) ? 'ok' : 'FEHLT: ' + [/EverThink Code \d/.test(schmal), !/[▀▄]/.test(schmal), /[▀▄]/.test(sauber())].join(' ') + ' ' + (schmal.match(/.{0,40}[▀▄].{0,40}/) || [''])[0]);
       }
       // Leertaste halten = sprechen: Glowline nimmt auf (im Test ein Testton), der erkannte Text landet in der Eingabe
       {
@@ -5870,7 +5887,7 @@ async function testLauf(ordner) {
       {
         const inhalt = Buffer.alloc(2e6, 5), sha = require('crypto').createHash('sha256').update(inhalt).digest('hex');
         const srv = require('http').createServer((q, r) => {
-          if (q.url === '/latest') return r.end(JSON.stringify({ tag_name: 'v9.9.9', body: '# Glowline 9.9.9\n\n## Neue Sachen\n\n- x\n\n## Download', assets: [{ name: 'Glowline-Setup-9.9.9.exe', size: inhalt.length, digest: 'sha256:' + sha, browser_download_url: `http://127.0.0.1:${srv.address().port}/dl` }] }));
+          if (q.url === '/latest') return r.end(JSON.stringify({ tag_name: 'v9.9.9', body: '# EverThink 9.9.9\n\n## Neue Sachen\n\n- x\n\n## Download', assets: [{ name: 'EverThink-Setup-9.9.9.exe', size: inhalt.length, digest: 'sha256:' + sha, browser_download_url: `http://127.0.0.1:${srv.address().port}/dl` }] }));
           if (q.url === '/dl') { r.setHeader('content-length', inhalt.length); return r.end(inhalt); }
           r.statusCode = 404; r.end();
         });
@@ -5882,7 +5899,7 @@ async function testLauf(ordner) {
         console.log('TERMINAL UPDATE HINWEIS', /New update available: 9\.9\.9/.test(sauber()) ? 'ok' : 'FEHLT: ' + sauber().replace(/\s+/g, ' ').slice(-300));
         roh = '';
         await tippe('/update\r', 5000); await bild('t-update');
-        console.log('TERMINAL UPDATE', /Updating to Glowline 9\.9\.9/.test(sauber()) && /Neue Sachen/.test(sauber()) && /Installing Glowline 9\.9\.9/.test(sauber()) && /type gl again/.test(sauber()) && update.stand().bereit ? 'ok' : 'FEHLT: ' + sauber().replace(/\s+/g, ' ').slice(-300));
+        console.log('TERMINAL UPDATE', /Updating to EverThink 9\.9\.9/.test(sauber()) && /Neue Sachen/.test(sauber()) && /Installing EverThink 9\.9\.9/.test(sauber()) && /type gl again/.test(sauber()) && update.stand().bereit ? 'ok' : 'FEHLT: ' + sauber().replace(/\s+/g, ' ').slice(-300));
         await warte(2000);
         if (vorher === undefined) delete process.env.GLOWLINE_TEST_UPDATE; else process.env.GLOWLINE_TEST_UPDATE = vorher;
         srv.close();
@@ -6392,7 +6409,7 @@ async function testLauf(ordner) {
     }
     if (was.includes('zimage')) {
       const t0 = Date.now();
-      await js(`zeigeStudio('bild'); sz.felder.bild.modell = 'z-image'; sz.felder.bild.prompt = 'A neon sign that says GLOWLINE on a rainy brick wall at night, photo'; sz.felder.bild.format = 1; zeichneStudio(); starte()`);
+      await js(`zeigeStudio('bild'); sz.felder.bild.modell = 'z-image'; sz.felder.bild.prompt = 'A neon sign that says EVERTHINK on a rainy brick wall at night, photo'; sz.felder.bild.format = 1; zeichneStudio(); starte()`);
       console.log('ZIMAGE', JSON.stringify(await warteAuftrag(600)), Math.round((Date.now() - t0) / 1000) + 's');
       await warte(1500);
       await bild('s-zimage');
@@ -6460,7 +6477,7 @@ async function testLauf(ordner) {
     const fertig = async () => { for (let i = 0; i < 180 && (await js('!!chat.laeuft')); i++) await warte(500); };
     const letzte = () => js(`(() => { const v = verlauf(); const a = v[v.length - 1]; return (a.fehler ? 'FEHLER ' + a.fehler : a.content).slice(0, 260).split(String.fromCharCode(10)).join(' / '); })()`);
     await js(`zeigeWorkspace('chat'); setzeChatModell(${JSON.stringify(process.env.GLOWLINE_TEST_MODELL || '')})`);
-    await js(`document.querySelector('#chat-text').value = 'Answer in exactly five words: what is Glowline good for?'; sendeChat()`);
+    await js(`document.querySelector('#chat-text').value = 'Answer in exactly five words: what is EverThink good for?'; sendeChat()`);
     await warte(1500);
     await bild('w1-chat-laeuft');
     await fertig();
@@ -7067,7 +7084,7 @@ function terminalStarten() {
     geladen: () => statusSchleife.geladen || [], update,
     // Code im Glowline-Fenster ausfuehren (Spracheingabe fuer gl: das Fenster hat das Mikrofon), zeigen = Fenster nach vorn
     fensterJs: async (code) => {
-      if (!win || win.isDestroyed()) return { fehler: 'The Glowline window is not ready yet' };
+      if (!win || win.isDestroyed()) return { fehler: 'The EverThink window is not ready yet' };
       try { return await win.webContents.executeJavaScript(code, true); } catch (e) { return { fehler: String((e && e.message) || e).slice(0, 200) }; }
     },
     zeigen: zeigeFenster,
@@ -7111,8 +7128,6 @@ function terminalStarten() {
   }, 8000);
 }
 
-// Testmodus: eigener Datenordner, damit er weder die offene Glowline noch die config.json beruehrt
-if (process.env.GLOWLINE_TEST) app.setPath('userData', path.join(process.env.GLOWLINE_TEST, 'daten'));
 
 if (!process.env.GLOWLINE_TEST && !app.requestSingleInstanceLock()) {
   app.quit();
@@ -7162,7 +7177,7 @@ if (!process.env.GLOWLINE_TEST && !app.requestSingleInstanceLock()) {
     kette.melden = (x) => { if (x.tab) ketteAnzeige.set(x.tab, x.anzeige); sende('kette', x); };
     try { await proxy.listen(cfg.port); } catch (e) {
       if (process.env.GLOWLINE_TEST) console.log('TEST PORT BELEGT', cfg.port, e.code);
-      else dialog.showErrorBox('Glowline', `Port ${cfg.port} is already in use (${e.code}). Set a different "port" in config.json.`);
+      else dialog.showErrorBox('EverThink', `Port ${cfg.port} is already in use (${e.code}). Set a different "port" in config.json.`);
     }
     studio.init(process.env.GLOWLINE_STUDIO || cfg.studioOrdner || path.join(process.env.LOCALAPPDATA || app.getPath('userData'), 'Glowline', 'studio'),
       (k, x) => { sende(k, x); if (k === 'studio') einrichtung.studioEreignis(x); }, (id) => konten.schluessel(id));

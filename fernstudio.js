@@ -63,7 +63,7 @@ function fernStudio(studio, link, sende) {
       let r;
       try {
         r = await fetch(b + '/studio/auftrag', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(koerper), signal: ac.signal });
-      } catch (e) { if (ac.signal.aborted) throw e; throw new Error('Can’t reach your PC – is it on and Glowline open?'); }
+      } catch (e) { if (ac.signal.aborted) throw e; throw new Error('Can’t reach your PC – is it on and EverThink open?'); }
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
       // Fortschritt kommt Zeile fuer Zeile (NDJSON), die letzte Zeile ist das Ergebnis
       let rest2 = '', ende = null;
@@ -100,7 +100,7 @@ function fernStudio(studio, link, sende) {
     auftrag,
     abbrechen: (v) => { const ac = auftraege.get(v); if (ac) ac.abort(); else echtAbbrechen(v); },
     beschaeftigt: () => ({ auftraege: auftraege.size, gpu: 0, laden: 0 }),
-    einrichten: () => sende('studio', { vorgang: 'einrichten', fertig: true, fehler: 'Set up the Studio on your PC (Glowline → Studio)' }),
+    einrichten: () => sende('studio', { vorgang: 'einrichten', fertig: true, fehler: 'Set up the Studio on your PC (EverThink → Studio)' }),
     modellHolen: (id) => sende('studio', { vorgang: 'modell:' + id, fertig: true, fehler: 'Download this model on your PC' }),
   });
   frisch(true).catch(() => {});

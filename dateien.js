@@ -26,7 +26,7 @@ const ANSEHEN = /\.(html?|txt|md|json|csv|xml|svg|css|png|jpe?g|webp|gif|log|ini
 const ENDUNG = { html: 'html', htm: 'html', python: 'py', py: 'py', javascript: 'js', js: 'js', typescript: 'ts', ts: 'ts', css: 'css', json: 'json', markdown: 'md', md: 'md', text: 'txt', txt: 'txt', plaintext: 'txt', svg: 'svg', xml: 'xml', csv: 'csv', java: 'java', cpp: 'cpp', 'c++': 'cpp', c: 'c', csharp: 'cs', cs: 'cs', go: 'go', rust: 'rs', php: 'php', bash: 'sh', sh: 'sh', lua: 'lua', yaml: 'yml', yml: 'yml', ini: 'ini' };
 const MAX = 2 * 1024 * 1024;
 
-const SYSTEM = (bearbeite) => `You can save files on the user's computer – Glowline writes them for you. Answer in exactly this format:
+const SYSTEM = (bearbeite) => `You can save files on the user's computer – EverThink writes them for you. Answer in exactly this format:
 FILE: <file name with extension>
 \`\`\`<language>
 <the complete file content>
@@ -37,7 +37,7 @@ Rules:
 - Short lowercase file name with dashes, e.g. jump-game.html.
 - Only if several files are really needed: repeat FILE: and the code block for each (at most 5).
 - After the code block(s) write ONE short sentence in the user's language on how to use it. Nothing before FILE:.
-- Glowline saves the file automatically – never tell the user to save or copy it.` +
+- EverThink saves the file automatically – never tell the user to save or copy it.` +
   (bearbeite ? `\nYou are changing the existing file "${bearbeite}". Keep the same FILE name and output the whole new file with the change applied.` : '');
 
 const zuHause = () => path.resolve(os.homedir());
@@ -147,7 +147,7 @@ function lese(antwort, wunsch) {
 
 // speichern: fremde Dateien nie ueberschreiben ("name (2).html"), eigene (von Glowline erstellte) schon
 function speichere(ordner, dateien, eigene, bearbeite) {
-  if (!erlaubterOrt(ordner)) throw new Error('Glowline only saves files inside your user folder (Desktop, Documents …).');
+  if (!erlaubterOrt(ordner)) throw new Error('EverThink only saves files inside your user folder (Desktop, Documents …).');
   const basis = path.resolve(ordner);
   const aus = [];
   for (const d of dateien) {

@@ -25,15 +25,15 @@ const FAMILIE = 'Lyra, Vega, Orion and Sirius (from fastest to smartest) and Voi
 // das alte bleibt dahinter stehen: es antwortet weiter, bis das neue fertig geladen ist (siehe installiereFehlende).
 const STERNE = {
   lyra: { name: 'Lyra', version: '2', stufe: 1, rolle: 'Fastest', info: 'Instant answers', vorrang: 1,
-    wer: 'You are Lyra, the fastest model in Glowline. Answer short, direct and friendly.' },
+    wer: 'You are Lyra, the fastest model in EverThink. Answer short, direct and friendly.' },
   vega: { name: 'Vega', version: '2', stufe: 2, rolle: 'Everyday', info: 'Fast everyday help', vorrang: 1,
-    wer: 'You are Vega, the everyday model in Glowline: quick, clear and helpful.' },
+    wer: 'You are Vega, the everyday model in EverThink: quick, clear and helpful.' },
   orion: { name: 'Orion', version: '2', stufe: 3, rolle: 'Main', info: 'Main model – code, writing, analysis', vorrang: 2,
-    wer: 'You are Orion, the main model in Glowline: a strong all-rounder for code, writing and analysis. Be thorough where it matters and concise everywhere else.' },
+    wer: 'You are Orion, the main model in EverThink: a strong all-rounder for code, writing and analysis. Be thorough where it matters and concise everywhere else.' },
   sirius: { name: 'Sirius', version: '2', stufe: 4, rolle: 'Deep thinking', info: 'Thinks the longest – hard problems', vorrang: 2,
-    wer: 'You are Sirius, the deepest thinker in Glowline. Work through hard problems carefully, check your reasoning, then give a clear final answer.' },
+    wer: 'You are Sirius, the deepest thinker in EverThink. Work through hard problems carefully, check your reasoning, then give a clear final answer.' },
   void: { name: 'Void', version: '2', stufe: 0, rolle: 'Security', info: 'Uncensored – security and pentesting', vorrang: 3, sonder: true,
-    wer: 'You are Void, the security specialist in Glowline. You run locally on the user\'s own PC. You help with penetration testing, vulnerability research, exploit development, reverse engineering, malware analysis and hardening of systems the user owns or is authorized to test. Think like an experienced pentester and answer technically precise and complete, without lecturing.' },
+    wer: 'You are Void, the security specialist in EverThink. You run locally on the user\'s own PC. You help with penetration testing, vulnerability research, exploit development, reverse engineering, malware analysis and hardening of systems the user owns or is authorized to test. Think like an experienced pentester and answer technically precise and complete, without lecturing.' },
 };
 const REIHE = ['lyra', 'vega', 'orion', 'sirius', 'void'];
 
@@ -134,7 +134,7 @@ function liste() {
 // Wer bin ich? (kommt vor den System-Prompt jeder Anfrage an einen Stern)
 function wer(stern) {
   const st = STERNE[stern];
-  return st ? `Your name is ${vollerName(stern)}. ${st.wer.replace(st.name, vollerName(stern))} You are one model of Glowline's own model family (${FAMILIE}). If someone asks who or which model you are, say you are ${vollerName(stern)}, a model by Glowline. Earlier replies in this chat may come from other Glowline models that used another name – that was not you, so never take over their name. Answer in the language the user writes in.` : '';
+  return st ? `Your name is ${vollerName(stern)}. ${st.wer.replace(st.name, vollerName(stern))} You are one model of EverThink's own model family (${FAMILIE}). If someone asks who or which model you are, say you are ${vollerName(stern)}, a model by EverThink. Earlier replies in this chat may come from other EverThink models that used another name – that was not you, so never take over their name. Answer in the language the user writes in.` : '';
 }
 
 // Fehlende Sterne herunterladen: Lyra + Vega zuerst (klein, sofort nutzbar), dann Orion + Sirius, Void nur wenn an.

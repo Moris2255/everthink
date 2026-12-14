@@ -6,7 +6,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { fadenInfo } = require('./agentsicht');
 
-const NAMEN = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', qwen: 'Qwen Code', glowline: 'Glowline Code', shell: 'Terminal', chat: 'Glowline' };
+const NAMEN = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', qwen: 'Qwen Code', glowline: 'EverThink Code', shell: 'Terminal', chat: 'EverThink' };
 // Freigabe-Fragen der CLIs (so stehen sie in den Programmen selbst) – darunter muss eine Ja-Wahl stehen
 const FRAGEN = [
   /Do you want to [^\n?]{2,90}\?/, // Claude Code, Qwen Code
@@ -173,7 +173,7 @@ class Blase {
     // pro CLI abschaltbar (⚙ Settings → CLIs → Bubble)
     const clis = (this.cfg() || {}).clis || {};
     const jetzt = Date.now(), liste = [...this.tabs.entries()].filter(([, T]) => !(clis[T.tool] && clis[T.tool].blase === false));
-    const name = (t, T) => NAMEN[T.tool] || NAMEN[t] || 'Glowline';
+    const name = (t, T) => NAMEN[T.tool] || NAMEN[t] || 'EverThink';
     const f = liste.find(([, T]) => T.frage);
     const arbeit = liste.filter(([, T]) => T.seit && (T.laeuft || T.nachlauf || (T.werkzeug && jetzt - T.werkzeug.zeit < WERKZEUG_HAELT)));
     if (f) {
@@ -241,7 +241,7 @@ class Blase {
     if (this.w && !this.w.isDestroyed()) return this.w;
     this.w = new BrowserWindow({
       width: W, height: H, show: false, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false,
-      fullscreenable: false, skipTaskbar: true, focusable: false, hasShadow: false, alwaysOnTop: true, backgroundColor: '#00000000', title: 'Glowline bubble',
+      fullscreenable: false, skipTaskbar: true, focusable: false, hasShadow: false, alwaysOnTop: true, backgroundColor: '#00000000', title: 'EverThink bubble',
       webPreferences: { preload: path.join(__dirname, 'blase-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, offscreen: this.test },
     });
     this.w.setIgnoreMouseEvents(true, { forward: true });

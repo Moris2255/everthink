@@ -30,14 +30,14 @@ function seite(f, s) {
   const quelle = `/h/${s}/datei`;
   const medium = video ? `<video src="${quelle}" controls playsinline preload="metadata"></video>` : `<img src="${quelle}" alt="">`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(f.titel)} · Glowline</title><style>
+<title>${esc(f.titel)} · EverThink</title><style>
 body{margin:0;background:#0b0b0d;color:#f2efe8;font:16px system-ui,-apple-system,Segoe UI,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
 main{width:100%;max-width:760px;padding:20px 16px;box-sizing:border-box}
 h1{font-size:20px;margin:4px 0 14px}video,img{width:100%;max-height:75vh;border-radius:14px;background:#000;display:block}
 a{display:block;margin-top:14px;padding:14px;border-radius:12px;background:#ffd66e;color:#111;text-align:center;font-weight:600;text-decoration:none}
 small{display:block;margin-top:12px;color:#8d8a82;text-align:center}</style></head>
 <body><main><h1>${esc(f.titel)}</h1>${medium}<a href="${quelle}?laden=1" download="${esc(path.basename(f.datei))}">Save to phone</a>
-<small>Shared from Glowline on your PC · this link stops working after one hour</small></main></body></html>`;
+<small>Shared from EverThink on your PC · this link stops working after one hour</small></main></body></html>`;
 }
 
 function sendeDatei(req, res, f, laden) {
@@ -65,7 +65,7 @@ function anfrage(req, res) {
   const u = new URL(req.url, 'http://x');
   const m = /^\/h\/([0-9a-f]{32})(\/datei)?$/.exec(u.pathname);
   const f = m && freigaben.get(m[1]);
-  if (!f || Date.now() > f.bis) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('This link has expired. Share the file again in Glowline.'); }
+  if (!f || Date.now() > f.bis) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('This link has expired. Share the file again in EverThink.'); }
   if (m[2]) return sendeDatei(req, res, f, u.searchParams.has('laden'));
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
   res.end(req.method === 'HEAD' ? undefined : seite(f, m[1]));

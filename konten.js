@@ -76,7 +76,7 @@ function ziel(backend, pfad, kopf) {
     delete kopf['x-api-key'];
     if (w.format === 'anthropic') { kopf['x-api-key'] = k; kopf['anthropic-version'] = kopf['anthropic-version'] || '2023-06-01'; }
     else kopf.authorization = 'Bearer ' + k;
-    if (backend === 'openrouter') { kopf['http-referer'] = 'https://github.com/Moris2255/glowline'; kopf['x-title'] = 'Glowline'; }
+    if (backend === 'openrouter') { kopf['http-referer'] = 'https://github.com/Moris2255/everthink'; kopf['x-title'] = 'EverThink'; }
   }
   return w.basis + (w.ohneV1 ? pfad.replace(/^\/v1(?=\/)/, '') : pfad);
 }

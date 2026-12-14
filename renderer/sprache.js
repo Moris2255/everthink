@@ -147,7 +147,7 @@ document.addEventListener('keydown', (e) => {
 // ---------- gl im Terminal: Leertaste halten ----------
 // gl hat kein Mikrofon – Glowline nimmt hier auf (auch wenn das Fenster im Infobereich versteckt ist), gl bekommt nur den Text
 async function glHoerenStart() {
-  if (hz.aufnahme || hz.schreibt) return { fehler: 'Voice input is busy in the Glowline window' };
+  if (hz.aufnahme || hz.schreibt) return { fehler: 'Voice input is busy in the EverThink window' };
   hz.st = await window.api.hoerenStand();
   if (!hz.st.bereit && !HZ_TEST) return { fehler: 'Voice input is not set up yet – type /voice', einrichten: true };
   const fehler = await aufnahmeStart('gl');

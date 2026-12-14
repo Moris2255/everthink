@@ -5,7 +5,7 @@
 const WERKZEUGE = [
   {
     name: 'list_agents',
-    description: 'Lists the agents running in Glowline next to you: name, CLI, model, folder and what each is doing (working, idle, waiting for the user). Also tells you your own name.',
+    description: 'Lists the agents running in EverThink next to you: name, CLI, model, folder and what each is doing (working, idle, waiting for the user). Also tells you your own name.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -24,10 +24,10 @@ const WERKZEUGE = [
     inputSchema: { type: 'object', required: ['agent'], properties: { agent: { type: 'string' }, timeout_seconds: { type: 'number', default: 300, description: '5-900' } } },
   },
 ];
-const HINWEIS = 'You run inside Glowline next to other coding agents the user started. With these tools you can see them, send them messages and read their screens, so you can split work, ask for a review or hand over results. Only contact other agents when the user asked for teamwork or it clearly helps the task. Messages you get from other agents start with "[Message from agent …]".';
+const HINWEIS = 'You run inside EverThink next to other coding agents the user started. With these tools you can see them, send them messages and read their screens, so you can split work, ask for a review or hand over results. Only contact other agents when the user asked for teamwork or it clearly helps the task. Messages you get from other agents start with "[Message from agent …]".';
 
 const ZUSTAND_TEXT = { arbeitet: 'working', frage: 'waiting for the user to allow something', ruhe: 'idle' };
-const NAME_TOOL = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', qwen: 'Qwen Code', glowline: 'Glowline Code', gemini: 'Gemini CLI', antigravity: 'Antigravity', copilot: 'Copilot CLI', droid: 'Droid', cline: 'Cline', shell: 'PowerShell' };
+const NAME_TOOL = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', qwen: 'Qwen Code', glowline: 'EverThink Code', gemini: 'Gemini CLI', antigravity: 'Antigravity', copilot: 'Copilot CLI', droid: 'Droid', cline: 'Cline', shell: 'PowerShell' };
 const RUHE_FUER = 2500; // so lange muss ein Agent ruhig sein, bevor eine Nachricht kommt
 const TIPP_PAUSE = 3000; // der Nutzer hat eben dort getippt: nicht dazwischenschreiben
 
@@ -69,7 +69,7 @@ function erstellen({ liste, zustand, lesen, zustellen, eingabeZeit, test }) {
       if (!l.length) schlange.delete(tab);
       geliefert.set(tab, jetzt);
       ruhigSeit.delete(tab);
-      Promise.resolve(zustellen(tab, `[Message from agent ${n.von} via Glowline]\n${n.text}\n(If ${n.von} needs an answer, reply with send_message to "${n.von}".)`, n.von)).catch(() => {});
+      Promise.resolve(zustellen(tab, `[Message from agent ${n.von} via EverThink]\n${n.text}\n(If ${n.von} needs an answer, reply with send_message to "${n.von}".)`, n.von)).catch(() => {});
     }
   }
   const timer = setInterval(takt, 500);
@@ -80,7 +80,7 @@ function erstellen({ liste, zustand, lesen, zustellen, eingabeZeit, test }) {
 
   async function rufe(name, a, ich) {
     const selbst = agent(ich);
-    if (!selbst) return text('This agent is no longer running in Glowline.', true);
+    if (!selbst) return text('This agent is no longer running in EverThink.', true);
     if (name === 'list_agents') {
       const andere = liste().filter((x) => x.tab !== ich);
       const zeilen = andere.map((x) => {
@@ -88,7 +88,7 @@ function erstellen({ liste, zustand, lesen, zustellen, eingabeZeit, test }) {
         const was = z.art === 'arbeitet' && z.unter ? `working (${z.unter})` : ZUSTAND_TEXT[z.art] || 'idle';
         return `- ${beschreibe(x)} · ${was}${wartend(x.tab) ? ` · ${wartend(x.tab)} message(s) waiting` : ''}${empfaengt(x) ? '' : ' · plain PowerShell, cannot receive messages'}`;
       });
-      return text(`You are ${beschreibe(selbst)}.\n` + (zeilen.length ? 'Other agents:\n' + zeilen.join('\n') : 'No other agents are running right now. The user can start more with the + button in Glowline.'));
+      return text(`You are ${beschreibe(selbst)}.\n` + (zeilen.length ? 'Other agents:\n' + zeilen.join('\n') : 'No other agents are running right now. The user can start more with the + button in EverThink.'));
     }
     const ziel = finde(a.agent, ich);
     if (!ziel) return text(`No agent "${a.agent}". Call list_agents to see the names.`, true);
@@ -118,7 +118,7 @@ function erstellen({ liste, zustand, lesen, zustellen, eingabeZeit, test }) {
       while (Date.now() < bis) {
         if (!agent(ziel.tab)) return text(`${ziel.name} was closed.`, true);
         const z = zustand(ziel.tab);
-        if (z.art === 'frage') return text(`${ziel.name} waits for the user to allow something: ${z.titel || ''}${z.info ? ' (' + z.info + ')' : ''}. Ask the user to answer it in Glowline.`);
+        if (z.art === 'frage') return text(`${ziel.name} waits for the user to allow something: ${z.titel || ''}${z.info ? ' (' + z.info + ')' : ''}. Ask the user to answer it in EverThink.`);
         if (fertig(ziel.tab)) break;
         await warte(700);
       }

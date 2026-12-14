@@ -77,7 +77,7 @@ function alsText(nurLesen) {
 
 // ---------- System-Prompt ----------
 const MODUS_TEXT = {
-  ask: 'Changes and commands need the user\'s OK – Glowline asks them for you. Just use the tools.',
+  ask: 'Changes and commands need the user\'s OK – EverThink asks them for you. Just use the tools.',
   auto: 'You may change files and run commands without asking.',
   plan: 'PLAN MODE: you can only look (read, list, grep). Do NOT change anything yet. Look at the relevant code, then answer with a short numbered plan of what you would change and where. The user approves it before you build.',
   lesen: 'READ-ONLY MODE: you can only look (read, list, grep), not change files or run commands.',
@@ -100,7 +100,7 @@ function projektRegeln(cwd) {
 }
 function systemPrompt({ cwd, modus, regeln = [], todo = [], zusatz = '', ohneWerkzeuge = false }) {
   const z = [
-    `You are Glowline Code, a coding agent. You work in the user's project folder: ${cwd}`,
+    `You are EverThink Code, a coding agent. You work in the user's project folder: ${cwd}`,
     `System: ${WIN ? 'Windows (shell: Windows PowerShell 5.1 – separate commands with ";", not "&&")' : os.platform()}. Today: ${new Date().toISOString().slice(0, 10)}.`,
     '',
     'How you work:',

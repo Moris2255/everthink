@@ -10,22 +10,22 @@ const MAX_BREITE = 1600; // Bildschirmfotos kleiner rechnen (spart Tokens), Klic
 const WERKZEUGE = [
   {
     name: 'glowline_screenshot',
-    description: 'Takes a screenshot of the Glowline window. Coordinates for glowline_click / glowline_hover / glowline_scroll refer to the pixels of the latest screenshot.',
+    description: 'Takes a screenshot of the EverThink window. Coordinates for glowline_click / glowline_hover / glowline_scroll refer to the pixels of the latest screenshot.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'glowline_state',
-    description: 'Reads what Glowline shows right now as text: window state, view, current tool and model, bottom bar values, open menus and windows, the latest notice.',
+    description: 'Reads what EverThink shows right now as text: window state, view, current tool and model, bottom bar values, open menus and windows, the latest notice.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'glowline_terminal_text',
-    description: 'Reads the last lines of the terminal in the current Glowline tab (e.g. what Claude Code shows).',
+    description: 'Reads the last lines of the terminal in the current EverThink tab (e.g. what Claude Code shows).',
     inputSchema: { type: 'object', properties: { lines: { type: 'number', default: 60, description: '1-400' } } },
   },
   {
     name: 'glowline_click',
-    description: 'Clicks in the Glowline window. Give a CSS selector, a visible text of a button/menu entry, or x/y from the latest screenshot.',
+    description: 'Clicks in the EverThink window. Give a CSS selector, a visible text of a button/menu entry, or x/y from the latest screenshot.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -46,17 +46,17 @@ const WERKZEUGE = [
   },
   {
     name: 'glowline_type',
-    description: 'Types text into the focused field or terminal of Glowline. Set enter to press Enter afterwards. Only type into a terminal that runs an agent if the user asked for it.',
+    description: 'Types text into the focused field or terminal of EverThink. Set enter to press Enter afterwards. Only type into a terminal that runs an agent if the user asked for it.',
     inputSchema: { type: 'object', required: ['text'], properties: { text: { type: 'string' }, enter: { type: 'boolean' } } },
   },
   {
     name: 'glowline_key',
-    description: 'Presses a key in Glowline, e.g. Enter, Escape, Tab, Backspace, Up, Down, F11, or a letter with modifiers (control, shift, alt).',
+    description: 'Presses a key in EverThink, e.g. Enter, Escape, Tab, Backspace, Up, Down, F11, or a letter with modifiers (control, shift, alt).',
     inputSchema: { type: 'object', required: ['key'], properties: { key: { type: 'string' }, modifiers: { type: 'array', items: { type: 'string', enum: ['control', 'shift', 'alt', 'meta'] } } } },
   },
 ];
 
-const HINWEIS = 'Lets you see and use the user\'s Glowline window (an Electron app for local AI coding tools): screenshot, read state and terminal text, click, hover, scroll, type, press keys. The user watches the window. Start with glowline_screenshot or glowline_state. Never type into a terminal that runs an agent, never change settings or delete anything unless the user asked for it.';
+const HINWEIS = 'Lets you see and use the user\'s EverThink window (an Electron app for local AI coding tools): screenshot, read state and terminal text, click, hover, scroll, type, press keys. The user watches the window. Start with glowline_screenshot or glowline_state. Never type into a terminal that runs an agent, never change settings or delete anything unless the user asked for it.';
 
 function erstellen({ fenster, cfg, speichereConfig, version }) {
   let server = null;
@@ -73,7 +73,7 @@ function erstellen({ fenster, cfg, speichereConfig, version }) {
 
   function wc() {
     const w = fenster();
-    if (!w || w.isDestroyed()) throw new Error('The Glowline window is not open');
+    if (!w || w.isDestroyed()) throw new Error('The EverThink window is not open');
     return w;
   }
   const js = (code) => wc().webContents.executeJavaScript(code, true);
@@ -121,7 +121,7 @@ function erstellen({ fenster, cfg, speichereConfig, version }) {
   async function rufe(name, a) {
     const w = wc();
     if (name === 'glowline_screenshot') {
-      if (!process.env.GLOWLINE_TEST && (w.isMinimized() || !w.isVisible())) return text('The Glowline window is minimized or hidden in the tray – ask the user to open it.', true);
+      if (!process.env.GLOWLINE_TEST && (w.isMinimized() || !w.isVisible())) return text('The EverThink window is minimized or hidden in the tray – ask the user to open it.', true);
       let bild = await w.webContents.capturePage();
       if (bild.isEmpty() && w.letztesBild) bild = w.letztesBild; // Selbsttest (unsichtbares Fenster)
       if (bild.isEmpty()) return text('The screenshot came back empty.', true);

@@ -173,17 +173,17 @@ function zeichneStudioEinrichtung(box) {
   const k = elem('div', 's-einrichten');
   if (sz.st.fern) {
     k.append(elem('b', null, 'Studio on your PC'),
-      elem('p', null, sz.st.offline ? 'Your PC is not reachable right now – turn it on (or wake it up under Link) and open Glowline there.'
-        : 'The Studio is not set up on ' + (sz.st.pc || 'your PC') + ' yet. Open Glowline there → Studio → “Set up Studio”. Images and videos are then made on the PC’s graphics card and land here.'));
+      elem('p', null, sz.st.offline ? 'Your PC is not reachable right now – turn it on (or wake it up under Link) and open EverThink there.'
+        : 'The Studio is not set up on ' + (sz.st.pc || 'your PC') + ' yet. Open EverThink there → Studio → “Set up Studio”. Images and videos are then made on the PC’s graphics card and land here.'));
     const nochmal = elem('button', 's-los', 'Check again');
     nochmal.addEventListener('click', async () => { sz.st = await window.api.studio(); zeichneStudio(); });
     k.appendChild(nochmal);
     box.appendChild(k);
     return;
   }
-  k.append(elem('b', null, 'Glowline Studio'),
+  k.append(elem('b', null, 'EverThink Studio'),
     elem('p', null, 'Create images, videos, sharper upscales and voices on your own graphics card – private and free. '
-      + 'The one-time setup downloads the engine (about 5 GB) into Glowline. Nothing else to install.'));
+      + 'The one-time setup downloads the engine (about 5 GB) into EverThink. Nothing else to install.'));
   const l = sz.laden.get('einrichten');
   if (l && !l.fertig) {
     const b = elem('div', 's-balken');
@@ -988,6 +988,6 @@ function zeichneNacht() {
     fuss.appendChild(weg);
   }
   box.appendChild(fuss);
-  if (wartet && !s.laeuft) box.appendChild(elem('small', 's-nacht-info', 'Leave Glowline open (or in the tray) and the PC on – the jobs start at ' + s.start + ' and stop at ' + s.ende + '.'));
+  if (wartet && !s.laeuft) box.appendChild(elem('small', 's-nacht-info', 'Leave EverThink open (or in the tray) and the PC on – the jobs start at ' + s.start + ' and stop at ' + s.ende + '.'));
 }
 window.api.onNacht((s) => { nachtStand = s; zeichneNacht(); });

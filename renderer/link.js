@@ -33,7 +33,7 @@ function zeichneLink() {
 
 // ---------- PC: teilen ----------
 function linkPc(box, st) {
-  box.appendChild(elem('p', 'ein-text', 'Use the models on this PC from your laptop: install Glowline Link on the laptop, connect both to the same network and enter the code shown here. The laptop then runs Claude Code, Codex, OpenCode and Cowork with this PC’s graphics card.'));
+  box.appendChild(elem('p', 'ein-text', 'Use the models on this PC from your laptop: install EverThink Link on the laptop, connect both to the same network and enter the code shown here. The laptop then runs Claude Code, Codex, OpenCode and Cowork with this PC’s graphics card.'));
   const an = elem('button', 'ein-karte ein-gross' + (st.teilen ? ' empfohlen' : ''));
   an.id = 'link-teilen';
   an.append(elem('b', null, st.teilen ? '✓ This PC is shared' : 'Share this PC'),
@@ -47,23 +47,23 @@ function linkPc(box, st) {
   if (st.fehler) box.appendChild(elem('p', 'ein-text link-fehler', st.fehler));
   if (!st.teilen) return;
   const code = elem('div', 'link-code');
-  code.append(elem('small', null, 'Code for Glowline Link'), elem('b', null, st.code.slice(0, 3) + ' ' + st.code.slice(3)));
+  code.append(elem('small', null, 'Code for EverThink Link'), elem('b', null, st.code.slice(0, 3) + ' ' + st.code.slice(3)));
   box.appendChild(code);
   const info = elem('div', 'ein-system');
   info.appendChild(elem('span', 'ein-chip', st.name));
   for (const a of st.adressen) info.appendChild(elem('span', 'ein-chip', a));
   info.appendChild(elem('span', 'ein-chip' + (st.geraete.length ? '' : ' aus'), st.geraete.length ? `${st.geraete.length} laptop${st.geraete.length > 1 ? 's' : ''} connected` : 'No laptop connected yet'));
   box.appendChild(info);
-  box.appendChild(elem('p', 'ein-text klein', 'If Windows asks whether Glowline may use the network, allow it for private networks. Only devices in your home network can connect, and only with the code. Laptops can use this PC’s Studio too (images, videos, voice).'));
+  box.appendChild(elem('p', 'ein-text klein', 'If Windows asks whether EverThink may use the network, allow it for private networks. Only devices in your home network can connect, and only with the code. Laptops can use this PC’s Studio too (images, videos, voice).'));
   const auto = elem('label', 'link-auto');
   const ac = elem('input');
   ac.type = 'checkbox';
   ac.id = 'link-autostart';
   window.api.linkAutostart().then((an) => { ac.checked = !!an; }).catch(() => {});
-  ac.addEventListener('change', async () => { ac.checked = await window.api.linkAutostart(ac.checked); hinweis(ac.checked ? 'Glowline starts with Windows (hidden in the tray)' : 'Glowline no longer starts with Windows'); });
+  ac.addEventListener('change', async () => { ac.checked = await window.api.linkAutostart(ac.checked); hinweis(ac.checked ? 'EverThink starts with Windows (hidden in the tray)' : 'EverThink no longer starts with Windows'); });
   const at = elem('span');
   at.append(elem('b', null, 'Start with Windows, so laptops can wake this PC'),
-    elem('small', null, 'Glowline then starts hidden in the tray. Waking works best from sleep mode; it must be allowed once: network adapter → Properties → Power management → “Allow this device to wake the computer” (and Wake-on-LAN in the BIOS for a PC that is shut down).'));
+    elem('small', null, 'EverThink then starts hidden in the tray. Waking works best from sleep mode; it must be allowed once: network adapter → Properties → Power management → “Allow this device to wake the computer” (and Wake-on-LAN in the BIOS for a PC that is shut down).'));
   auto.append(ac, at);
   box.appendChild(auto);
   const fuss = elem('div', 'ein-fuss');
@@ -77,7 +77,7 @@ function linkPc(box, st) {
 
 // ---------- Laptop: koppeln ----------
 function linkKoppeln(box) {
-  box.appendChild(elem('p', 'ein-text', 'Connect to your Glowline PC. On the PC open Glowline → Models → Link and click “Share this PC”. Both need to be in the same network.'));
+  box.appendChild(elem('p', 'ein-text', 'Connect to your EverThink PC. On the PC open EverThink → Models → Link and click “Share this PC”. Both need to be in the same network.'));
   box.appendChild(elem('div', 'ein-schritt', '1 · Pick your PC'));
   const liste = elem('div', 'ein-liste');
   if (lk.sucht) liste.appendChild(elem('div', 'ein-zeile', 'Searching your network…'));
@@ -139,7 +139,7 @@ function linkKoppeln(box) {
 function linkVerbunden(box, st) {
   const k = elem('div', 'ein-karte ein-gross' + (st.online ? ' empfohlen' : ''));
   k.append(elem('b', null, (st.online ? '● ' : '○ ') + st.name), elem('span', null, st.online ? `Connected (${st.host}) – all models and the Studio come from this PC.`
-    : lk.weckt ? `Waking ${st.name}… (${lk.weckt} s) – this takes up to 2 minutes.` : `${st.host} is not reachable right now – is the PC on and Glowline open there?`));
+    : lk.weckt ? `Waking ${st.name}… (${lk.weckt} s) – this takes up to 2 minutes.` : `${st.host} is not reachable right now – is the PC on and EverThink open there?`));
   box.appendChild(k);
   const fuss = elem('div', 'ein-fuss');
   if (!st.online && st.wecken) {
@@ -196,6 +196,6 @@ window.zeigeLink = zeigeLink;
   const st = await window.api.linkStand().catch(() => null);
   if (!st || !st.app) return;
   document.body.classList.add('link-app');
-  document.title = 'Glowline Link';
+  document.title = 'EverThink Link';
   if (!st.verbunden && !TESTMODUS) zeigeLink();
 })();

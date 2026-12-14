@@ -144,7 +144,7 @@ async function ladeDatei(url, ziel, ac, fortschritt, kopf) {
   const teil = ziel + '.part';
   let schon = 0;
   try { schon = fs.statSync(teil).size; } catch {}
-  const r = await fetch(url, { signal: ac.signal, headers: { 'user-agent': 'Glowline', ...(kopf || {}), ...(schon ? { range: `bytes=${schon}-` } : {}) }, redirect: 'follow' });
+  const r = await fetch(url, { signal: ac.signal, headers: { 'user-agent': 'EverThink', ...(kopf || {}), ...(schon ? { range: `bytes=${schon}-` } : {}) }, redirect: 'follow' });
   if (r.status === 416 && schon) { fs.renameSync(teil, ziel); return; }
   if (!r.ok) throw new Error(`Download failed (HTTP ${r.status})`);
   const weiter = r.status === 206;
@@ -586,7 +586,7 @@ async function wolkeAusfuehren(a, ac, melde) {
     const key = schluessel(m.wolke);
     if (!key) throw new Error('Add your Higgsfield API key under Models → Accounts first');
     // der Schluessel wird so gesendet, wie Higgsfield ihn anzeigt ("id:secret")
-    const kopf = { authorization: 'Key ' + key.trim(), 'content-type': 'application/json', 'user-agent': 'Glowline' };
+    const kopf = { authorization: 'Key ' + key.trim(), 'content-type': 'application/json', 'user-agent': 'EverThink' };
     const rufe = async (url, opt) => {
       const r = await fetch(url, { ...opt, headers: { ...kopf, ...((opt && opt.headers) || {}) }, signal: ac.signal });
       const roh = await r.text();

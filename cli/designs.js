@@ -4,7 +4,7 @@
 
 const GL = {
   glowline: {
-    name: 'Glowline', info: 'warm grey with soft colours (default)',
+    name: 'EverThink', info: 'warm grey with soft colours (default)',
     ui: { hell: [235, 232, 227], text: [214, 211, 206], leise: [150, 147, 142], dunkel: [96, 94, 90], rot: [240, 113, 103], gruen: [126, 204, 145], gelb: [230, 190, 105], code: [173, 204, 240], nutzerBg: [42, 42, 46] },
     syn: { kw: [198, 160, 246], lit: [232, 171, 115], num: [232, 171, 115], str: [158, 203, 128], kom: [118, 116, 110], fn: [128, 176, 255], typ: [230, 200, 128], tag: [238, 124, 124], attr: [232, 171, 115], key: [132, 196, 236], var: [238, 124, 124] },
     diff: { plus: [22, 52, 32], plusStark: [40, 96, 56], minus: [62, 24, 28], minusStark: [118, 40, 46] },

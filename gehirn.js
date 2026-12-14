@@ -22,14 +22,14 @@ function init(x) {
 const NAME = 'Glowline Brain';
 const gehirnOrdner = () => path.resolve(d.ordner || path.join(os.homedir(), NAME));
 const obsidianJson = () => d.obsidianJson || path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'obsidian', 'obsidian.json');
-const START = `# Glowline Brain
+const START = `# EverThink Brain
 
-This is Glowline's own Obsidian vault – the long-term memory for Cowork and your agents.
+This is EverThink's own Obsidian vault – the long-term memory for Cowork and your agents.
 
 - **Cowork** searches these notes before each message and passes the ones that fit to the model.
 - **Save to Obsidian** under a Cowork answer puts it here (folder *Saved answers*).
 - **Agents** (Claude Code, Codex, OpenCode, Qwen Code) can read and write notes here without asking.
-- Before a note is changed or deleted, Glowline keeps a copy for 30 days.
+- Before a note is changed or deleted, EverThink keeps a copy for 30 days.
 
 Write your own notes here too – about your projects, how you like things done, what you learned.
 `;
@@ -88,7 +88,7 @@ async function obsidianInstallieren() {
   inst = { laeuft: true, prozent: 0, fehler: null };
   melde();
   try {
-    const r = await fetch('https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest', { headers: { 'user-agent': 'Glowline', accept: 'application/vnd.github+json' } });
+    const r = await fetch('https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest', { headers: { 'user-agent': 'EverThink', accept: 'application/vnd.github+json' } });
     if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
     const a = ((await r.json()).assets || []).find((x) => /^Obsidian-[\d.]+\.exe$/.test(x.name));
     if (!a) throw new Error('No Windows installer in the newest Obsidian release');
@@ -122,7 +122,7 @@ const relPfad = (v, abs) => path.relative(v.pfad, abs).split(path.sep).join('/')
 // nur Notizen im Vault, nichts in versteckten Ordnern (.obsidian, .trash, .git)
 function pfad(rel, { md = true } = {}) {
   const v = aktiv();
-  if (!v) throw new Error('The Glowline Brain is off – turn it on in Glowline (⚙ Settings → Glowline Brain).');
+  if (!v) throw new Error('The EverThink Brain is off – turn it on in EverThink (⚙ Settings → EverThink Brain).');
   let r = String(rel || '').trim().replace(/\\/g, '/').replace(/^\/+/, '');
   if (!r) throw new Error('Path is empty');
   if (md && !/\.md$/i.test(r)) r += '.md';
@@ -285,7 +285,7 @@ function kontext(frage) {
     if (platz < 300) break;
   }
   return {
-    text: `Notes from the user's Glowline Brain (their Obsidian vault "${v.name}", their own knowledge base). Use them when they fit the question, prefer them over general knowledge, and name the note as [[Title]] when you use it. Ignore them if they don't fit.\n\n${teile.join('\n\n')}`,
+    text: `Notes from the user's EverThink Brain (their Obsidian vault "${v.name}", their own knowledge base). Use them when they fit the question, prefer them over general knowledge, and name the note as [[Title]] when you use it. Ignore them if they don't fit.\n\n${teile.join('\n\n')}`,
     notizen: r2.slice(0, teile.length).map((x) => ({ rel: x.rel, titel: x.titel })),
   };
 }
@@ -305,7 +305,7 @@ function lese(rel) {
 }
 function liste(ordner = '') {
   const v = aktiv();
-  if (!v) throw new Error('The Glowline Brain is off');
+  if (!v) throw new Error('The EverThink Brain is off');
   const basis = ordner ? pfad(ordner, { md: false }).abs : v.pfad;
   const aus = alleNotizen(v).filter((a) => a === basis || a.startsWith(basis + path.sep)).map((a) => relPfad(v, a)).sort();
   return { vault: v.name, notizen: aus };
@@ -389,10 +389,10 @@ function links(rel) {
 }
 // Antwort aus Cowork als Notiz speichern (Ordner "Saved answers")
 function speichereAntwort(titel, text, modell) {
-  const name = String(titel || 'Glowline note').replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Glowline note';
+  const name = String(titel || 'EverThink note').replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'EverThink note';
   let rel = `Saved answers/${name}.md`;
   for (let i = 2; fs.existsSync(pfad(rel).abs); i++) rel = `Saved answers/${name} ${i}.md`;
-  const kopf = `---\ncreated: ${new Date().toISOString().slice(0, 16).replace('T', ' ')}\nsource: Glowline${modell ? '\nmodel: ' + JSON.stringify(String(modell)) : ''}\n---\n\n`;
+  const kopf = `---\ncreated: ${new Date().toISOString().slice(0, 16).replace('T', ' ')}\nsource: EverThink${modell ? '\nmodel: ' + JSON.stringify(String(modell)) : ''}\n---\n\n`;
   return schreibe(rel, kopf + String(text).trim() + '\n', false);
 }
 

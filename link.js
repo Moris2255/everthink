@@ -254,7 +254,7 @@ async function koppeln(host, code, port = PORT) {
   let r;
   try {
     r = await fetch(`http://${h}:${p}/glowline-link/pair`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }), signal: AbortSignal.timeout(6000) });
-  } catch { throw new Error(`Can't reach ${h} – is Glowline open there and “Share this PC” turned on?`); }
+  } catch { throw new Error(`Can't reach ${h} – is EverThink open there and “Share this PC” turned on?`); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
   const c = d.cfg().link || {};

@@ -6,7 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 
-const API = 'https://api.github.com/repos/Moris2255/glowline/releases/latest';
+const API = 'https://api.github.com/repos/Moris2255/everthink/releases/latest';
 let d = null; // { version, ordner, link, cfg, sende, ladeDatei, beenden, test }
 let st = { neu: null, notizen: '', geladen: 0, gesamt: 0, laedt: false, bereit: false, fehler: null, geprueft: 0 };
 let ac = null, asset = null, datei = null, timer = null;
@@ -24,11 +24,11 @@ function init(hilfen) {
 // Bei "Automatic": alle 15 s ein schneller Blick, ob es eine neue Version gibt (Fenster zu/minimiert: alle 2 min).
 // Spart Strom und Netz: nur ein HEAD auf github.com/…/releases/latest – 0 Bytes Inhalt, nur die Weiterleitung auf
 // .../tag/vX.Y.Z wird gelesen. Das zaehlt nicht gegen das API-Limit (60/h); die API fragen wir erst, wenn der Tag neu ist.
-const SEITE = 'https://github.com/Moris2255/glowline/releases/latest';
+const SEITE = 'https://github.com/Moris2255/everthink/releases/latest';
 let blickTag = null, blickApi = 0;
 async function blick() {
   if (modus() === 'aus' || st.laedt || st.bereit) return;
-  const r = await fetch(SEITE, { method: 'HEAD', redirect: 'manual', headers: { 'user-agent': 'Glowline' }, signal: AbortSignal.timeout(8000) });
+  const r = await fetch(SEITE, { method: 'HEAD', redirect: 'manual', headers: { 'user-agent': 'EverThink' }, signal: AbortSignal.timeout(8000) });
   const m = /\/tag\/(v?\d+\.\d+\.\d+)$/.exec(r.headers.get('location') || '');
   if (!m || m[1] === blickTag) return;
   if (!neuer(m[1], d.version)) { blickTag = m[1]; return; }
@@ -53,7 +53,7 @@ function aufraeumen() {
   let weg = 0;
   try {
     for (const f of fs.readdirSync(d.ordner)) {
-      const m = /^Glowline-(?:Link-)?Setup-(\d+\.\d+\.\d+)\.exe(\.part)?$/.exec(f);
+      const m = /^(?:EverThink|Glowline)-(?:Link-)?Setup-(\d+\.\d+\.\d+)\.exe(\.part)?$/.exec(f);
       if (!m || (!m[2] && neuer(m[1], d.version))) continue;
       try { fs.rmSync(path.join(d.ordner, f), { force: true }); weg++; } catch {}
     }
@@ -93,16 +93,22 @@ function gleichInstallieren() {
   versuch();
 }
 
+// Beide Produktnamen akzeptieren, aber nie App und Link verwechseln.
+function passt(name, link) {
+  const m = /^(?:EverThink|Glowline)-(Link-)?Setup-\d+\.\d+\.\d+\.exe$/.exec(name);
+  return !!m && !!m[1] === !!link;
+}
+
 async function pruefen() {
   st.fehler = null;
   const url = (d.test && process.env.GLOWLINE_TEST_UPDATE) ? process.env.GLOWLINE_TEST_UPDATE + '/latest' : API;
-  const r = await fetch(url, { headers: { 'user-agent': 'Glowline', accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
+  const r = await fetch(url, { headers: { 'user-agent': 'EverThink', accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error('Could not check for updates (HTTP ' + r.status + ')');
   const j = await r.json();
   st.geprueft = Date.now();
   const tag = String(j.tag_name || '');
-  const name = new RegExp('^' + (d.link ? 'Glowline-Link-Setup-' : 'Glowline-Setup-') + '\\d+\\.\\d+\\.\\d+\\.exe$');
-  const a = (j.assets || []).find((x) => name.test(x.name));
+  const kandidaten = (j.assets || []).filter((x) => passt(x.name, d.link));
+  const a = kandidaten.find((x) => x.name.startsWith('EverThink-')) || kandidaten[0];
   if (!/^v?\d+\.\d+\.\d+$/.test(tag) || !a || !neuer(tag, d.version)) { st.neu = null; melde(); return stand(); }
   if (!st.neu || st.neu !== tag.replace(/^v/, '')) { st.bereit = false; st.geladen = 0; }
   st.neu = tag.replace(/^v/, '');
@@ -124,7 +130,7 @@ async function notizen() {
   if (d.test && !process.env.GLOWLINE_TEST_UPDATE) return (eigene = { version: v, punkte: punkte(BEISPIEL), link: '' });
   const url = d.test ? process.env.GLOWLINE_TEST_UPDATE + '/tags/v' + v : API.replace(/\/latest$/, '/tags/v' + v);
   try {
-    const r = await fetch(url, { headers: { 'user-agent': 'Glowline', accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
+    const r = await fetch(url, { headers: { 'user-agent': 'EverThink', accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
     if (!r.ok) return { version: v, punkte: [], fehler: r.status === 404 ? 'No release notes for this version' : 'Could not load (HTTP ' + r.status + ')' };
     const j = await r.json();
     return (eigene = { version: v, punkte: punkte(j.body), link: String(j.html_url || ''), datum: j.published_at || null });
@@ -142,7 +148,7 @@ function punkte(text) {
   let akt = null;
   for (const roh of z) {
     const x = roh.trim();
-    if (/^### /.test(x) || (/^## /.test(x) && !/^## Glowline \d/i.test(x))) {
+    if (/^### /.test(x) || (/^## /.test(x) && !/^## (?:EverThink|Glowline) \d/i.test(x))) {
       const t = sauber(x.replace(/^#+ */, ''));
       akt = /^(tests?|downloads?|testing)$/i.test(t) ? null : { t, p: [] };
       if (akt) teile.push(akt);
@@ -178,7 +184,7 @@ async function laden() {
     datei = ziel;
     st.bereit = true;
     // alte Installer im Update-Ordner wegraeumen
-    for (const f of fs.readdirSync(d.ordner)) if (f !== asset.name && /^Glowline-(Link-)?Setup-[\d.]+\.exe(\.part)?$/.test(f)) fs.rmSync(path.join(d.ordner, f), { force: true });
+    for (const f of fs.readdirSync(d.ordner)) if (f !== asset.name && /^(?:EverThink|Glowline)-(Link-)?Setup-[\d.]+\.exe(\.part)?$/.test(f)) fs.rmSync(path.join(d.ordner, f), { force: true });
   } catch (e) {
     st.fehler = ac.signal.aborted ? null : String((e && e.message) || e).slice(0, 200);
   }
@@ -216,4 +222,4 @@ function beimBeenden() {
   if (['auto', 'sofort', 'fragen'].includes(modus()) && st.bereit) installieren(false);
 }
 
-module.exports = { notizen, init, stand, pruefen, laden, abbrechen, jetzt, beimBeenden, neuer, aufraeumen, punkte, automatisch };
+module.exports = { passt, notizen, init, stand, pruefen, laden, abbrechen, jetzt, beimBeenden, neuer, aufraeumen, punkte, automatisch };

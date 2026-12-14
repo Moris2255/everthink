@@ -1,6 +1,6 @@
 // Downloads-Tab: alles, was gerade laedt, an einem Ort – Modelle, Express-Einrichtung, Studio, Installer
 const installerLauf = new Map(); // id -> letzter Stand aus main.js
-const INSTALLER_NAME = { ollama: 'Ollama installer', lmstudio: 'LM Studio installer', update: 'Glowline update' };
+const INSTALLER_NAME = { ollama: 'Ollama installer', lmstudio: 'LM Studio installer', update: 'EverThink update' };
 window.api.onInstaller((s) => { installerLauf.set(s.id, s); dlAktualisieren(); });
 
 function alleDownloads() {
