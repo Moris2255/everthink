@@ -70,7 +70,7 @@ function zeichneAgentMenue() {
   amMenue.append(tools);
 
   // Modell
-  amMenue.append(elem('div', 'm-gruppe', 'Model'));
+  amMenue.append(elem('div', 'm-gruppe am-auswahl', 'Model'));
   if (amOhneModell(am.tool)) {
     amMenue.append(elem('div', 'am-hinweis', am.tool === 'shell' ? 'PowerShell needs no model.' : `${WERKZEUG_NAME[am.tool]} uses your ${KONTO[am.tool]} and picks its models itself.`));
   } else {
@@ -120,12 +120,28 @@ function zeichneAgentMenue() {
   los.addEventListener('click', starteAgentenAusMenue);
   fuss.append(zahl, elem('span', 'platz'), los);
   amMenue.append(fuss);
+  amStartPruefen();
   if (am.anzahl > 1 && !amOhneModell(am.tool) && am.model && !istWolkeId(am.model)) {
     amMenue.append(elem('div', 'am-hinweis klein', 'Agents on the same local model share it – they answer at the same time only if Ollama or LM Studio runs several requests in parallel.'));
   }
 }
 
+function amStartPruefen() {
+  const los = amMenue.querySelector('.am-los');
+  if (!los || amOhneModell(am.tool)) return true;
+  const auto = am.tool === 'glowline' && !am.model;
+  const m = liste && alleModelle().find((x) => x.id === am.model);
+  const ok = auto || (am.model === 'kette,auto' ? ['cloud-lokal', 'nur-cloud'].includes(cfg.kette?.modus) : !!(m && (!m.stern || m.da)));
+  const grund = !liste ? 'Loading…' : m?.stern && !m.da ? 'Not installed · Pick another model'
+    : am.model === 'kette,auto' ? 'Enable Cloud chain in Accounts' : 'Pick a model';
+  const anzeige = amMenue.querySelector('.am-auswahl');
+  anzeige.textContent = 'Model · ' + (ok ? auto ? 'Auto' : modellAnzeige(am.model) : grund);
+  los.disabled = !ok;
+  return ok;
+}
+
 function zeichneAgentModelle() {
+  amStartPruefen();
   const box = amMenue.querySelector('.am-modelle');
   if (!box) return;
   box.innerHTML = '';
@@ -138,7 +154,7 @@ function zeichneAgentModelle() {
   }
   if (am.seite === 'wolke') {
     const k = elem('button', 'am-modell' + (am.model === 'kette,auto' ? ' an' : ''));
-    k.append(elem('span', 'm-name', 'Cloud chain'), elem('span', 'm-info', 'free cloud models, one after another'));
+    k.append(elem('span', 'm-name', 'Cloud chain'), elem('span', 'm-info', 'Providers in Accounts'));
     k.addEventListener('click', () => { am.model = 'kette,auto'; zeichneAgentModelle(); });
     box.append(k);
   }
@@ -146,6 +162,7 @@ function zeichneAgentModelle() {
   for (const m of l.slice(0, am.suche ? 300 : 80)) {
     const b = elem('button', 'am-modell' + (m.id === am.model ? ' an' : ''));
     b.title = m.id;
+    b.disabled = !!m.stern && !m.da;
     const an = anzeigeName(m.name);
     const name = elem('span', 'm-name', m.wolke ? m.name : an.name);
     if (fav().includes(m.id)) name.prepend(elem('span', 'am-stern', '★ '));
@@ -162,12 +179,12 @@ function zeichneAgentModelle() {
       b.addEventListener('click', () => { schliesseMenues(); oeffneBib('konten'); });
       z.append(b);
       box.append(z);
-    } else box.append(elem('div', 'm-leer', am.suche ? 'No match.' : am.seite === 'lokal' ? 'No local models yet – get some under ⚙ Settings → Download.' : 'No models.'));
+    } else box.append(elem('div', 'm-leer', am.suche ? 'No match.' : am.seite === 'lokal' ? 'No local models yet – get some under ⚙ Settings → Find models.' : 'No models.'));
   }
 }
 
 async function starteAgentenAusMenue() {
-  if (!amOhneModell(am.tool) && am.tool !== 'glowline' && !am.model) { hinweis('Pick a model first'); return; }
+  if (!amStartPruefen()) return;
   const o = { tool: am.tool, model: amOhneModell(am.tool) ? null : am.model, cwd: am.cwd };
   const n = am.anzahl;
   schliesseMenues();

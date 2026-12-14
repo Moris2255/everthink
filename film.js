@@ -109,7 +109,7 @@ async function planen(o) {
   if (!thema) throw new Error('Describe what the film is about');
   let modell = String(o.modell || '');
   if (!modell && d.rollen) { const r = await d.rollen().catch(() => null); modell = (r && ((r.denker && r.denker.id) || (r.schnell && r.schnell.id))) || ''; }
-  if (!modell && !(d.test && process.env.GLOWLINE_TEST_FILM_ANTWORT)) throw new Error('Pick a chat model first (bottom right)');
+  if (!modell && !(d.test && process.env.GLOWLINE_TEST_FILM_ANTWORT)) throw new Error('Choose a chat model first');
   const ac = new AbortController();
   const uhr = setTimeout(() => ac.abort(), 300000);
   if (o.signal) o.signal.addEventListener('abort', () => ac.abort(), { once: true });

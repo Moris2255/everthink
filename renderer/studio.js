@@ -258,15 +258,35 @@ function handyFenster(r) {
   document.body.appendChild(hg);
 }
 
+function besserGrund(f) {
+  if (studioRechnet()) return 'Wait for the current job to finish';
+  if (!f.prompt.trim()) return 'Type your idea first';
+  if (!chatModell()) return 'Choose a chat model first';
+  return '';
+}
 function zeichneKnopfStudio() {
   const k = $('#studio-los');
-  if (!k) return;
+  if (!k || sz.bereich === 'film') return;
   const b = sz.bereich, f = sz.felder[b], m = aktivesModell(b);
   let grund = '';
   if (!m || !m.da) grund = m && m.wolke ? 'Add your Higgsfield API key first (Models → Accounts)' : 'Download the model first';
   else if ((b === 'bild' || b === 'video' || b === 'stimme') && !f.prompt.trim()) grund = b === 'stimme' ? 'Type a text first' : 'Write a prompt first';
   else if (b === 'upscale' && !f.bild) grund = 'Pick an image or video first';
   else if (b === 'stimme' && f.probe && !f.erlaubt) grund = 'Confirm the voice permission first';
+  const verbessern = $('#studio-reihe .s-besser');
+  if (verbessern) {
+    const warum = besserGrund(f);
+    verbessern.disabled = !!sz.verbessern || !!warum;
+    verbessern.title = warum || 'Use your chat model to improve the prompt';
+    const hinweis = $('#studio-hilfe');
+    hinweis.textContent = f.promptFehler || (warum && f.prompt.trim() ? warum : '');
+    if (f.prompt.trim() && !chatModell() && !studioRechnet()) {
+      const wahl = elem('button', 'kreis klein text', 'Choose a chat model');
+      wahl.addEventListener('click', modellFenster);
+      hinweis.replaceChildren(wahl);
+    }
+    hinweis.classList.toggle('versteckt', !hinweis.textContent);
+  } else $('#studio-hilfe').classList.add('versteckt');
   k.disabled = !!grund;
   k.title = grund || (k.dataset.text || 'Start') + (m && m.wolke ? ' (paid)' : '') + (b === 'upscale' ? '' : ' (Enter)');
   const n = $('#studio-nacht');
@@ -315,10 +335,9 @@ function starte() {
 // nur Auftraege auf der eigenen Grafikkarte zaehlen (Cloud-Videos laufen bei Higgsfield)
 const studioRechnet = () => [...sz.auftraege.values()].some((a) => !a.fertig && !a.wolke);
 function verbessere(modus, f) {
-  if (studioRechnet()) { hinweis('Available when the current job is done'); return; }
+  if (besserGrund(f)) return zeichneKnopfStudio();
+  f.promptFehler = '';
   const model = chatModell();
-  if (!model) { hinweis('Pick a chat model first (bottom right)'); return; }
-  if (!f.prompt.trim()) { hinweis('Type your idea first'); return; }
   const id = 'studio' + ++sz.nr;
   sz.verbessern = { id, f, modus, text: '' };
   window.api.chat({ id, model, system: MODI[modus].system, nachrichten: [{ role: 'user', content: f.prompt.trim() }] });
@@ -330,7 +349,7 @@ window.api.onChat((p) => {
   if (p.text != null) v.text = p.text;
   if (!p.fertig) return;
   sz.verbessern = null;
-  if (p.fehler) hinweis(p.fehler === 'stopped' ? 'Stopped' : fehlerText(p.fehler));
+  if (p.fehler) v.f.promptFehler = p.fehler === 'stopped' ? 'Stopped' : fehlerText(p.fehler);
   else {
     const bloecke = [...v.text.matchAll(/```[^\n`]*\n?([\s\S]*?)```/g)].map((m) => m[1].trim());
     const neu = ersterCode(v.text) || v.text.trim();
@@ -523,7 +542,7 @@ function aktualisiereLauf() {
 // ----- Eingabe -----
 const studioText = $('#studio-text');
 function textGroesse() { studioText.style.height = 'auto'; studioText.style.height = Math.min(200, studioText.scrollHeight) + 'px'; }
-studioText.addEventListener('input', () => { const f = sz.felder[sz.bereich]; if (sz.bereich !== 'upscale') f.prompt = studioText.value; textGroesse(); zeichneKnopfStudio(); });
+studioText.addEventListener('input', () => { const f = sz.felder[sz.bereich]; if (sz.bereich !== 'upscale') f.prompt = studioText.value; f.promptFehler = ''; textGroesse(); zeichneKnopfStudio(); });
 studioText.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); starte(); } });
 // Dateien in die Eingabe oder auf die Wand ziehen
 for (const z of [$('#studio-eingabe'), $('#studio-wand')]) {
@@ -737,9 +756,6 @@ function zeichneReihe(offen) {
     const v = elem('button', 'kreis klein text s-besser');
     v.innerHTML = svgVon(SVG.funken);
     v.append(elem('span', null, sz.verbessern ? 'Improving…' : b === 'stimme' ? 'Write script' : 'Improve'));
-    // waehrend Studio rechnet, wuerde das Sprachmodell die Grafikkarte mitbenutzen
-    v.title = studioRechnet() ? 'Available when the current job is done' : 'Your chat model turns your idea into a strong prompt';
-    v.disabled = !!sz.verbessern || studioRechnet();
     v.addEventListener('click', () => verbessere(b, f));
     r.appendChild(v);
     if (typeof micKnopf === 'function') r.appendChild(micKnopf('studio', 'kreis klein'));

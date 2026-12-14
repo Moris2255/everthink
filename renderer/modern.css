@@ -1,6 +1,6 @@
 /* ========== Design "Modern" ==========
    Erzeugt von build/modern-block.js – NICHT von Hand ändern.
-   Hand-Teile: build/modern/*.css · Raster: 651 Regeln aus style.css auf das Größen-System gerundet.
+   Hand-Teile: build/modern/*.css · Raster: 652 Regeln aus style.css auf das Größen-System gerundet.
    Schrift 11/13/15/20/28 · Ecken 8/12/16/Pille · Abstände 2/4/8/12/16/24/32 */
 
 /* ---------- 0-system.css ---------- */
@@ -688,6 +688,7 @@ html.modern .stats-reset { padding: 0 12px; border-radius: 999px; font: 500 13px
 html.modern .ek-orbit { padding: 0; border-radius: 999px; }
 html.modern .ek-orbit.start::after { border-radius: 999px; }
 html.modern .ek-orbit-info { font: 500 11px/14px var(--sans); }
+html.modern .cw-orbit-info { gap: 4px; font-size: 13px; }
 
 /* ---------- Bedienelemente (aus den Listen in bedien-block.js) ---------- */
 /* 1 Klick-Knopf: Pille 36, weich gefüllt · Hauptaktion creme · Gefahr rot getönt */
@@ -874,7 +875,7 @@ html.modern .vl-zeile b { font: 500 var(--s-2) var(--sans); }
 html.modern .vl-zeile span { font: var(--s-1) var(--sans); }
 
 /* Agents nebeneinander: runde Felder, Kopf ohne Strich */
-html.modern .raster.mehrere .ag-feld { border-radius: var(--r-l); border-color: var(--linie); }
+html.modern .raster.mehrere .ag-feld { border-radius: var(--r-l); }
 html.modern .raster.mehrere .agent-kopf { height: var(--h-m); padding: 0 var(--a-2) 0 var(--a-3); gap: var(--a-2); border-bottom-color: #ffffff0d; font: 500 var(--s-2) var(--sans); }
 html.modern .sa-kopf { gap: var(--a-2); padding: var(--a-2) var(--a-3); background: transparent; border-bottom-color: #ffffff0d; font: 500 var(--s-2) var(--sans); }
 
@@ -889,7 +890,7 @@ html.modern #update-pop { border-radius: var(--r-l); }
 
 /* Heatmap: abgerundete Quadrate statt Kreise, Kachel statt Rahmen */
 html.modern .stats-heat-box { border: 0; border-radius: var(--r-l); background: #1f1f21; padding: var(--a-4); }
-html.modern .stats-heat { gap: var(--a-1); }
+html.modern .stats-monate { margin-left: 28px; }
 html.modern :is(.stats-heat i, .stats-legende i) { border-radius: 4px; background: #2c2c2e; }
 html.modern .stats-heat i.leer { background: transparent; }
 html.modern .stats-heat-box i.s1 { background: color-mix(in srgb, var(--creme) 22%, #2c2c2e); }
@@ -1148,6 +1149,7 @@ html.modern #bib-apps-inhalt .app-karte {
 html.modern #bib-apps-inhalt .app-karte + .app-karte::before { content: ''; position: absolute; left: 60px; right: 0; top: 0; height: 1px; background: var(--e-linie); }
 html.modern #bib-apps-inhalt .app-ikon { grid-area: i; }
 html.modern #bib-apps-inhalt .app-karte-kopf { grid-area: k; align-self: end; display: flex; align-items: center; gap: var(--a-2); min-width: 0; }
+html.modern #bib-apps-inhalt .app-karte-kopf .app-marke { margin-left: 0; }
 html.modern #bib-apps-inhalt .app-karte-kopf b { font: 500 var(--s-3) var(--sans); }
 html.modern #bib-apps-inhalt .app-karte p { grid-area: p; align-self: start; font-size: var(--s-1); color: var(--leise); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
 html.modern #bib-apps-inhalt .app-karte > small { display: none; }
@@ -1329,7 +1331,7 @@ html.modern #m-kette :is(.mk-anbieter, .mk-leise) { font: 400 var(--s-1)/16px va
 html.modern #m-kette .mk-anbieter::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--sehrleise); vertical-align: 1px; }
 html.modern #m-kette .mk-anbieter.an::before { background: #5fd28a; }
 html.modern #m-kette .mk-anbieter.pause::before { background: #e0b060; }
-html.modern #m-kette .mk-mehr { grid-area: k; display: none; width: var(--h-s); height: var(--h-s); padding: 0; border: 0; border-radius: var(--r-pille); background: #3a3a3c; color: var(--weiss); font-size: var(--s-2); }
+html.modern #m-kette .mk-mehr { grid-area: k; display: inline-flex; align-items: center; justify-content: center; width: var(--h-s); height: var(--h-s); padding: 0; border: 0; border-radius: var(--r-pille); background: #3a3a3c; color: var(--weiss); font-size: var(--s-2); }
 html.modern #m-kette .mk-zeile:hover .mk-mehr { display: inline-flex; align-items: center; justify-content: center; }
 html.modern #m-kette .mk-zeile:hover::after { display: none; }
 /* Fuss: Text mittig, ohne Symbol */

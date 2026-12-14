@@ -84,7 +84,7 @@ html.modern #m-kette :is(.mk-anbieter, .mk-leise) { font: 400 var(--s-1)/16px va
 html.modern #m-kette .mk-anbieter::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--sehrleise); vertical-align: 1px; }
 html.modern #m-kette .mk-anbieter.an::before { background: #5fd28a; }
 html.modern #m-kette .mk-anbieter.pause::before { background: #e0b060; }
-html.modern #m-kette .mk-mehr { grid-area: k; display: none; width: var(--h-s); height: var(--h-s); padding: 0; border: 0; border-radius: var(--r-pille); background: #3a3a3c; color: var(--weiss); font-size: var(--s-2); }
+html.modern #m-kette .mk-mehr { grid-area: k; display: inline-flex; align-items: center; justify-content: center; width: var(--h-s); height: var(--h-s); padding: 0; border: 0; border-radius: var(--r-pille); background: #3a3a3c; color: var(--weiss); font-size: var(--s-2); }
 html.modern #m-kette .mk-zeile:hover .mk-mehr { display: inline-flex; align-items: center; justify-content: center; }
 html.modern #m-kette .mk-zeile:hover::after { display: none; }
 /* Fuss: Text mittig, ohne Symbol */

@@ -75,7 +75,8 @@ async function zeichneStats() {
   if (!box) return;
   const s = await window.api.statistik().catch(() => null);
   box.replaceChildren();
-  if (!s) return;
+  if (!s) return leer(box, 'Could not load statistics.');
+  box.appendChild(seitenKopf('Stats', 'Local model usage and Studio activity.'));
   // echte Tage fuer die Gesamtzahlen (die Startwerte kommen dort als Summe dazu) – Heatmap, Serien und Modelle
   // zeigen zusaetzlich die aus den Startwerten erfundene Vorgeschichte (Tage vor dem ersten echten Tag)
   const echt = s.tage || {};
@@ -104,7 +105,8 @@ async function zeichneStats() {
   karte('Favourite model', top[0] ? statNameText(top[0][0]) : '–', top[0] ? statZahl(top[0][1]) + ' tokens' : 'nothing yet', 'text');
   const mz = medienZaehler();
   karte('Made in Studio', statZahl((mz.bild || 0) + medien('upscale')) + ' images', `${Math.round(mz.videoSek || 0)} s video · ${statZahl(medien('stimme'))} voice`);
-  box.appendChild(karten);
+  const studioKarte = karten.lastElementChild;
+  box.append(karten, studioKarte);
 
   // Heatmap: 53 Wochen, Spalten = Wochen (Mo oben), Farbe nach Tokens des Tages
   box.appendChild(elem('div', 'stats-titel', 'Activity – last 12 months'));
@@ -143,7 +145,12 @@ async function zeichneStats() {
   hb.appendChild(leg);
   box.appendChild(hb);
   // Kaestchen so gross, dass die 53 Wochen die Breite fuellen
-  const groesse = () => { const z = Math.max(10, Math.min(24, Math.floor((hb.clientWidth - 64) / woche) - 3)); hb.style.setProperty('--z', z + 'px'); hb.scrollLeft = hb.scrollWidth; };
+  const groesse = () => {
+    const abstand = parseFloat(getComputedStyle(heat).columnGap) || 0;
+    const z = Math.max(8, Math.min(24, Math.floor((hb.clientWidth - 68) / woche) - abstand));
+    hb.style.setProperty('--z', z + 'px');
+    hb.scrollLeft = hb.scrollWidth;
+  };
   setTimeout(groesse, 0);
   new ResizeObserver(() => requestAnimationFrame(groesse)).observe(hb);
 
@@ -207,6 +214,6 @@ async function zeichneStats() {
     }
     box.appendChild(l);
   }
-  box.appendChild(elem('p', 'stats-hinweis', 'Counts everything your local models answer in EverThink (Claude Code, Codex, OpenCode, Cowork, your apps …) and what the Studio makes. Cloud models aren’t counted – they cost money. Everything stays on this PC.'
+  box.appendChild(elem('p', 'stats-hinweis', 'Counts everything your local models answer in EverThink (Claude Code, Codex, OpenCode, Cowork, your apps …) and what the Studio makes. Cloud requests are excluded. Stats are stored on this PC.'
     + (Object.keys(echt).length <= 2 && !Object.keys(s.erfunden || {}).length ? ' The daily activity is recorded from version 5.0 on, so the map fills up from today.' : '')));
 }

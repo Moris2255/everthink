@@ -64,7 +64,7 @@ const STANDARD = {
   obsidian: 'auto', // Obsidian-Vault fuer Cowork und die Agenten: auto (der zuletzt offene) | aus | Ordnerpfad
   ohneDenken: [], // Modelle ohne "Denken"-Unterstuetzung
   favoriten: [], // Modell-IDs fuer das kleine Modellmenue
-  downloadZiel: 'ollama', // wohin Hugging-Face-Downloads gehen: ollama | lmstudio
+  downloadZiel: '', // wohin Hugging-Face-Downloads gehen: ollama | lmstudio
   lmstudioModelsDir: '', // leer = Standardordner von LM Studio
   fontSize: 14,
   // Vergleichsmodell fuer die Anzeige "Saved" (USD pro Mio. Tokens), in der App per Klick auf "Saved" waehlbar
@@ -182,7 +182,7 @@ async function modellListe(mitWolke) {
   const k = cfg.kette || {};
   if (mitWolke && k.modus && k.modus !== 'aus') {
     aus.wolke = { kette: { name: 'Cloud chain', verbunden: true, kette: true, models: [{ id: 'kette,auto', name: 'Cloud chain', model: 'auto', wolke: true, kette: true,
-      info: k.modus === 'nur-cloud' ? 'free cloud models, one after another' : 'free cloud models, then local' }] }, ...aus.wolke };
+      info: k.modus === 'nur-cloud' ? 'cloud providers in order' : 'cloud providers, then local' }] }, ...aus.wolke };
   }
   return aus;
 }
@@ -441,7 +441,7 @@ async function chatSenden({ id, model: modellId, system, nachrichten, medien, an
       const rolle = bild ? 'sehen' : datei ? 'coder' : autoChat.ROLLEN.includes(vorgabeRolle) ? vorgabeRolle : autoChat.rolleFuer(frageText, vorigeRolle);
       autoRolle = rolle;
       if (bild && !rollen.sehen.id) {
-        melde({ rolle, text: 'To look at images, Auto needs a vision model – download one under Models → Download (e.g. qwen3-vl or llama3.2-vision), or pick one for “Vision” under Models → Cowork.', fertig: true });
+        melde({ rolle, text: 'To look at images, Auto needs a vision model – download one under Models → Find models (e.g. qwen3-vl or llama3.2-vision), or pick one for “Vision” under Models → Cowork.', fertig: true });
         return;
       }
       modellId = rollen[rolle].id || modellId;
@@ -640,6 +640,10 @@ async function nurEinModell(backend, model) {
 
 async function modellLaden(id, laden) {
   const { backend, model } = teileModell(id);
+  if (sterne.ist(id) && !backend) {
+    if (!laden || LINK_APP || process.env.GLOWLINE_TEST) return 'Model unavailable on this PC';
+    return await sterne.installiereFehlende(id.split(',')[1]) || 'ok';
+  }
   if (istWolke(backend) || backend === 'kette') return 'ok';
   if (backend === 'lmstudio') {
     if (!laden) { lmKontext.delete(model); lmGeprueft.delete(model); return lms(['unload', model]); }
@@ -937,7 +941,7 @@ async function baueBefehl(tool, modellId, tab, aufgabe, fortsetzen) {
     }[tool];
     if (passt && !passt.includes(backend)) {
       const wo = wolke.nurWerkzeug ? WERKZEUG[wolke.nurWerkzeug] : wolke.format === 'openai' ? 'OpenCode, Qwen Code or Chat' : 'OpenCode or Chat';
-      return meldung(env, [`${wolke.name} models work in ${wo}, not in ${WERKZEUG[tool]}.`, 'Pick another model (bottom right) or switch the tool.']);
+      return meldung(env, [`${wolke.name} models work in ${wo}, not in ${WERKZEUG[tool]}.`, 'Pick another model from the model menu or switch the tool.']);
     }
   }
 
@@ -1875,7 +1879,7 @@ ipcMain.handle('nacht:zeiten', (_e, s, e) => nacht.zeiten(s, e));
 ipcMain.handle('nacht:jetzt', () => nacht.jetztStarten());
 ipcMain.handle('nacht:stopp', () => nacht.stoppen());
 ipcMain.handle('update:stand', () => update.stand());
-ipcMain.handle('update:pruefen', () => update.pruefen().catch((e) => ({ ...update.stand(), fehler: String((e && e.message) || e) })));
+ipcMain.handle('update:pruefen', () => update.pruefen().catch(() => update.stand()));
 ipcMain.handle('update:jetzt', () => update.jetzt());
 ipcMain.handle('update:laden', () => update.laden());
 ipcMain.on('installer:abbrechen', (_e, id) => { if (id === 'update') return update.abbrechen(); const s = installer.get(id); if (s && s.ac) s.ac.abort(); });
@@ -2673,10 +2677,14 @@ async function testLauf(ordner) {
         o.breite = Math.round($('#kontext-pop').getBoundingClientRect().width); o.alteReihen = [...document.querySelectorAll('#kontext-pop > .kp-reihe')].some((r) => r.offsetWidth);
         sp[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await w(300); o.ctx = cfg.lmKontext;
         const sp2 = [...document.querySelectorAll('#kp-karten .ek-spur')][1]; sp2.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await w(300); o.ac = cfg.autocompact;
-        o.acTitel = document.querySelectorAll('#kp-karten .ek-titel')[1].textContent; schliesseMenues();
+        o.acTitel = document.querySelectorAll('#kp-karten .ek-titel')[1].textContent;
+        cfg.lmKontext = '32768';
+        o.klein = ['max','80'].every((w) => { acZeichne(w); return $('#kp-w-ac').textContent === 'Managed by Claude Code'; });
+        cfg.lmKontext = o.ctx; acZeichne(); schliesseMenues();
+        o.preis = bezahltAktiv({anbieter:[{an:true,gratis:false}]}) && !bezahltAktiv({anbieter:[{an:false,gratis:false}]});
         const alt = liste; liste = null; cfg.startMit = 'cowork'; try { startAnsicht(); o.start = ansicht; } catch (x) { o.start = 'fehler ' + x.message; } liste = alt; cfg.startMit = ''; zeigeTerminal();
         return JSON.stringify(o); })()`));
-      const ok = e.spuren === 2 && e.breite === 236 && !e.alteReihen && e.ctx === '98304' && e.ac === '80' && /^80 %/.test(e.acTitel) && e.start === 'chat';
+      const ok = e.klein && e.preis && e.spuren === 2 && e.breite === 236 && !e.alteReihen && e.ctx === '98304' && e.ac === '80' && /^80 %/.test(e.acTitel) && e.start === 'chat';
       console.log('KARTEN', ok ? 'ok' : 'FEHLT', JSON.stringify(e));
       // Modell-Fenster im selben Karten-Look: Cloud-Seite mit der Kette als Zeile, Haken nur einmal
       await js(`modellFenster(); 1`); await warte(1500); await js(`mSeite = 'wolke'; zeichneFavoriten(); 1`); await warte(800); await bild('karten-modelle-cloud');
@@ -3864,7 +3872,7 @@ async function testLauf(ordner) {
       if (process.env.GLOWLINE_TEST_WELLE) { await js(`$('#kp-ultra').classList.remove('an'); 1`); await warte(500); for (let i = 0; i < 10; i++) { await js(`$('#kp-ultra').classList.remove('an'); ultraPixel(${[0.03, 0.07, 0.12, 0.18, 0.26, 0.35, 0.45, 0.56, 0.7, 0.85][i]}); 1`); await warte(60); await bild('c2-welle' + i); } await js(`$('#kp-ultra .kp-pixel').replaceChildren(); $('#kp-ultra').classList.add('an'); 1`); }
       await warte(1100);
       const u = JSON.parse(await js(`JSON.stringify({ an: $('#kp-ultra').classList.contains('an'), amb: $('#kp-eff-regler').classList.contains('amb'), effW: $('#kp-w-eff').textContent,
-        farbe: document.documentElement.classList.contains('modern') ? getComputedStyle($('#ultra-chip')).backgroundColor : getComputedStyle($('#kp-ultra')).backgroundColor, weiss: getComputedStyle($('#ultra-chip')).backgroundColor === getComputedStyle($('#einst-chip svg') || document.body).color || /255, 255, 255|24[0-9], 24[0-9], 24[0-9]/.test(getComputedStyle($('#ultra-chip')).backgroundColor), ohneTippen: typeof effLive === 'undefined', modern: document.documentElement.classList.contains('modern'), spur: document.documentElement.classList.contains('modern') ? getComputedStyle($('#kp-eff')).getPropertyValue('--fuell').trim() === '#fff' : getComputedStyle($('#kp-eff')).backgroundImage.includes('245, 184, 61'), rand: $('#kontext-pop').classList.contains('ultra'), mini: !!$('#effort-wert .blitz') })`));
+        farbe: document.documentElement.classList.contains('modern') ? getComputedStyle($('#ultra-chip')).backgroundColor : getComputedStyle($('#kp-ultra')).backgroundColor, weiss: getComputedStyle($('#ultra-chip')).backgroundColor === getComputedStyle($('#einst-chip svg') || document.body).color || /255, 255, 255|24[0-9], 24[0-9], 24[0-9]/.test(getComputedStyle($('#ultra-chip')).backgroundColor), ohneTippen: typeof effLive === 'undefined', modern: document.documentElement.classList.contains('modern'), spur: document.documentElement.classList.contains('modern') ? getComputedStyle($('#kp-eff')).getPropertyValue('--fuell').trim() === (document.documentElement.classList.contains('hell') ? '#050505' : '#fff') : getComputedStyle($('#kp-eff')).backgroundImage.includes('245, 184, 61'), rand: $('#kontext-pop').classList.contains('ultra'), mini: !!$('#effort-wert .blitz') })`));
       const ultraOk = pixel > 200 && !await js(`!!document.querySelector('#ultra-chip .kp-pixel canvas, #kp-ultra .kp-pixel canvas')`) && cfg.ultracode === true && u.an && u.amb && u.effW === 'Ultra' && (u.modern ? u.weiss : u.farbe === 'rgb(245, 184, 61)') /* Modern: Blitz-Kreis wird weiss, Classic-Zeile bleibt bernstein */ && u.ohneTippen /* nichts wird in laufende Tabs getippt */ && u.spur && u.rand && u.mini;
       await bild('c2-ultra');
       // Startoptionen fuer Claude Code (Fenster 256k, Ausgabe 32k -> wirksam 236k; 80 % von 256k = 204,8k -> 86,8 % von 236k)
@@ -3971,7 +3979,7 @@ async function testLauf(ordner) {
       // echte Verdrahtung: Tab t77 mit Proxy-Zustand (blase), Zustellen ins Fenster abgefangen, erfundener Pruefer
       await js(`window.__oz = []; window.__ozAlt = orbitZustellen; orbitZustellen = (t, x) => (window.__oz.push(t + ' ' + x), true); window.__s = sitzung; sitzung = { tool: 'claude', kennung: 't77', beendet: false, id: null, model: 'ollama,test:1b' }; schliesseMenues(); effortFenster(); 1`);
       await warte(400);
-      const knopf = JSON.parse(await js(`JSON.stringify({ da: !!$('#ek-leiste .ek-orbit'), an: $('#ek-leiste .ek-orbit').classList.contains('an'), h: $('#ek-leiste .ek-orbit').getBoundingClientRect().height, mini: $('#orbit-mini') ? $('#orbit-mini').classList.contains('versteckt') : 'fehlt' })`));
+      const knopf = JSON.parse(await js(`JSON.stringify({ synchron: $('#ek-leiste').textContent.includes('test:1b'), da: !!$('#ek-leiste .ek-orbit'), an: $('#ek-leiste .ek-orbit').classList.contains('an'), h: $('#ek-leiste .ek-orbit').getBoundingClientRect().height, mini: $('#orbit-mini') ? $('#orbit-mini').classList.contains('versteckt') : 'fehlt' })`));
       await bild('orbit-aus');
       await js(`$('#ek-leiste .ek-orbit').click()`); await warte(350);
       const start = JSON.parse(await js(`JSON.stringify({ an: $('#ek-leiste .ek-orbit').classList.contains('an'), start: $('#ek-leiste .ek-orbit').classList.contains('start'), info: ($('#ek-leiste .ek-orbit-info') || {}).textContent, mini: $('#orbit-mini').classList.contains('versteckt') })`));
@@ -4041,7 +4049,16 @@ async function testLauf(ordner) {
         cw.stand = JSON.parse(await js(`JSON.stringify({ sicht: verlauf().map((n) => n.role + ':' + n.content.slice(0, 40)), info: (verlauf().slice(-1)[0] || {}).orbitText, an: !!chat.orbit, lauf: !!chat.orbitLauf, dom: document.querySelectorAll('#chat-verlauf .nachricht').length, zeile: !!document.querySelector('#chat-verlauf .cw-orbit-info') })`));
         cw.zweite = anfragen.length === 2 && anfragen[1].nachrichten.some((m) => /A separate reviewer checked your answer – 5\/10/.test(JSON.stringify(m.content))) && anfragen[1].nachrichten.some((m) => m.role === 'assistant' && /Answer v1/.test(JSON.stringify(m.content)));
         await bild('orbit-cowork-fertig');
-        cw.ok = cw.eintrag && cw.chip && cw.zweite && JSON.stringify(cw.stand.sicht) === '["user:Explain recursion","assistant:Answer v2"]' && cw.stand.info === 'Orbit · 9/10 after 2 rounds' && !cw.stand.an && !cw.stand.lauf && cw.stand.dom === 2 && cw.stand.zeile;
+        cw.zugriff = await js(`(() => {
+          $('#chat-plus').click();
+          const wahl = [...document.querySelectorAll('#chat-plus-menue button')];
+          const ordner = wahl.some((b) => /folder/.test(b.textContent));
+          wahl.find((b) => b.textContent.startsWith('Access'))?.click();
+          const offen = $('#chat-zugriff-menue').offsetWidth > 0;
+          schliesseMenues();
+          return ordner && offen && zugriffVon().z === 'voll';
+        })()`);
+        cw.ok = cw.zugriff && cw.eintrag && cw.chip && cw.zweite && JSON.stringify(cw.stand.sicht) === '["user:Explain recursion","assistant:Answer v2"]' && cw.stand.info === 'Orbit · 9/10 after 2 rounds' && !cw.stand.an && !cw.stand.lauf && cw.stand.dom === 2 && cw.stand.zeile;
         // Stopp-Knopf in Cowork: Antwort wird gestoppt -> Orbit prueft nicht und schickt nichts nach
         {
           const vorher = anfragen.length; pk = 0;
@@ -4087,7 +4104,7 @@ async function testLauf(ordner) {
         chatTest = null; orbitPrueferTest = null;
         await js(`chat.verlaeufe[chat.modus] = []; chat.modus = window.__cwm || chat.modus; zeichneChat(); zeigeTerminal(); 1`);
       }
-      const ok = einmal && stoppOk && cw.ok && fehlerStopp && mondOk && motorOk && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
+      const ok = einmal && stoppOk && cw.ok && fehlerStopp && mondOk && motorOk && knopf.synchron && knopf.da && !knopf.an && Math.round(knopf.h) === 28 && knopf.mini === true && flussOk && einst === 'lokal|Local model,Claude subscription,API key';
       console.log('ORBIT', ok ? 'ok' : 'FEHLT', JSON.stringify({ einmal, enterOk, stoppOk, e1: [e1.s.text, e1.zust.length, e1.fragen.length], e2: [e2.s.text, e2.zust.length], cw, fehlerStopp, d: d.s.text, mond, motorOk, a: { s: a.s, n: a.zust.length, z0: a.zust[0], auf: a.aufgabe }, b: b.s.text, c: c.s.text, knopf, start, runde2, ende, einst }));
     }
     if (was.includes('statsneu')) {

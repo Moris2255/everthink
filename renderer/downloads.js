@@ -63,7 +63,11 @@ function zeichneDlSeite() {
     box.dataset.schluessel = schluessel;
     box.replaceChildren();
     if (!l.length) {
-      leer(box, 'Nothing is downloading right now. Models you download (Models → Download, Cowork, Express setup, Studio) show up here with their progress.');
+      const leerstand = elem('div', 'm-leer lm-start');
+      const suchen = elem('button', 'm-knopf', 'Find models');
+      suchen.addEventListener('click', () => zeigeTab('laden'));
+      leerstand.append(elem('span', null, 'No active downloads.'), suchen);
+      box.appendChild(leerstand);
       return;
     }
     let gruppe = null;

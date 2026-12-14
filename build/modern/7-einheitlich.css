@@ -127,6 +127,7 @@ html.modern #bib-apps-inhalt .app-karte {
 html.modern #bib-apps-inhalt .app-karte + .app-karte::before { content: ''; position: absolute; left: 60px; right: 0; top: 0; height: 1px; background: var(--e-linie); }
 html.modern #bib-apps-inhalt .app-ikon { grid-area: i; }
 html.modern #bib-apps-inhalt .app-karte-kopf { grid-area: k; align-self: end; display: flex; align-items: center; gap: var(--a-2); min-width: 0; }
+html.modern #bib-apps-inhalt .app-karte-kopf .app-marke { margin-left: 0; }
 html.modern #bib-apps-inhalt .app-karte-kopf b { font: 500 var(--s-3) var(--sans); }
 html.modern #bib-apps-inhalt .app-karte p { grid-area: p; align-self: start; font-size: var(--s-1); color: var(--leise); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
 html.modern #bib-apps-inhalt .app-karte > small { display: none; }

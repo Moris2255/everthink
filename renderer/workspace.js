@@ -298,7 +298,13 @@ const PLUS = [
 function zeichnePlus() {
   const m = $('#chat-plus-menue');
   m.innerHTML = '';
-  for (const p of PLUS) {
+  const extra = [];
+  if (!$('#chat').classList.contains('leer')) {
+    extra.push({ t: chat.ordner ? 'Change folder' : 'Choose folder', i: $('#chat-ordner svg').innerHTML, tun: () => $('#chat-ordner').click() });
+    if (chat.ordner) extra.push({ t: 'Use Desktop', i: IKON.zu, tun: () => $('#chat-ordner-weg').click() });
+    extra.push({ t: 'Access · ' + zugriffVon().t, i: zugriffVon().i, tun: () => zeigeZugriff($('#chat-plus')) }, null);
+  }
+  for (const p of [...extra, ...PLUS]) {
     if (!p) { m.appendChild(elem('div', 'm-trenner')); continue; }
     const b = elem('button');
     b.innerHTML = `<svg viewBox="0 0 24 24">${p.i}</svg>`;
@@ -352,8 +358,11 @@ function zeichneZugriff() {
   k.classList.toggle('an', z.z !== 'voll');
 }
 $('#chat-zugriff').addEventListener('mousedown', (e) => e.stopPropagation());
-$('#chat-zugriff').addEventListener('click', () => oeffneWahlMenue($('#chat-zugriff-menue'), $('#chat-zugriff'), () =>
-  zeichneWahlMenue($('#chat-zugriff-menue'), 'What may Cowork do on your PC?', ZUGRIFF, (x) => x === zugriffVon(), (x) => { chat.zugriff = x.z; zeichneZugriff(); hinweis('Cowork: ' + x.t + ' – ' + x.info.toLowerCase()); })));
+$('#chat-zugriff').addEventListener('click', () => zeigeZugriff($('#chat-zugriff')));
+function zeigeZugriff(anker) {
+  oeffneWahlMenue($('#chat-zugriff-menue'), anker, () =>
+  zeichneWahlMenue($('#chat-zugriff-menue'), 'What may Cowork do on your PC?', ZUGRIFF, (x) => x === zugriffVon(), (x) => { chat.zugriff = x.z; zeichneZugriff(); }));
+}
 
 function zeichneModusMenue() {
   const m = $('#chat-modus-menue');
@@ -432,7 +441,7 @@ function setzeChatModell(id) {
     speichereChats();
     zeichneChat();
     hinweis('Cowork now uses ' + modellAnzeige(id) + ' for every message');
-  } else hinweis('Chat model: ' + modellAnzeige(id));
+  } else if (ansicht === 'studio') zeichneKnopfStudio();
   zeichneLeiste();
 }
 
@@ -453,9 +462,7 @@ function zeichneFest() {
   };
   // links: wie Cowork antwortet (Auto/Fast/Code/Think) – klappt ein Menue auf; dazu das Ziel mit ✕
   const modus = modusVon();
-  // "Cowork picks a model for every message" stimmt bei Manual nicht – dann ganz weg
   const fuss = document.querySelector('.chat-fussnote');
-  if (fuss) fuss.style.display = chat.fest ? 'none' : '';
   const mk = kreisKnopf(null, null, 'How Cowork answers – ' + modus.info.toLowerCase());
   mk.id = 'chat-modus';
   mk.classList.add('klein', 'text');
@@ -478,13 +485,21 @@ function zeichneFest() {
   }
   // rechts: das Modell (fest gewaehlt = hell, sonst das zuletzt von Cowork gewaehlte, leiser) – klappt das Modell-Menue auf
   const letzte = [...verlauf()].reverse().find((n) => n.role === 'assistant' && n.modell);
-  const id = chat.fest || (letzte && letzte.modell) || chat.autoModell || '';
+  const ziel = chat.modus === 'auto' ? chat.fest || (chat.rolle && cfg.autoRollen?.[chat.rolle]) : chatModell();
+  const id = ziel || letzte?.modell || chat.autoModell || '';
+  const wolken = [...Object.values(cfg.autoRollen || {}), chatModell()].filter(istWolkeId);
+  const quelle = (wert) => wert === 'kette,auto' ? 'Cloud chain' : BACKEND_NAME[backendVon(wert)] || 'Cloud';
+  const ort = ziel ? (istWolkeId(ziel) ? quelle(ziel) : document.body.classList.contains('link-app') ? 'Paired PC' : 'Local')
+    : wolken.length ? [...new Set(wolken.map(quelle))].join(', ') : '';
+  if (fuss) fuss.textContent = ziel ? ort + ' · ' + modellAnzeige(ziel)
+    : ort ? 'Auto may use cloud providers · ' + ort : 'Auto picks a model for each message';
   const m = $('#chat-modell');
   m.innerHTML = '';
+  if (ort && (istWolkeId(ziel) || !ziel)) m.append(elem('span', 'ek-stufe', (ziel || !ort.includes(', ') ? ort : 'Cloud') + ' · '));
   if (chat.fest) m.append(elem('b', null, (meineModelle().find((x) => x.id === chat.fest && x.name) || {}).name || modellAnzeige(chat.fest)));
   else m.append(elem('span', null, id ? modellAnzeige(id) : 'Automatic'));
   m.append(elem('span', 'ek-stufe', aufwandVon().n));
-  m.title = 'Effort and model – click to change';
+  m.title = (ort ? ort + ' · ' : '') + 'Effort and model – click to change';
   m.insertAdjacentHTML('beforeend', PFEIL_AB);
 }
 
@@ -637,7 +652,7 @@ async function zeichneAutoRollen(neu) {
   for (const rolle of Object.keys(ROLLE_NAME)) {
     const x = r.rollen[rolle] || { id: '', auto: true };
     const e = emp && emp.rollen[rolle];
-    const setze = async (id) => { await window.api.autoSetzen(rolle, id); hinweis(ROLLE_NAME[rolle] + ': ' + (id ? kurzModell(id).n : 'picked automatically')); zeichneAutoRollen(); };
+    const setze = async (id) => { await window.api.autoSetzen(rolle, id); cfg.autoRollen = { ...cfg.autoRollen, [rolle]: id }; zeichneFest(); hinweis(ROLLE_NAME[rolle] + ': ' + (id ? kurzModell(id).n : 'picked automatically')); zeichneAutoRollen(); };
     const knopf = cwWahl(x.id, x.auto ? 'Auto' : null, (k) => {
       const eintraege = [{ text: 'Auto', info: x.auto && x.id ? 'now ' + kurzModell(x.id).n : 'EverThink picks', an: x.auto, ikon: IKON.funkeln, tun: () => setze('') }];
       // Empfehlung fuer diesen PC, die noch fehlt: hier laden (Ollama-Bibliothek)
@@ -1384,7 +1399,7 @@ function sendeChat(vorgabe) {
   const fest = chat.modus === 'auto' ? chat.fest || (vorgabe && vorgabe.modell) || genanntesModell(text) : '';
   const istAuto = chat.modus === 'auto' && !fest;
   const model = fest || chatModell();
-  if (!model && !istAuto) { hinweis('Pick a model first (bottom right)'); return; }
+  if (!model && !istAuto) { $('#chat-modell').textContent = 'Choose a model first'; return; }
   const v = verlauf();
   const mitStudio = mitMedien() && !(vorgabe && vorgabe.ohneStudio);
   const vorher = mitStudio ? letztesMedium() : null;
@@ -1568,6 +1583,7 @@ async function ketteSetzen(patch, text) {
   if (bibOffen() && !$('#bib-konten').classList.contains('versteckt')) zeichneKonten();
   if (!$('#modelle').classList.contains('versteckt')) zeichneKetteMini(true);
 }
+const bezahltAktiv = (k) => !!k?.anbieter?.some((a) => !a.gratis && a.an);
 const ketteModusText = (m) => m === 'aus' ? 'Cloud chain off' : 'Cloud chain on – pick “Cloud chain” as the model';
 // kurzer Status eines Anbieters: [Text, Klasse, Tooltip]
 function ketteStatusVon(a) {
@@ -1586,7 +1602,7 @@ function ketteModusKnoepfe(modus) {
   for (const [v, n] of KETTE_MODI) {
     const b = elem('button', v === modus ? 'an' : '', n);
     b.dataset.modus = v;
-    b.addEventListener('click', (e) => { e.stopPropagation(); if (v !== modus) ketteSetzen({ modus: v }, ketteModusText(v)); });
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (v !== modus) ketteSetzen({ modus: v, letzterModus: v === 'aus' ? modus : v }, ketteModusText(v)); });
     w.appendChild(b);
   }
   return w;
@@ -1596,14 +1612,14 @@ async function zeichneKette(box) {
   if (!k) return;
   ketteStand = k;
   const an = k.modus !== 'aus';
-  { const g = elem('div', 'cw-abschnitt', 'Cloud chain'); g.append(elem('small', null, 'free models, one after another')); box.appendChild(g); }
+  { const g = elem('div', 'cw-abschnitt', 'Cloud chain'); g.append(elem('small', null, bezahltAktiv(k) ? 'Includes paid providers' : 'Free only')); box.appendChild(g); }
   const kopf = elem('div', 'kette-kopf');
   const t = elem('div', 'k-text');
   const ik = elem('div', 'cw-ikon');
   ik.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
-  const u = elem('small', null, 'When one hits its limit, the next one takes over');
+  const u = elem('small', null, 'Each provider tried receives the conversation.');
   u.title = 'When one provider hits its limit, the next one gets the same request with the whole conversation. Pick “Cloud chain” as the model in any tab.';
-  t.append(elem('b', null, 'Free cloud models'), u);
+  t.append(elem('b', null, 'Provider fallback'), u);
   kopf.append(ik, t, ketteModusKnoepfe(k.modus));
   box.appendChild(kopf);
   if (!an) return;
@@ -1699,14 +1715,14 @@ async function zeichneKetteMini(neuHolen) {
   const zeichne = (k) => {
     box.innerHTML = '';
     const modus = (k && k.modus) || (cfg.kette && cfg.kette.modus) || 'aus';
-    const drin = aktuellesModell() === 'kette,auto';
+    const drin = modus !== 'aus' && aktuellesModell() === 'kette,auto';
     const z = elem('div', 'mk-zeile' + (drin ? ' aktuell' : '') + (modus === 'aus' ? ' aus' : ''));
-    z.title = modus === 'aus' ? 'Free cloud models one after another – click to switch on and use it' : 'Use the cloud chain as the model here';
+    z.title = 'Each provider tried receives the conversation.';
     const text = elem('div', 'mk-text');
-    text.appendChild(elem('b', null, 'Cloud chain'));
+    text.appendChild(elem('b', null, bezahltAktiv(k) ? 'Cloud chain · Paid' : 'Cloud chain'));
     const reihe = elem('div', 'mk-reihe');
     const dabei = k ? k.anbieter.filter((a) => a.an) : [];
-    if (modus === 'aus') reihe.appendChild(elem('span', 'mk-leise', 'Free cloud models · click to turn on'));
+    if (modus === 'aus') reihe.appendChild(elem('span', 'mk-leise', 'Off · Click to enable'));
     else {
       for (const a of dabei) {
         const [st, kl, tip] = ketteStatusVon(a);
@@ -1725,7 +1741,10 @@ async function zeichneKetteMini(neuHolen) {
     z.append(elem('span', 'mk-ikon', '☁'), text, zahn); // Art (Cloud → local / Only cloud) stellt man in Settings → Accounts ein
     z.addEventListener('click', async () => {
       if (drin) return;
-      if (modus === 'aus') await ketteSetzen({ modus: 'cloud-lokal' }, ketteModusText('cloud-lokal'));
+      if (modus === 'aus') {
+        const ziel = cfg.kette?.letzterModus === 'nur-cloud' ? 'nur-cloud' : 'cloud-lokal';
+        await ketteSetzen({ modus: ziel }, ketteModusText(ziel));
+      }
       waehleModell('kette,auto');
     });
     box.appendChild(z);

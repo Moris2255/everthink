@@ -567,22 +567,22 @@ function keinModellText() {
   const o = (liste && liste.ollama) || {}, l = (liste && liste.lmstudio) || {};
   const grau = (t) => '\x1b[90m' + t + '\x1b[0m\r\n', gelb = (t) => '\x1b[33m' + t + '\x1b[0m\r\n';
   if (o.online || l.online) {
-    return gelb('No models yet.') + grau(`${o.online ? 'Ollama' : 'LM Studio'} is running but has no models. Click the model button (bottom right) →`)
-      + grau('“All models & downloads” → Download to get one (or Express setup for a ready-made set), then press Enter here.');
+    return gelb('No models yet.') + grau(`${o.online ? 'Ollama' : 'LM Studio'} is running but has no models. Click the model button →`)
+      + grau('“All models & downloads” → Find models to get one (or Express setup for a ready-made set), then press Enter here.');
   }
   if (o.installiert || l.installiert) {
     const name = o.installiert ? 'Ollama' : 'LM Studio';
     return gelb(`${name} is installed but not running.`)
       + grau(name === 'LM Studio'
-        ? 'Click the model button (bottom right) → “All models & downloads” → “Start LM Studio server”, then press Enter here.'
+        ? 'Click the model button → “All models & downloads” → “Start LM Studio server”, then press Enter here.'
         : 'Start Ollama, then press Enter here.');
   }
   return gelb('EverThink needs a local model server, and none is installed.')
-    + grau('Easiest: Models (bottom right) → “All models & downloads” → Express setup installs everything for you.')
+    + grau('Easiest: Model menu → “All models & downloads” → Express setup installs everything for you.')
     + grau('Or install one of these yourself (both are free), start it, then press Enter here:')
     + grau('  • Ollama     https://ollama.com/download')
     + grau('  • LM Studio  https://lmstudio.ai')
-    + grau('PowerShell works without one: pick it in the tool menu (bottom right).');
+    + grau('PowerShell works without one: pick it in the tool menu.');
 }
 
 // Erstes geladenes Modell, sonst das erste verfuegbare
@@ -712,7 +712,7 @@ function acZeichne(w = acWert()) {
   stufenZeichne($('#kp-ac'), $('#kp-ac-stufen'), ['50%', '60%', '70%', '80%', 'Max'], AC_STUFEN.indexOf(w), (j) => { ploppen($('#kp-ac')); acSetzen(AC_STUFEN[j]); });
   // Claude Code fasst spaetestens bei Kontext − 33k zusammen (Platz fuer Antwort + Puffer) – das zeigen, nicht mehr versprechen
   const cl = kpTool() === 'claude', c = cl ? Math.floor(kpWert() / 1024) * 1000 : kpWert(), spaet = cl ? c - 33000 : c;
-  $('#kp-w-ac').textContent = w === 'max' ? `Max · at ${kurz(spaet)}` : `${w} % · at ${kurz(Math.min(spaet, Math.round(c * +w / 100)))}`;
+  $('#kp-w-ac').textContent = spaet <= 0 ? 'Managed by Claude Code' : w === 'max' ? `Max · at ${kurz(spaet)}` : `${w} % · at ${kurz(Math.min(spaet, Math.round(c * +w / 100)))}`;
   kpKarten();
 }
 // Context-Fenster im ChatGPT-Look: je eine Regler-Karte (wie Effort) fuer Context und Autocompact
@@ -750,9 +750,10 @@ function effZeichne() {
   $('#kp-w-eff').classList.toggle('amb', ultra);
   $('#kp-ultra').classList.toggle('an', ultra);
   $('#kontext-pop').classList.toggle('ultra', ultra);
+  zeichneLeiste(); // Vor dem Lesen des Modellnamens auch nach einem Tabwechsel aktualisieren
   $('#ek-leiste').replaceChildren(effortKarte({ namen: stufen.map((x) => EFF_NAMEN[x]), i: ultra ? stufen.length - 1 : stufen.indexOf(w), titel: ultra ? 'Ultra Code' : '',
     infos: stufen.map((x) => EFF_INFO[x]), modell: $('#modell-name').textContent || 'Model', wahl: (j) => effSetzen(stufen[j]), zuModell: modellFenster, orbit: orbitFuerKarte() }));
-  try { zeichneLeiste(); } catch {} // Effort neben dem Modellnamen in der Leiste
+
 }
 // Effort-Karte im ChatGPT-Look (Leiste + Cowork): oben die Stufe (blau), darunter das Modell mit › (Klick = Modellwahl),
 // unten eine Spur mit Punkten je Stufe und weissem Knopf – ziehen, tippen oder Pfeiltasten; rastet auf der naechsten Stufe ein.
@@ -1138,6 +1139,13 @@ const EINST_IKON = {
   'Let Claude use EverThink': '<path d="M4 3l7 17 2.5-7.5L21 10z"/>',
   'EverThink Brain': '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
 };
+function werkzeugKachel(id, name) {
+  const bild = WERKZEUG_IKON[id] || MENUE_IKON[id === 'mehr' ? 'agenten' : id] || (id === 'droid' || id === 'shell' ? IKON_TERMINAL : null);
+  if (!bild) return elem('div', 'cw-ikon k-buchstabe', name[0]);
+  const k = elem('div', 'cw-ikon werkzeug-ikon');
+  k.innerHTML = bild;
+  return k;
+}
 function einstIkon(titel) {
   const p = EINST_IKON[titel] || (/^EverThink \d/.test(titel) ? EINST_IKON.EverThink : '');
   if (!p) return null;
@@ -1242,16 +1250,19 @@ function zeichneEinstellungen() {
       auswahl('updates', [['fragen', 'Manual'], ['auto', 'Automatic'], ['sofort', 'Right away'], ['aus', 'Off']], updModus,
         (n) => 'Updates: ' + n + (n === 'Manual' ? ' – click the update button to download' : n === 'Automatic' ? ' – downloads in the background, asks before installing' : n === 'Right away' ? ' – restarts by itself when nothing is running' : ''), () => zeichneEinstellungen()));
     const v = updStand ? updStand.version : '…';
-    const neuText = updStand && updStand.neu ? (updStand.bereit ? `${updStand.neu} is downloaded and ready` : `${updStand.neu} is available`) : 'You have the newest version';
+    const neuText = updStand?.pruefFehler ? 'Could not check for updates. Try again.'
+      : updStand?.fehler ? 'Update download failed. Try again.'
+      : !updStand?.geprueft && !updStand?.neu ? 'Not checked yet'
+      : updStand.neu ? (updStand.bereit ? `${updStand.neu} is downloaded and ready` : `${updStand.neu} is available`) : 'You have the newest version';
     const updK = knopf('Check now', 'Look for a new EverThink version on GitHub', async () => {
       updK.disabled = true; updK.textContent = 'Checking…';
-      const st = await window.api.updatePruefen();
+      const st = await window.api.updatePruefen().catch((e) => ({ ...updStand, pruefFehler: e.message }));
       updK.disabled = false; updK.textContent = 'Check now';
       zeigeUpdate(st);
-      hinweis(st.fehler ? st.fehler : st.neu ? 'EverThink ' + st.neu + ' is available' : 'You have the newest version (' + st.version + ')');
       if (einstOffen()) zeichneEinstellungen();
     });
     const installK = updStand && updStand.neu ? knopf(updStand.bereit ? 'Restart & update' : 'Update', null, () => $('#update-chip').click()) : null;
+    if (updStand?.pruefFehler) { updK.textContent = 'Retry'; updK.title = updStand.pruefFehler; }
     zeile('EverThink ' + v, neuText, installK, updK);
 
     // Was hat sich in dieser Version geaendert (Release Notes der installierten Version)
@@ -1434,7 +1445,7 @@ function zeichneEinstellungen() {
       runter.addEventListener('click', (e) => { e.preventDefault(); schieb(1); });
       const sw = elem('label', 'schalter'); sw.append(ch, elem('span'));
       const t = elem('div', 'einst-text'); t.append(elem('span', 'einst-name', MENUE_NAME[id]), elem('small', null, ch.checked ? 'In the tool menu' : 'Hidden'));
-      z.append(elem('div', 'cw-ikon k-buchstabe', MENUE_NAME[id][0]), t, hoch, runter, sw);
+      z.append(werkzeugKachel(id, MENUE_NAME[id]), t, hoch, runter, sw);
       karte.appendChild(z);
     });
     const fuss = elem('div', 'm-fuss tools-fuss');
@@ -1521,7 +1532,7 @@ function zeichneClis(box) {
       : cliDesigns.themes[id] ? themeName(id) + (id === 'claude' && v.lokal ? ' · local tweak on' : '') : 'its own look') + (v.blase === false ? ' · no bubble' : '')
       + (v.modus && modusName(v.modus) ? ' · ' + modusName(v.modus).toLowerCase() : '');
     t.append(elem('b', null, name), elem('small', null, von + ' · ' + zus));
-    kopf.append(elem('div', 'cw-ikon k-buchstabe', name[0]), t, elem('span', 'cli-pfeil', '›'));
+    kopf.append(werkzeugKachel(id, name), t, elem('span', 'cli-pfeil', '›'));
     kopf.addEventListener('click', () => { if (cliAuf.has(id)) cliAuf.delete(id); else cliAuf.add(id); zeichneEinstellungen(); });
     k.appendChild(kopf);
     if (!auf) continue;
@@ -1907,7 +1918,7 @@ async function appsStartseite() {
       if (pin) {
         const p = elem('button', 'app-pin');
         const zeige = () => { const an = imMenue(pin); p.textContent = an ? '★ In tool menu' : '☆ Tool menu'; p.classList.toggle('an', an); };
-        p.title = 'Show this app in the tool menu at the bottom right';
+        p.title = 'Show this app in the tool menu';
         p.addEventListener('click', () => { setzeImMenue(pin, !imMenue(pin)); zeige(); });
         zeige(); reihe.append(p);
       }
@@ -2489,7 +2500,7 @@ const wolkenModelle = () => (liste && liste.wolke ? Object.values(liste.wolke).f
 // Glowline-Sterne (Lyra, Vega, Orion, Sirius, Void): eigene "Modelle", hinter denen ein echtes lokales Modell steckt
 const sternModelle = () => (liste && Array.isArray(liste.sterne) ? liste.sterne.map((s) => {
   const echt = s.echt && [...liste.ollama.models, ...liste.lmstudio.models].find((m) => m.id === s.echt);
-  return { id: s.id, name: s.name, stern: s.stern, stufe: s.stufe || 9, params: s.laedt != null ? `downloading ${s.laedt} %` : s.da ? s.modell : 'not installed yet', info: s.info, rolle: s.rolle, da: s.da, loaded: !!(echt && echt.loaded), vram: echt && echt.vram, ctx: echt && echt.ctx };
+  return { id: s.id, name: s.name, stern: s.stern, stufe: s.stufe || 9, laedt: s.laedt, fehler: s.fehler, gb: s.gb, params: s.laedt != null ? `downloading ${s.laedt} %` : s.da ? s.modell : 'not installed yet', info: s.info, rolle: s.rolle, da: s.da, loaded: !!(echt && echt.loaded), vram: echt && echt.vram, ctx: echt && echt.ctx };
 }) : []);
 const alleModelle = () => (liste ? [...sternModelle(), ...liste.ollama.models, ...liste.lmstudio.models, ...wolkenModelle()] : []);
 // ---------- Zu kleines Modell fuer Coding-Agenten ----------
@@ -2592,6 +2603,8 @@ function zeichneModelle() {
 window.api.onSterne((l) => {
   if (!liste) return;
   liste.sterne = l;
+  if (!$('#modelle').classList.contains('versteckt')) zeichneFavoriten();
+  if (amOffen()) zeichneAgentModelle();
   if (typeof zeichneAutoRollen === 'function' && document.querySelector('.sterne-liste')) zeichneAutoRollen();
 });
 window.api.onGlModell(({ tab, model }) => {
@@ -2643,7 +2656,7 @@ function zeichneFavoriten() {
     b.addEventListener('click', () => oeffneBib('konten'));
     z.append(b);
     box.append(z);
-  } else if (!favs.length) leer(box, mSeite === 'wolke' ? 'No cloud favorites yet. Open “All models” below and click ☆ next to the models you use most.' : 'No local favorites and nothing loaded. Open “All models” below and click ☆ next to the models you use most.');
+  } else if (!favs.length) leer(box, mSeite === 'wolke' ? 'No cloud favorites yet. Open “All models & downloads” below and click ☆ next to the models you use most.' : 'No local favorites and nothing loaded. Open “All models & downloads” below and click ☆ next to the models you use most.');
 }
 
 // klein = Zeile im kleinen Menue an der Leiste: Details nur fuer geladene Modelle, Stern + Knopf erst beim Drueberfahren
@@ -2680,19 +2693,38 @@ function modellZeile(m, klein) {
   });
   const knopf = z.querySelector('.m-knopf');
   if (m.wolke) knopf.remove();
-  knopf.textContent = m.loaded ? 'Unload' : 'Load';
+  const fehlt = m.stern && !m.da;
+  const status = z.querySelector('.m-info');
+  if (fehlt && m.fehler) { status.textContent = 'Download failed'; z.title = m.fehler; }
+  knopf.textContent = fehlt ? (m.laedt != null ? m.laedt + ' %' : m.fehler ? 'Retry' : 'Download') : m.loaded ? 'Unload' : 'Load';
+  if (fehlt) {
+    knopf.disabled = m.laedt != null || document.body.classList.contains('link-app');
+    if (!knopf.disabled && !m.fehler) status.textContent = 'Not installed · ' + zahl(m.gb, 1) + ' GB';
+    if (document.body.classList.contains('link-app')) status.textContent = 'Download on your PC';
+  }
   knopf.addEventListener('click', async (e) => {
     e.stopPropagation();
+    const vorher = knopf.textContent;
     knopf.disabled = true;
-    knopf.textContent = m.loaded ? 'unloading…' : 'loading…';
-    const laden = !m.loaded;
-    await window.api.loadModel(m.id, laden);
-    liste = await window.api.models();
-    // Laden heisst auch benutzen: sonst arbeitet das Werkzeug (z. B. OpenCode) mit dem alten Modell weiter
-    if (laden && m.id !== aktuellesModell()) return waehleModell(m.id);
-    zeichneModelle();
+    knopf.textContent = fehlt ? 'Starting…' : m.loaded ? 'Unloading…' : 'Loading…';
+    try {
+      const laden = !m.loaded;
+      const ergebnis = await window.api.loadModel(m.id, laden);
+      if (ergebnis !== 'ok') throw new Error(ergebnis || 'Request failed');
+      liste = await window.api.models();
+      // Ein Download installiert nur. Erst nach erfolgreichem Laden wechseln.
+      if (z.isConnected && !fehlt && laden && m.id !== aktuellesModell()) return await waehleModell(m.id);
+      zeichneModelle();
+    } catch (e) {
+      status.textContent = fehlt ? 'Download failed' : m.loaded ? 'Unload failed' : 'Load failed';
+      z.title = fehlerText(e);
+      if (fehlt && /^Start |^A download/.test(e.message)) status.textContent = e.message;
+    } finally {
+      knopf.disabled = false;
+      knopf.textContent = vorher;
+    }
   });
-  z.addEventListener('click', () => waehleModell(m.id));
+  z.addEventListener('click', () => { if (!fehlt && !knopf.disabled) waehleModell(m.id); });
   return z;
 }
 
@@ -2754,8 +2786,8 @@ function zeichneMeine() {
     for (const m of ms) box.appendChild(modellZeile(m));
     if (!g.online && name === 'LM Studio' && g.installiert) box.appendChild(lmStartKnopf());
     else if (!g.online && !g.installiert) box.appendChild(installerKnopf(name === 'LM Studio' ? 'lmstudio' : 'ollama', `${name} is not installed.`));
-    else if (!g.online) leer(box, 'Ollama is not running – start it.');
-    else if (!ms.length) leer(box, such ? 'No match.' : 'No models yet – get some in the Download tab.');
+    else if (!g.online) leer(box, 'Open Ollama from the Windows Start menu, then refresh this list.');
+    else if (!ms.length) leer(box, such ? 'No match.' : 'No models yet. Open Find models to download one.');
   }
   const wolken = bSeite === 'wolke' ? Object.entries(liste.wolke || {}).filter(([, g]) => g.verbunden) : [];
   for (const [, g] of wolken) {
@@ -2845,7 +2877,7 @@ const ZIELE = [
     aus: () => 'Not installed – get it at lmstudio.ai',
   },
 ];
-const zielId = () => (ZIELE.some((z) => z.id === cfg.downloadZiel) ? cfg.downloadZiel : 'ollama');
+const zielId = () => (ZIELE.some((z) => z.id === cfg.downloadZiel) ? cfg.downloadZiel : ZIELE.find((z) => z.bereit())?.id || 'ollama');
 const zielName = (id) => (ZIELE.find((z) => z.id === id) || { name: id }).name;
 let hf = { q: '', laedt: false, ergebnisse: null, fehler: null, repo: null, dateien: null };
 let hfTimer = null;
@@ -2884,7 +2916,9 @@ function zeichneZiele() {
     b.innerHTML = '<span class="punkt"></span><b></b><small></small>';
     b.querySelector('.punkt').classList.toggle('an', ok);
     b.querySelector('b').textContent = z.name;
-    b.querySelector('small').textContent = ok ? z.info() : z.aus();
+    const alternative = ZIELE.find((x) => x.id !== z.id && x.bereit());
+    b.querySelector('small').textContent = ok ? z.info() : z.id === zielId() && alternative
+      ? 'Unavailable · Select ' + alternative.name + ' instead or start ' + z.name : z.aus();
     b.addEventListener('click', () => {
       cfg.downloadZiel = z.id;
       window.api.setConfig({ downloadZiel: z.id });

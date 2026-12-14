@@ -69,7 +69,7 @@
           <button id="chat-zugriff" class="kreis klein text" title="What Cowork may do on your PC"></button>
           <button id="chat-ablage-befehle" class="kreis klein text" title="All commands (type /)"><svg viewBox="0 0 24 24"><path d="M15 4L9 20"/></svg><span>Commands</span></button>
         </div>
-        <div class="chat-fussnote">Runs on your PC · Cowork picks a model for every message</div>
+        <div class="chat-fussnote">Auto picks a model for each message</div>
       </div>
     </section>
     <section id="studio" class="versteckt">
@@ -94,6 +94,7 @@
           <textarea id="studio-text" rows="1" spellcheck="false" data-k="prompt"></textarea>
           <div class="ce-reihe" id="studio-reihe"></div>
         </div>
+        <div id="studio-hilfe" class="s-fuss versteckt" role="status"></div>
         <div id="studio-unter"></div>
       </div>
       <div id="studio-gross" class="versteckt"></div>
@@ -238,7 +239,7 @@
     <button class="unter" data-g="agenten" data-tool="copilot"><b>GitHub Copilot</b><small>GitHub account</small></button>
     <button class="unter" data-g="agenten" data-tool="droid"><b>Droid</b><small>Factory account</small></button>
     <button class="unter" data-g="agenten" data-tool="cline"><b>Cline</b><small>Cline account</small></button>
-    <button data-modus="auto"><b>Cowork</b><small>one chat for everything – picks the right model itself</small></button>
+    <button data-modus="auto"><b>Cowork</b><small>Chat with files and images</small></button>
     <button data-studio=""><b>Studio</b><small>images, video, upscale and voice</small></button>
     <div class="tools-fuss" style="display:none"></div><!-- nur Anker zum Einsortieren; Liste bearbeiten liegt in Settings -->
   </div>
@@ -295,7 +296,7 @@
         <button data-tab="system">System</button>
         <div class="bib-nav-titel">Models</div>
         <button data-tab="meine" class="an">My models</button>
-        <button data-tab="laden">Download</button>
+        <button data-tab="laden">Find models</button>
         <button data-tab="downloads">Downloads</button>
         <button data-tab="cowork">Cowork</button>
         <button data-tab="konten">Accounts</button>
@@ -316,7 +317,7 @@
         <div id="b-liste" class="bib-scroll"></div>
       </div>
       <div id="bib-laden" class="bib-seite versteckt">
-        <div class="cw-seitenkopf seite-kopf"><div><h1>Download</h1><p>Find a model on Hugging Face and pick a size.</p></div></div>
+        <div class="cw-seitenkopf seite-kopf"><div><h1>Find models</h1><p>Find a model on Hugging Face and pick a size.</p></div></div>
         <div class="bib-schritt">Download to</div>
         <div id="ziele" class="ziele"></div>
         <div class="bib-schritt">Find a model</div>

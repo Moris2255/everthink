@@ -100,16 +100,27 @@ function passt(name, link) {
 }
 
 async function pruefen() {
+  try {
+    return await pruefeVersion();
+  } catch (e) {
+    st.pruefFehler = String(e.message || e);
+    melde();
+    throw e;
+  }
+}
+async function pruefeVersion() {
   st.fehler = null;
   const url = (d.test && process.env.GLOWLINE_TEST_UPDATE) ? process.env.GLOWLINE_TEST_UPDATE + '/latest' : API;
   const r = await fetch(url, { headers: { 'user-agent': 'EverThink', accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error('Could not check for updates (HTTP ' + r.status + ')');
   const j = await r.json();
-  st.geprueft = Date.now();
   const tag = String(j.tag_name || '');
   const kandidaten = (j.assets || []).filter((x) => passt(x.name, d.link));
   const a = kandidaten.find((x) => x.name.startsWith('EverThink-')) || kandidaten[0];
-  if (!/^v?\d+\.\d+\.\d+$/.test(tag) || !a || !neuer(tag, d.version)) { st.neu = null; melde(); return stand(); }
+  if (!/^v?\d+\.\d+\.\d+$/.test(tag) || (!a && neuer(tag, d.version))) throw new Error('Invalid release or missing installer');
+  st.pruefFehler = null;
+  st.geprueft = Date.now();
+  if (!neuer(tag, d.version)) { st.neu = null; melde(); return stand(); }
   if (!st.neu || st.neu !== tag.replace(/^v/, '')) { st.bereit = false; st.geladen = 0; }
   st.neu = tag.replace(/^v/, '');
   st.notizen = String(j.body || '').slice(0, 1500);

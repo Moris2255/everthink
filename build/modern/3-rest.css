@@ -28,7 +28,7 @@ html.modern .vl-zeile b { font: 500 var(--s-2) var(--sans); }
 html.modern .vl-zeile span { font: var(--s-1) var(--sans); }
 
 /* Agents nebeneinander: runde Felder, Kopf ohne Strich */
-html.modern .raster.mehrere .ag-feld { border-radius: var(--r-l); border-color: var(--linie); }
+html.modern .raster.mehrere .ag-feld { border-radius: var(--r-l); }
 html.modern .raster.mehrere .agent-kopf { height: var(--h-m); padding: 0 var(--a-2) 0 var(--a-3); gap: var(--a-2); border-bottom-color: #ffffff0d; font: 500 var(--s-2) var(--sans); }
 html.modern .sa-kopf { gap: var(--a-2); padding: var(--a-2) var(--a-3); background: transparent; border-bottom-color: #ffffff0d; font: 500 var(--s-2) var(--sans); }
 

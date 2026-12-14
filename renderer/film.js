@@ -91,7 +91,7 @@ function filmNeu(box) {
   los.disabled = fz.plant || !n.thema.trim();
   los.addEventListener('click', filmPlanen);
   box.appendChild(los);
-  box.appendChild(elem('div', 's-fuss', `Your chat model (bottom right) writes ${n.laenge / 5} scenes of 5 seconds – picture, motion and narrator text. You can change everything before the Studio starts.`));
+  box.appendChild(elem('div', 's-fuss', `Your selected chat model writes ${n.laenge / 5} scenes of 5 seconds – picture, motion and narrator text. You can change everything before the Studio starts.`));
   if (!sz.st.fern) nachtBereich(box);
 }
 
@@ -288,7 +288,7 @@ function filmRechts(box) {
   if (!f) {
     const l = elem('div', 's-buehne');
     const t = elem('div', 'chat-leer');
-    t.append(elem('b', null, 'Film maker'), elem('span', null, 'Describe a topic – the Studio plans the scenes, makes pictures and videos, adds a narrator, music and subtitles, and cuts everything into one film.'));
+    t.append(elem('h1', null, 'Film maker'), elem('p', null, 'Describe your film, then choose Write script to plan the scenes.'));
     l.appendChild(t);
     box.appendChild(l);
     return;

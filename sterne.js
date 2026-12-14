@@ -141,25 +141,33 @@ function wer(stern) {
 // Ziel: LM Studio, wenn es installiert ist (Datei in seinen Modellordner), sonst Ollama (hf.co/<repo>:<quant>).
 let ladeLauf = null;
 function fehlende() { return sichtbar().filter((s) => !echt(s) || veraltet(s)).sort((a, b) => STERNE[a].vorrang - STERNE[b].vorrang); }
-async function installiereFehlende() {
-  if (ladeLauf) return ladeLauf;
-  if (d.cfg().sterne && d.cfg().sterne.autoInstall === false) return;
+async function installiereFehlende(einzeln) {
+  if (einzeln && !sichtbar().includes(einzeln)) return 'Model unavailable';
+  if (ladeLauf) {
+    if (!einzeln) return ladeLauf;
+    return 'A download is running. Try again later.';
+  }
+  if (!einzeln && d.cfg().sterne && d.cfg().sterne.autoInstall === false) return;
   ladeLauf = (async () => {
     await frisch();
-    for (const s of fehlende()) {
+    for (const s of einzeln ? [einzeln] : fehlende()) {
       await frisch();
       if (echt(s) && !veraltet(s)) continue;
       const k = M[wahl(profil())[s][0]];
       // nur laden, wenn das Ziel laeuft – sonst kennt Glowline seine Modelle nicht und wuerde Vorhandenes doppelt holen
       const ziel = stand.lmDa ? 'lmstudio' : stand.olDa ? 'ollama' : null;
-      if (!ziel || !(ziel === 'lmstudio' ? stand.lmAn : stand.olAn)) return; // weder LM Studio noch Ollama: das macht die Express-Einrichtung
+      if (!ziel || !(ziel === 'lmstudio' ? stand.lmAn : stand.olAn)) return einzeln ? 'Start ' + (stand.lmDa ? 'LM Studio server' : 'Ollama') + ' first' : undefined; // weder LM Studio noch Ollama: das macht die Express-Einrichtung
       holen.set(s, { prozent: 0 });
       d.melde();
-      const fehler = await d.herunterladen({ ziel, repo: k.repo, quant: k.quant, datei: k.datei, gb: k.gb }, (p) => { holen.set(s, { prozent: p }); d.melde(); });
+      let fehler;
+      try {
+        fehler = await d.herunterladen({ ziel, repo: k.repo, quant: k.quant, datei: k.datei, gb: k.gb }, (p) => { holen.set(s, { prozent: p }); d.melde(); });
+      } catch (e) { fehler = e.message || 'Download failed'; }
       if (fehler) holen.set(s, { prozent: 0, fehler }); else holen.delete(s);
       stand.zeit = 0;
       await frisch();
       d.melde();
+      if (einzeln && (fehler || !echt(s))) return fehler || 'Refresh the model list';
     }
   })().finally(() => { ladeLauf = null; });
   return ladeLauf;

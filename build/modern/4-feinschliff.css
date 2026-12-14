@@ -2,7 +2,7 @@
 
 /* Heatmap: abgerundete Quadrate statt Kreise, Kachel statt Rahmen */
 html.modern .stats-heat-box { border: 0; border-radius: var(--r-l); background: #1f1f21; padding: var(--a-4); }
-html.modern .stats-heat { gap: var(--a-1); }
+html.modern .stats-monate { margin-left: 28px; }
 html.modern :is(.stats-heat i, .stats-legende i) { border-radius: 4px; background: #2c2c2e; }
 html.modern .stats-heat i.leer { background: transparent; }
 html.modern .stats-heat-box i.s1 { background: color-mix(in srgb, var(--creme) 22%, #2c2c2e); }
